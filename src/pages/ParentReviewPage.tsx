@@ -11,6 +11,7 @@ import { BalanceThreeTier } from '../components/BalanceThreeTier';
 import { ConfidenceBadge } from '../components/ConfidenceBadge';
 import { TransferHelperCard } from '../components/TransferHelperCard';
 import { computeBalance, getTimerPreset } from '../lib/points';
+import { formatFocusMetrics } from '../lib/focusPose';
 import { formatDuration, formatKoreanDateTime, formatWon } from '../lib/format';
 import type { PayoutBucket, StudySession } from '../types/v18';
 
@@ -76,8 +77,14 @@ function ReviewCard({ session }: { session: StudySession }) {
         ) : proof && proof.deleted_at ? (
           <div className="text-muted">인증 삭제됨</div>
         ) : session.screen_verified ? (
-          <div className="text-ink">
-            <span className="mr-1">📷</span>화면 인증(웹캠)으로 확인
+          <div className="text-ink" data-testid="review-focus-metrics">
+            <span className="mr-1">📷</span>
+            {session.focus_metrics ? formatFocusMetrics(session.focus_metrics) : '화면 인증(웹캠)으로 확인'}
+          </div>
+        ) : session.focus_metrics ? (
+          <div className="text-warn-dark" data-testid="review-focus-metrics">
+            <span className="mr-1">📷</span>
+            {formatFocusMetrics(session.focus_metrics)}
           </div>
         ) : (
           <div className="text-warn-dark">결과 인증 없음</div>

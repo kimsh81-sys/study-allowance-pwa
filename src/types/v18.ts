@@ -1,5 +1,7 @@
 // 공부하면 용돈줌 v1.8 — 도메인 타입 (supabase/migrations/001_init_v1_8.sql 과 1:1 대응)
 
+import type { FocusAggregation } from '../lib/focusPose';
+
 export type Role = 'parent' | 'child';
 
 /** 송금 주기: 기본 weekly(주 1회 모아 송금), 선택 daily(매일 송금) */
@@ -140,6 +142,12 @@ export interface StudySession {
   auto_credited: boolean;
   /** 웹캠 고개 판정(화면 인증)으로 집중이 확인된 세션 — 수동 결과 인증(사진·요약)을 대신한다 */
   screen_verified?: boolean;
+  /**
+   * 화면 인증 집계 스냅샷 — 종료 시 confirmed/pending 판정에 쓴 숫자 카운터 (영상·랜드마크 없음).
+   * Supabase 후속 마이그레이션 매핑: focus_ratio, coverage_ratio, total_samples, focus_samples,
+   * no_face_samples, warning_samples, away_count, sampled_ms, focus_duration_ms
+   */
+  focus_metrics?: FocusAggregation;
   proof_id: string | null;
   payout_request_id: string | null;
   created_at: string;

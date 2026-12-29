@@ -1,6 +1,7 @@
 import { deleteProofAction, useAppState } from '../data/mockStore';
 import { formatDotDate, formatDuration, formatKoreanDateTime, formatWon } from '../lib/format';
 import { getSessionPointState, getTimerPreset, type SessionPointState } from '../lib/points';
+import { formatFocusMetrics } from '../lib/focusPose';
 import type { StudySession } from '../types/v18';
 import { ConfidenceBadge } from './ConfidenceBadge';
 
@@ -101,11 +102,18 @@ export function SessionCard({ session, allowDeleteProof = false, highlight = fal
         ) : proof && proof.deleted_at ? (
           <div className="text-xs text-muted">인증이 삭제됐어요</div>
         ) : session.screen_verified ? (
-          <div className="text-xs text-ink">
+          <div className="text-xs text-ink" data-testid="session-focus-metrics">
             <span className="mr-1" aria-hidden="true">
               📷
             </span>
-            화면 인증으로 확인
+            {session.focus_metrics ? formatFocusMetrics(session.focus_metrics) : '화면 인증으로 확인'}
+          </div>
+        ) : session.focus_metrics ? (
+          <div className="text-xs text-warn-dark" data-testid="session-focus-metrics">
+            <span className="mr-1" aria-hidden="true">
+              📷
+            </span>
+            {formatFocusMetrics(session.focus_metrics)}
           </div>
         ) : (
           <div className="text-xs text-warn-dark">결과 인증 없음</div>

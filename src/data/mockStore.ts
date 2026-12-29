@@ -38,6 +38,11 @@ import {
   deductAndConfirmSession,
   RuleViolationError,
 } from '../lib/points';
+import {
+  evaluateFocusVerification,
+  makeFocusAggregation,
+  type FocusAggregation,
+} from '../lib/focusPose';
 
 const STORAGE_KEY = 'study-allowance-v1.8-mock-v2';
 export const DEMO_PARENT_PIN = '1234';
@@ -1071,11 +1076,17 @@ export interface FinishResult {
 export interface FinishSessionOptions {
   /** 화면 인증(웹캠 고개 판정)으로 집중이 확인된 세션 — 수동 결과 인증을 대신하는 신뢰 근거 */
   screenVerified?: boolean;
+  /**
+   * 화면 인증 집계 — 있으면 이 값으로 evaluateFocusVerification 을 실행해
+   * confirmed / pending 을 다시 결정한다 (screenVerified 불리언보다 우선).
+   * 서버(Supabase RPC)도 같은 카운터로 버킷을 재계산해야 한다.
+   */
+  focusMetrics?: FocusAggregation;
 }
 
 /**
  * '공부 끝내기' — 수동 결과 인증(사진·요약) 입력 없이 곧바로 세션 종료 + 포인트 자동 적립.
- * 화면 인증으로 집중이 확인됐으면 신뢰도 양호 → 확정(confirmed) 적립,
+ * 화면 인증 집계가 기준을 충족하면 신뢰도 양호 → 확정(confirmed) 적립,
  * 아니면 기존 신뢰도 규칙대로 확인 대기(pending)로 적립된다.
  */
 export function finishSessionNow(
@@ -1084,7 +1095,7 @@ export function finishSessionNow(
 ): FinishResult | null {
   if (!state.timer) return null;
   requestFinish(now);
-  return submitProofOrFinish(null, now, { screenVerified: options.screenVerified });
+  return submitProofOrFinish(null, now, { screenVerified: options.screenVerified, focusMetrics: options.focusMetrics });
 }
 
 /**
@@ -1150,14 +1161,27 @@ export function submitProofOrFinish(
   }
 
   const screenVerified = Boolean(options.screenVerified);
-  const confidence = evaluateSessionConfidence({
+  // 화면 인증 집계가 있으면 클라이언트의 불리언 대신 집계 숫자로 다시 판정한다 (confirmed / pending)
+  const focusMetrics = options.focusMetrics ? makeFocusAggregation(options.focusMetrics) : undefined;
+  const verification = focusMetrics ? evaluateFocusVerification(focusMetrics) : null;
+  const verifiedByScreen = verification ? verification.verified : screenVerified;
+  let confidence = evaluateSessionConfidence({
     activeSeconds: snap.activeSeconds,
     pausedSeconds: snap.pausedSeconds,
     proofSubmitted,
     lectureMode: snap.lectureMode,
-    screenVerified,
+    screenVerified: verifiedByScreen,
   });
-  if (rules.proof_required && !proofSubmitted && !screenVerified) {
+  if (verification) {
+    if (confidence.level === 'needs_review' && confidence.reason === '결과 인증이 없어요') {
+      // 결과 인증은 없지만 화면 인증 집계로 pending 이 된 경우 — 왜 확인 대기인지 그대로 보여 준다
+      confidence = { level: 'needs_review', reason: verification.reason };
+    } else if (confidence.level === 'good' && !snap.lectureMode) {
+      // 예: "화면 인증 82% · 커버리지 76%"
+      confidence = { ...confidence, reason: verification.reason };
+    }
+  }
+  if (rules.proof_required && !proofSubmitted && !verifiedByScreen) {
     // evaluateSessionConfidence 가 이미 needs_review 를 반환한다
   }
   const usage = calcCapUsage(state.sessions, new Date(snap.endedAtMs));
@@ -1194,7 +1218,8 @@ export function submitProofOrFinish(
     capped_amount: decision.cappedAmount,
     cap_hit: decision.capHit,
     auto_credited: decision.creditedAmount > 0,
-    screen_verified: screenVerified,
+    screen_verified: verifiedByScreen,
+    focus_metrics: focusMetrics,
     proof_id: proof ? proof.id : null,
     payout_request_id: null,
     created_at: iso(new Date(snap.endedAtMs)),
@@ -1223,7 +1248,16 @@ export function submitProofOrFinish(
       bucket: decision.bucket,
       confidence: confidence.level,
       timer_mode: session.timer_mode,
-      screen_verified: screenVerified,
+      screen_verified: verifiedByScreen,
+      ...(focusMetrics
+        ? {
+            focus_ratio: Math.round(focusMetrics.focusRatio * 100) / 100,
+            coverage_ratio: Math.round(focusMetrics.coverageRatio * 100) / 100,
+            total_samples: focusMetrics.totalSamples,
+            focus_samples: focusMetrics.focusSamples,
+            no_face_samples: focusMetrics.noFaceSamples,
+          }
+        : {}),
     });
     if (decision.capHit) {
       pushEvent(draft, 'cap_reached', new Date(now), session.id, {

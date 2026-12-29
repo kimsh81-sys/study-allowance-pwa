@@ -2,8 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   detectDeviceKind,
   judgeFocusPose,
+  makeFocusAggregation,
   poseFromLandmarks,
   type FaceLandmark,
+  type FocusAggregation,
+  type FocusAggregationCounters,
   type FocusPoseVerdict,
   type Pose,
 } from '../lib/focusPose';
@@ -58,9 +61,22 @@ export interface FocusCameraPanelProps {
   focusRunning: boolean;
   /** 타이머 세션이 진행 중인지. false 가 되면(종료·취소) 카메라를 정리한다 */
   sessionActive: boolean;
-  /** 웹캠+AI가 집중(순공)을 확인했을 때 true — 수동 결과 인증 대신 화면 인증으로 적립 */
-  onScreenVerified?: (verified: boolean) => void;
+  /**
+   * 250ms 샘플 루프가 갱신하는 화면 인증 집계 숫자(비율 포함).
+   * 영상·랜드마크는 전달하지 않는다. 종료 시 이 집계만으로 confirmed / pending 을 가른다.
+   */
+  onMetricsChange?: (agg: FocusAggregation) => void;
 }
+
+const EMPTY_COUNTERS: FocusAggregationCounters = {
+  totalSamples: 0,
+  focusSamples: 0,
+  noFaceSamples: 0,
+  warningSamples: 0,
+  awayCount: 0,
+  sampledMs: 0,
+  focusDurationMs: 0,
+};
 
 /**
  * 공부 탭 화면 인증 — 웹캠 미리보기 + MediaPipe 고개 방향 판정.
@@ -68,7 +84,7 @@ export interface FocusCameraPanelProps {
  * - '이 방향이 공부' 캘리브레이션은 선택(기본값만으로 바로 시작 가능)이다.
  * - 영상은 브라우저 안에서만 판정하고 저장·전송하지 않는다.
  */
-export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onScreenVerified }: FocusCameraPanelProps) {
+export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onMetricsChange }: FocusCameraPanelProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const landmarkerRef = useRef<FaceLandmarkerLike | null>(null);
@@ -97,10 +113,15 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onS
   focusRunningRef.current = focusRunning;
   const sessionActiveRef = useRef(sessionActive);
   sessionActiveRef.current = sessionActive;
-  const onVerifiedRef = useRef(onScreenVerified);
-  onVerifiedRef.current = onScreenVerified;
+  const onMetricsChangeRef = useRef(onMetricsChange);
+  onMetricsChangeRef.current = onMetricsChange;
 
-  const reportedVerifiedRef = useRef(false);
+  // 화면 인증 집계 카운터 — 숫자만 메모리에 둔다 (영상·랜드마크 저장·전송 없음)
+  const countersRef = useRef<FocusAggregationCounters>({ ...EMPTY_COUNTERS });
+  const emitMetrics = useCallback(() => {
+    onMetricsChangeRef.current?.(makeFocusAggregation(countersRef.current));
+  }, []);
+
   const wasWarnRef = useRef(false);
   const prevSessionActiveRef = useRef(false);
 
@@ -192,11 +213,18 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onS
         return;
       }
       const landmarks = result.faceLandmarks?.[0];
+      const counting = focusRunningRef.current;
       if (!landmarks || landmarks.length === 0) {
         setFaceState('none');
         setVerdict(null);
         setPose(null);
         wasWarnRef.current = false;
+        if (counting) {
+          // 얼굴 없음도 전체 샘플(분모)에는 포함하되, sampledMs 는 늘리지 않는다
+          countersRef.current.totalSamples += 1;
+          countersRef.current.noFaceSamples += 1;
+          emitMetrics();
+        }
         return;
       }
 
@@ -214,13 +242,21 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onS
           : nextVerdict,
       );
 
-      if (focusRunningRef.current) {
+      if (counting) {
+        // 얼굴 샘플을 잡은 틱 한 번 = DETECT_INTERVAL_MS 만큼 카메라 샘플링이 활성했던 시간.
+        // 카메라 OFF·언마운트 중에는 루프가 돌지 않고, 얼굴 없음 틱은 위에서 먼저 빠지므로
+        // sampledMs 는 얼굴 샘플을 실제로 잡은 동안에만 늘어난다.
+        countersRef.current.totalSamples += 1;
+        countersRef.current.sampledMs += DETECT_INTERVAL_MS;
+        if (nextVerdict.status === 'focus') {
+          countersRef.current.focusSamples += 1;
+        } else {
+          countersRef.current.warningSamples += 1;
+        }
+        emitMetrics();
+
         if (nextVerdict.status === 'focus') {
           wasWarnRef.current = false;
-          if (!reportedVerifiedRef.current) {
-            reportedVerifiedRef.current = true;
-            onVerifiedRef.current?.(true);
-          }
         } else if (!wasWarnRef.current) {
           wasWarnRef.current = true;
           setWarnCount((n) => n + 1);
@@ -230,18 +266,36 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onS
       }
     }, DETECT_INTERVAL_MS);
     return () => window.clearInterval(id);
-  }, [cameraOn, aiState, calibration, device]);
+  }, [cameraOn, aiState, calibration, device, emitMetrics]);
+
+  // 순공 시간 누적 — 집중 phase && running 동안 흐른 시간을 250ms 마다 더한다 (카메라 OFF 여도 흐름)
+  useEffect(() => {
+    if (!sessionActive) return;
+    let last = performance.now();
+    const id = window.setInterval(() => {
+      const now = performance.now();
+      const delta = Math.max(0, now - last);
+      last = now;
+      if (focusRunningRef.current) {
+        countersRef.current.focusDurationMs += delta;
+        emitMetrics();
+      }
+    }, DETECT_INTERVAL_MS);
+    return () => window.clearInterval(id);
+  }, [sessionActive, emitMetrics]);
 
   // 모바일 탭/앱 이탈 감지 — 세션 중에만 센다
   useEffect(() => {
     const onVisibility = () => {
       if (document.visibilityState === 'hidden' && sessionActiveRef.current) {
         setAwayCount((n) => n + 1);
+        countersRef.current.awayCount += 1;
+        emitMetrics();
       }
     };
     document.addEventListener('visibilitychange', onVisibility);
     return () => document.removeEventListener('visibilitychange', onVisibility);
-  }, []);
+  }, [emitMetrics]);
 
   // 세션 상태 변화: 새 세션이면 카운터 초기화, 세션이 끝나면(종료·취소) 카메라 정리
   useEffect(() => {
@@ -251,12 +305,13 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onS
       stopCamera();
     }
     if (sessionActive && !prev) {
-      reportedVerifiedRef.current = false;
       wasWarnRef.current = false;
       setWarnCount(0);
       setAwayCount(0);
+      countersRef.current = { ...EMPTY_COUNTERS };
+      emitMetrics();
     }
-  }, [sessionActive, stopCamera]);
+  }, [sessionActive, stopCamera, emitMetrics]);
 
   // 언마운트 시 트랙 정리
   useEffect(() => {
@@ -402,7 +457,7 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onS
         </>
       ) : (
         <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-subink">
-          켜 두면 끝날 때 화면 인증만으로 자동 적립돼요. 꺼 두고 타이머만 써도 돼요.
+          켜 두고 공부한 만큼 화면 인증으로 인정돼요. 꺼 두고 타이머만 써도 돼요.
           <br />
           기본은 <b>아래(책)·옆 = 순공</b>, <b>정면 = 경고</b>이고 인강 모드면 정면도 OK예요.
         </p>

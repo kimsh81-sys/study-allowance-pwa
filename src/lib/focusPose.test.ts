@@ -1,13 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
+  FOCUS_VERIFICATION_THRESHOLDS,
+  MIN_COVERAGE_RATIO,
+  MIN_FOCUS_RATIO,
+  MIN_FOCUS_SAMPLES,
   POSE_THRESHOLDS,
   detectDeviceKind,
   estimatePitch,
   estimateYaw,
+  evaluateFocusVerification,
+  formatFocusMetrics,
   isLookingDownOrSide,
   isLookingFrontScreen,
   isNearCalibration,
   judgeFocusPose,
+  makeFocusAggregation,
   poseFromLandmarks,
   type FaceLandmark,
 } from './focusPose';
@@ -180,5 +187,151 @@ describe('기기 문구 선택', () => {
     expect(detectDeviceKind('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 5)).toBe('mobile'); // 아이패드
     expect(detectDeviceKind('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)', 0)).toBe('pc');
     expect(detectDeviceKind('Mozilla/5.0 (Windows NT 10.0; Win64; x64)')).toBe('pc');
+  });
+});
+
+describe('화면 인증 지속성 집계 — evaluateFocusVerification (숫자 집계만으로 confirmed / pending)', () => {
+  it('기본 임계값은 커버리지 50% · 순공 비율 70% · 최소 샘플 4개다', () => {
+    expect(MIN_COVERAGE_RATIO).toBe(0.5);
+    expect(MIN_FOCUS_RATIO).toBe(0.7);
+    expect(MIN_FOCUS_SAMPLES).toBe(4);
+    expect(FOCUS_VERIFICATION_THRESHOLDS).toEqual({
+      minCoverageRatio: 0.5,
+      minFocusRatio: 0.7,
+      minFocusSamples: 4,
+    });
+  });
+
+  it('makeFocusAggregation 이 원시 카운터에서 커버리지·순공 비율을 계산한다', () => {
+    const agg = makeFocusAggregation({
+      totalSamples: 100,
+      focusSamples: 82,
+      noFaceSamples: 10,
+      warningSamples: 8,
+      awayCount: 2,
+      sampledMs: 300_000,
+      focusDurationMs: 360_000,
+    });
+    expect(agg.coverageRatio).toBeCloseTo(300_000 / 360_000, 6);
+    expect(agg.focusRatio).toBeCloseTo(0.82, 6);
+    expect(formatFocusMetrics(agg)).toBe('화면 인증 82% · 커버리지 83%');
+  });
+
+  it('③ 정상 지속 사용(순공 82% · 커버리지 83%) → confirmed · 양호', () => {
+    const agg = makeFocusAggregation({
+      totalSamples: 100,
+      focusSamples: 82,
+      noFaceSamples: 10,
+      warningSamples: 8,
+      sampledMs: 300_000,
+      focusDurationMs: 360_000,
+    });
+    const res = evaluateFocusVerification(agg);
+    expect(res.verified).toBe(true);
+    expect(res.bucket).toBe('confirmed');
+    expect(res.reason).toBe('화면 인증 82% · 커버리지 83%');
+  });
+
+  it('① focus 1틱 후 카메라 OFF — 커버리지 미달로 pending (차감·반려 아님)', () => {
+    const agg = makeFocusAggregation({
+      totalSamples: 1,
+      focusSamples: 1,
+      sampledMs: 250,
+      focusDurationMs: 360_000,
+    });
+    const res = evaluateFocusVerification(agg);
+    expect(res.verified).toBe(false);
+    expect(res.bucket).toBe('pending');
+    expect(res.reason).toBe('화면 인증 커버리지 부족 (0%)');
+  });
+
+  it('② 얼굴 없음(noFaceSamples)이 다수 — 순공 비율 미달로 pending', () => {
+    const agg = makeFocusAggregation({
+      totalSamples: 10,
+      focusSamples: 4,
+      noFaceSamples: 6,
+      sampledMs: 250_000,
+      focusDurationMs: 360_000,
+    });
+    expect(agg.coverageRatio).toBeGreaterThanOrEqual(0.5);
+    const res = evaluateFocusVerification(agg);
+    expect(res.verified).toBe(false);
+    expect(res.bucket).toBe('pending');
+    expect(res.reason).toBe('화면 인증 순공 비율 낮음 (40%)');
+  });
+
+  it('④ 경계값: 정확히 커버리지 50% · 순공 70% 는 통과한다', () => {
+    const exact = makeFocusAggregation({
+      totalSamples: 10,
+      focusSamples: 7,
+      sampledMs: 500,
+      focusDurationMs: 1000,
+    });
+    expect(exact.coverageRatio).toBe(0.5);
+    expect(exact.focusRatio).toBe(0.7);
+    const res = evaluateFocusVerification(exact);
+    expect(res.verified).toBe(true);
+    expect(res.bucket).toBe('confirmed');
+    expect(res.reason).toBe('화면 인증 70% · 커버리지 50%');
+  });
+
+  it('④ 경계값: 커버리지 49% 는 pending', () => {
+    const under = makeFocusAggregation({
+      totalSamples: 10,
+      focusSamples: 8,
+      sampledMs: 490,
+      focusDurationMs: 1000,
+    });
+    const res = evaluateFocusVerification(under);
+    expect(res.verified).toBe(false);
+    expect(res.reason).toBe('화면 인증 커버리지 부족 (49%)');
+  });
+
+  it('④ 경계값: 순공 비율 69% 는 pending', () => {
+    const under = makeFocusAggregation({
+      totalSamples: 100,
+      focusSamples: 69,
+      noFaceSamples: 31,
+      sampledMs: 1000,
+      focusDurationMs: 1000,
+    });
+    const res = evaluateFocusVerification(under);
+    expect(res.verified).toBe(false);
+    expect(res.reason).toBe('화면 인증 순공 비율 낮음 (69%)');
+  });
+
+  it('비율을 채워도 샘플이 최소 4개 미만이면 pending', () => {
+    const few = makeFocusAggregation({
+      totalSamples: 3,
+      focusSamples: 3,
+      sampledMs: 1000,
+      focusDurationMs: 1000,
+    });
+    const res = evaluateFocusVerification(few);
+    expect(res.verified).toBe(false);
+    expect(res.bucket).toBe('pending');
+    expect(res.reason).toBe('화면 인증 샘플 부족 (3개)');
+  });
+
+  it('비율 필드가 아니라 원시 카운터로 다시 계산한다 (변조·구버전 값 방어)', () => {
+    const forged = {
+      ...makeFocusAggregation({ totalSamples: 1, focusSamples: 1, sampledMs: 250, focusDurationMs: 360_000 }),
+      coverageRatio: 1,
+      focusRatio: 1,
+    };
+    const res = evaluateFocusVerification(forged);
+    expect(res.verified).toBe(false);
+    expect(res.reason).toBe('화면 인증 커버리지 부족 (0%)');
+  });
+
+  it('임계값을 인자로 조정할 수 있다', () => {
+    const agg = makeFocusAggregation({
+      totalSamples: 10,
+      focusSamples: 6,
+      sampledMs: 400,
+      focusDurationMs: 1000,
+    });
+    expect(evaluateFocusVerification(agg).verified).toBe(false);
+    expect(evaluateFocusVerification(agg, { minCoverageRatio: 0.4, minFocusRatio: 0.6 }).verified).toBe(true);
   });
 });
