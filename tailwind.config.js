@@ -31,6 +31,7 @@ export default {
       },
       fontFamily: {
         sans: [
+          '"Pretendard Variable"',
           'Pretendard',
           'Noto Sans KR',
           'Apple SD Gothic Neo',

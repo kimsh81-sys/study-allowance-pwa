@@ -187,6 +187,7 @@ where m.credited_amount > 0;
 ## 6. 디자인 시스템
 
 - 라이트 테마, 모바일 우선 + PC 반응형(최대 폭 `max-w-3xl`/`max-w-5xl`)
+- 웹폰트: **Pretendard Variable**(dynamic subset) — jsDelivr CDN 로드 (`index.html`), `tailwind.config.js` `fontFamily.sans` 최우선 적용
 - 토큰: 배경 `#F8FAFC` · 브랜드 그린 `#16A34A` · 주의 앰버 `#D97706` · 위험 레드 `#DC2626` · 정보 블루 `#2563EB` · 테두리 `#E2E8F0`
 - 모든 금액·시간·개수 숫자에 **`tabular-nums`** (`num` 클래스)
 - 하단 3탭 내비게이션(모바일), 상단 헤더에 `기기 전환` 버튼
