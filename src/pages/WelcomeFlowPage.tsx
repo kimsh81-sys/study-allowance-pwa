@@ -10,6 +10,7 @@ import {
   SOCIAL_PROVIDERS,
   completeOnboarding,
   getOnboardingCards,
+  resolveSocialLoginAction,
   writeOnboardingState,
   type AppLanguage,
   type SocialProvider,
@@ -122,10 +123,15 @@ export function WelcomeFlowPage() {
 
   const handleProvider = async (provider: SocialProvider) => {
     writeOnboardingState({ provider: provider.id, language });
-    if (supabase && provider.supabaseOAuth && (provider.id === 'google' || provider.id === 'kakao')) {
+    const action = resolveSocialLoginAction(provider, {
+      oauthFlag: import.meta.env.VITE_SUPABASE_OAUTH,
+      hasSupabaseClient: Boolean(supabase),
+    });
+    const oauthProvider = provider.id === 'google' || provider.id === 'kakao' ? provider.id : null;
+    if (action === 'oauth' && supabase && oauthProvider) {
       try {
         const redirectTo = `${window.location.origin}${import.meta.env.BASE_URL}`;
-        const { error } = await supabase.auth.signInWithOAuth({ provider: provider.id, options: { redirectTo } });
+        const { error } = await supabase.auth.signInWithOAuth({ provider: oauthProvider, options: { redirectTo } });
         if (!error) return; // OAuth 화면으로 이동
       } catch {
         // OAuth 연결 실패 시 체험 흐름으로 계속

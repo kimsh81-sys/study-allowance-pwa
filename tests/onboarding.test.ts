@@ -20,6 +20,7 @@ import {
   parseOnboardingState,
   readOnboardingState,
   resetOnboardingState,
+  resolveSocialLoginAction,
   writeOnboardingState,
   type KeyValueStorage,
 } from '../src/lib/onboarding';
@@ -173,5 +174,30 @@ describe('온보딩 진행 상태 (localStorage) — 재방문 사용자 보호'
     resetOnboardingState(store);
     expect(hasCompletedOnboarding(store)).toBe(false);
     expect(store.data.has(ONBOARDING_STORAGE_KEY)).toBe(false);
+  });
+});
+
+describe('간편 로그인 버튼 동작 (VITE_SUPABASE_OAUTH 플래그, 기본 off)', () => {
+  const byId = (id: string) => SOCIAL_PROVIDERS.find((p) => p.id === id)!;
+
+  it('플래그가 꺼져 있으면(기본) Google·카카오·네이버 모두 signInWithOAuth 없이 역할 선택으로 간다', () => {
+    for (const provider of SOCIAL_PROVIDERS) {
+      // 플래그 미설정 · 빈 문자열 · '0' 모두 off — Supabase 클라이언트가 있어도 OAuth 로 보내지 않는다
+      for (const oauthFlag of [undefined, '', '0']) {
+        expect(
+          resolveSocialLoginAction(provider, { oauthFlag, hasSupabaseClient: true }),
+          `${provider.id} (flag=${String(oauthFlag)})`,
+        ).toBe('role');
+      }
+    }
+  });
+
+  it('플래그가 1이고 Supabase 클라이언트가 있을 때만 Google·카카오가 OAuth 로 간다', () => {
+    expect(resolveSocialLoginAction(byId('google'), { oauthFlag: '1', hasSupabaseClient: true })).toBe('oauth');
+    expect(resolveSocialLoginAction(byId('kakao'), { oauthFlag: '1', hasSupabaseClient: true })).toBe('oauth');
+    // 네이버는 Supabase OAuth 미지원 → 항상 역할 선택
+    expect(resolveSocialLoginAction(byId('naver'), { oauthFlag: '1', hasSupabaseClient: true })).toBe('role');
+    // Supabase 클라이언트가 없으면 플래그가 켜져 있어도 역할 선택
+    expect(resolveSocialLoginAction(byId('google'), { oauthFlag: '1', hasSupabaseClient: false })).toBe('role');
   });
 });

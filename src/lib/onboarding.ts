@@ -134,6 +134,27 @@ export const SOCIAL_PROVIDERS: SocialProvider[] = [
   { id: 'kakao', label: '카카오로 계속하기', supabaseOAuth: true },
 ];
 
+/**
+ * 간편 로그인 버튼을 눌렀을 때의 동작.
+ * · 'oauth' — Supabase OAuth 로 리다이렉트 (provider 활성화 + VITE_SUPABASE_OAUTH=1 일 때만)
+ * · 'role'  — 체험 흐름처럼 역할 선택 단계로 진행
+ */
+export type SocialLoginAction = 'oauth' | 'role';
+
+/**
+ * VITE_SUPABASE_OAUTH 플래그(기본 off)가 켜져 있고, Supabase 클라이언트와 provider 가 준비됐을 때만 OAuth 를 시도한다.
+ * 플래그가 꺼져 있으면 signInWithOAuth 를 호출하지 않고 역할 선택으로 넘어간다.
+ * (provider 미활성 상태에서 OAuth 로 보내면 Supabase 400 JSON 페이지로 빠지기 때문)
+ */
+export function resolveSocialLoginAction(
+  provider: SocialProvider,
+  options: { oauthFlag?: string | boolean | null; hasSupabaseClient?: boolean },
+): SocialLoginAction {
+  const flagOn = options.oauthFlag === true || options.oauthFlag === '1';
+  const supported = provider.supabaseOAuth && (provider.id === 'google' || provider.id === 'kakao');
+  return flagOn && options.hasSupabaseClient === true && supported ? 'oauth' : 'role';
+}
+
 export type AppLanguage = 'ko' | 'en';
 
 export const LANGUAGE_OPTIONS: { value: AppLanguage; label: string; available: boolean }[] = [
