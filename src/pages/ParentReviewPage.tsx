@@ -75,6 +75,10 @@ function ReviewCard({ session }: { session: StudySession }) {
           </div>
         ) : proof && proof.deleted_at ? (
           <div className="text-muted">인증 삭제됨</div>
+        ) : session.screen_verified ? (
+          <div className="text-ink">
+            <span className="mr-1">📷</span>화면 인증(웹캠)으로 확인
+          </div>
         ) : (
           <div className="text-warn-dark">결과 인증 없음</div>
         )}

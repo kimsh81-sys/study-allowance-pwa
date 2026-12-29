@@ -34,7 +34,7 @@ export const CHILD_ONBOARDING_CARDS: OnboardingCard[] = [
   {
     id: 'child-3',
     title: 'AI로 순공% 확인!',
-    body: '문제집도 인강도 OK · 절전 모드 · 직접 인증까지!',
+    body: '문제집도 인강도 OK · 절전 모드 · 화면 인증만으로 자동 적립!',
     mascot: 'ai',
   },
 ];

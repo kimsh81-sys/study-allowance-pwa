@@ -1068,13 +1068,33 @@ export interface FinishResult {
   confidenceReason: string;
 }
 
+export interface FinishSessionOptions {
+  /** 화면 인증(웹캠 고개 판정)으로 집중이 확인된 세션 — 수동 결과 인증을 대신하는 신뢰 근거 */
+  screenVerified?: boolean;
+}
+
 /**
- * 결과 인증 제출(또는 10초 경과로 건너뛰기) → 세션 종료 + 포인트 자동 적립.
- * proof 가 null 이면 '결과 인증 없음' → 신뢰도 needs_review → 확인 대기(pending)로 적립된다.
+ * '공부 끝내기' — 수동 결과 인증(사진·요약) 입력 없이 곧바로 세션 종료 + 포인트 자동 적립.
+ * 화면 인증으로 집중이 확인됐으면 신뢰도 양호 → 확정(confirmed) 적립,
+ * 아니면 기존 신뢰도 규칙대로 확인 대기(pending)로 적립된다.
+ */
+export function finishSessionNow(
+  options: FinishSessionOptions = {},
+  now: number = Date.now(),
+): FinishResult | null {
+  if (!state.timer) return null;
+  requestFinish(now);
+  return submitProofOrFinish(null, now, { screenVerified: options.screenVerified });
+}
+
+/**
+ * 세션 종료 → 포인트 자동 적립.
+ * proof 가 null 이고 화면 인증(screenVerified)도 없으면 신뢰도 needs_review → 확인 대기(pending)로 적립된다.
  */
 export function submitProofOrFinish(
   input: SubmitProofInput | null,
   now: number = Date.now(),
+  options: FinishSessionOptions = {},
 ): FinishResult {
   const pf = state.pendingFinish;
   if (!pf || !state.timer) throw new RuleViolationError('진행 중인 공부 세션이 없어요.');
@@ -1129,13 +1149,15 @@ export function submitProofOrFinish(
     }
   }
 
+  const screenVerified = Boolean(options.screenVerified);
   const confidence = evaluateSessionConfidence({
     activeSeconds: snap.activeSeconds,
     pausedSeconds: snap.pausedSeconds,
     proofSubmitted,
     lectureMode: snap.lectureMode,
+    screenVerified,
   });
-  if (rules.proof_required && !proofSubmitted) {
+  if (rules.proof_required && !proofSubmitted && !screenVerified) {
     // evaluateSessionConfidence 가 이미 needs_review 를 반환한다
   }
   const usage = calcCapUsage(state.sessions, new Date(snap.endedAtMs));
@@ -1172,6 +1194,7 @@ export function submitProofOrFinish(
     capped_amount: decision.cappedAmount,
     cap_hit: decision.capHit,
     auto_credited: decision.creditedAmount > 0,
+    screen_verified: screenVerified,
     proof_id: proof ? proof.id : null,
     payout_request_id: null,
     created_at: iso(new Date(snap.endedAtMs)),
@@ -1200,6 +1223,7 @@ export function submitProofOrFinish(
       bucket: decision.bucket,
       confidence: confidence.level,
       timer_mode: session.timer_mode,
+      screen_verified: screenVerified,
     });
     if (decision.capHit) {
       pushEvent(draft, 'cap_reached', new Date(now), session.id, {

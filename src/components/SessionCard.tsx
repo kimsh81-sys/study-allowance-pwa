@@ -100,6 +100,13 @@ export function SessionCard({ session, allowDeleteProof = false, highlight = fal
           </div>
         ) : proof && proof.deleted_at ? (
           <div className="text-xs text-muted">인증이 삭제됐어요</div>
+        ) : session.screen_verified ? (
+          <div className="text-xs text-ink">
+            <span className="mr-1" aria-hidden="true">
+              📷
+            </span>
+            화면 인증으로 확인
+          </div>
         ) : (
           <div className="text-xs text-warn-dark">결과 인증 없음</div>
         )}

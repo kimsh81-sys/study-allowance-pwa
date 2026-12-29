@@ -138,6 +138,8 @@ export interface StudySession {
   cap_hit: 'weekly' | 'monthly' | null;
   /** 포인트는 세션 종료 시 자동 적립된다 */
   auto_credited: boolean;
+  /** 웹캠 고개 판정(화면 인증)으로 집중이 확인된 세션 — 수동 결과 인증(사진·요약)을 대신한다 */
+  screen_verified?: boolean;
   proof_id: string | null;
   payout_request_id: string | null;
   created_at: string;

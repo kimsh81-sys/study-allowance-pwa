@@ -3,7 +3,7 @@ import { useAppState } from '../data/mockStore';
 import { GongbuyongAvatar } from '../components/GongbuyongMascot';
 
 const CHILD_MY_MENU = [
-  { to: '/child/records', label: '내 기록', desc: '공부 기록 · 결과 인증', icon: '📒' },
+  { to: '/child/records', label: '내 기록', desc: '공부 기록 · 화면 인증', icon: '📒' },
   { to: '/child/wallet', label: '내 용돈', desc: '확정 · 확인 대기 · 송금 내역', icon: '💰' },
   { to: '/start', label: '역할 전환 · 로그인', desc: '부모님 · 학생 전환, 초대코드', icon: '🔁' },
 ];

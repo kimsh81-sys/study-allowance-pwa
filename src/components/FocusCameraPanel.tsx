@@ -1,0 +1,412 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  detectDeviceKind,
+  judgeFocusPose,
+  poseFromLandmarks,
+  type FaceLandmark,
+  type FocusPoseVerdict,
+  type Pose,
+} from '../lib/focusPose';
+
+const MEDIAPIPE_VERSION = '0.10.14';
+const VISION_BUNDLE_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/vision_bundle.mjs`;
+const WASM_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/wasm`;
+const FACE_MODEL_URL =
+  'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+const DETECT_INTERVAL_MS = 250;
+
+interface FaceLandmarkerLike {
+  detectForVideo(video: HTMLVideoElement, timestampMs: number): { faceLandmarks?: FaceLandmark[][] };
+  close?: () => void;
+}
+
+interface VisionModuleLike {
+  FilesetResolver: { forVisionTasks(path: string): Promise<unknown> };
+  FaceLandmarker: {
+    createFromOptions(fileset: unknown, options: Record<string, unknown>): Promise<FaceLandmarkerLike>;
+  };
+}
+
+// CDN 번들·모델은 한 번만 받아 재사용한다 (카메라를 껐다 켜도 다시 받지 않음)
+let landmarkerPromise: Promise<FaceLandmarkerLike> | null = null;
+
+function loadFaceLandmarker(): Promise<FaceLandmarkerLike> {
+  if (!landmarkerPromise) {
+    landmarkerPromise = (async () => {
+      const vision = (await import(/* @vite-ignore */ VISION_BUNDLE_URL)) as unknown as VisionModuleLike;
+      const fileset = await vision.FilesetResolver.forVisionTasks(WASM_URL);
+      return vision.FaceLandmarker.createFromOptions(fileset, {
+        baseOptions: { modelAssetPath: FACE_MODEL_URL },
+        runningMode: 'VIDEO',
+        numFaces: 1,
+      });
+    })().catch((err: unknown) => {
+      landmarkerPromise = null; // 실패하면 다음에 켤 때 다시 시도
+      throw err;
+    });
+  }
+  return landmarkerPromise;
+}
+
+type AiState = 'idle' | 'loading' | 'ready' | 'error';
+type FaceState = 'none' | 'present' | null;
+
+export interface FocusCameraPanelProps {
+  /** PC 인강 모드 ON — 화면 정면(인강 시청 자세)을 너그럽게 순공으로 허용 */
+  lectureMode: boolean;
+  /** 집중 중(집중 phase && running)일 때만 경고 횟수·화면 인증을 센다 */
+  focusRunning: boolean;
+  /** 타이머 세션이 진행 중인지. false 가 되면(종료·취소) 카메라를 정리한다 */
+  sessionActive: boolean;
+  /** 웹캠+AI가 집중(순공)을 확인했을 때 true — 수동 결과 인증 대신 화면 인증으로 적립 */
+  onScreenVerified?: (verified: boolean) => void;
+}
+
+/**
+ * 공부 탭 화면 인증 — 웹캠 미리보기 + MediaPipe 고개 방향 판정.
+ * - 카메라는 한 번 탭으로 켜고 끈다. 꺼도 타이머는 그대로 동작한다.
+ * - '이 방향이 공부' 캘리브레이션은 선택(기본값만으로 바로 시작 가능)이다.
+ * - 영상은 브라우저 안에서만 판정하고 저장·전송하지 않는다.
+ */
+export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onScreenVerified }: FocusCameraPanelProps) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const landmarkerRef = useRef<FaceLandmarkerLike | null>(null);
+  const runIdRef = useRef(0);
+
+  const [cameraOn, setCameraOn] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [cameraError, setCameraError] = useState<string | null>(null);
+  const [aiState, setAiState] = useState<AiState>('idle');
+  const [faceState, setFaceState] = useState<FaceState>(null);
+  const [verdict, setVerdict] = useState<FocusPoseVerdict | null>(null);
+  const [pose, setPose] = useState<Pose | null>(null);
+  const [calibration, setCalibration] = useState<Pose | null>(null);
+  const [warnCount, setWarnCount] = useState(0);
+  const [awayCount, setAwayCount] = useState(0);
+
+  const device = useMemo(() => {
+    if (typeof navigator === 'undefined') return 'pc' as const;
+    return detectDeviceKind(navigator.userAgent, navigator.maxTouchPoints ?? 0);
+  }, []);
+
+  // 검출 루프가 최신 props 를 읽도록 ref 로 동기화
+  const lectureModeRef = useRef(lectureMode);
+  lectureModeRef.current = lectureMode;
+  const focusRunningRef = useRef(focusRunning);
+  focusRunningRef.current = focusRunning;
+  const sessionActiveRef = useRef(sessionActive);
+  sessionActiveRef.current = sessionActive;
+  const onVerifiedRef = useRef(onScreenVerified);
+  onVerifiedRef.current = onScreenVerified;
+
+  const reportedVerifiedRef = useRef(false);
+  const wasWarnRef = useRef(false);
+  const prevSessionActiveRef = useRef(false);
+
+  const stopCamera = useCallback(() => {
+    runIdRef.current += 1;
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCameraOn(false);
+    setStarting(false);
+    setFaceState(null);
+    setVerdict(null);
+    setPose(null);
+  }, []);
+
+  const startCamera = async () => {
+    setCameraError(null);
+    const md = navigator.mediaDevices as MediaDevices | undefined;
+    if (!md || typeof md.getUserMedia !== 'function') {
+      setCameraError('이 브라우저에서는 카메라를 쓸 수 없어요. 타이머만으로 계속 공부할 수 있어요.');
+      return;
+    }
+    const runId = runIdRef.current + 1;
+    runIdRef.current = runId;
+    setStarting(true);
+    try {
+      const stream = await md.getUserMedia({
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false,
+      });
+      if (runId !== runIdRef.current) {
+        // 기다리는 사이에 꺼 버렸으면 바로 정리
+        stream.getTracks().forEach((track) => track.stop());
+        return;
+      }
+      streamRef.current = stream;
+      stream.getVideoTracks()[0]?.addEventListener('ended', () => stopCamera());
+      setCameraOn(true);
+
+      if (aiState !== 'ready') {
+        setAiState('loading');
+        try {
+          landmarkerRef.current = await loadFaceLandmarker();
+          if (runId === runIdRef.current) setAiState('ready');
+        } catch {
+          if (runId === runIdRef.current) setAiState('error');
+        }
+      }
+    } catch (err) {
+      const name = (err as { name?: string } | null)?.name ?? '';
+      if (name === 'NotAllowedError' || name === 'SecurityError') {
+        setCameraError('카메라 권한이 거부됐어요. 타이머만으로 계속 공부할 수 있어요.');
+      } else if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+        setCameraError('카메라를 찾지 못했어요. 타이머만으로 계속 공부할 수 있어요.');
+      } else if (name === 'NotReadableError') {
+        setCameraError('다른 앱이 카메라를 쓰고 있어요. 잠시 후 다시 켜 주세요.');
+      } else {
+        setCameraError('카메라를 켜지 못했어요. 타이머만으로 계속 공부할 수 있어요.');
+      }
+    } finally {
+      if (runId === runIdRef.current) setStarting(false);
+    }
+  };
+
+  // 카메라가 켜져 <video> 가 그려진 뒤에 스트림을 연결한다 (미리보기 재생)
+  useEffect(() => {
+    if (!cameraOn) return;
+    const video = videoRef.current;
+    const stream = streamRef.current;
+    if (!video || !stream) return;
+    video.srcObject = stream;
+    void video.play().catch(() => {
+      // 자동재생이 막혀도 muted + playsInline 이면 대개 다음 프레임에 재생된다
+    });
+  }, [cameraOn]);
+
+  // 고개 방향 판정 루프 — 카메라가 켜져 있는 동안만 돈다
+  useEffect(() => {
+    if (!cameraOn || aiState !== 'ready') return;
+    const id = window.setInterval(() => {
+      const video = videoRef.current;
+      const landmarker = landmarkerRef.current;
+      if (!video || !landmarker || video.readyState < 2 || video.videoWidth === 0) return;
+
+      let result: { faceLandmarks?: FaceLandmark[][] };
+      try {
+        result = landmarker.detectForVideo(video, performance.now());
+      } catch {
+        return;
+      }
+      const landmarks = result.faceLandmarks?.[0];
+      if (!landmarks || landmarks.length === 0) {
+        setFaceState('none');
+        setVerdict(null);
+        setPose(null);
+        wasWarnRef.current = false;
+        return;
+      }
+
+      const nextPose = poseFromLandmarks(landmarks);
+      const nextVerdict = judgeFocusPose(nextPose, {
+        device,
+        lectureMode: lectureModeRef.current,
+        calibration,
+      });
+      setFaceState('present');
+      setPose(nextPose);
+      setVerdict((prev) =>
+        prev && prev.status === nextVerdict.status && prev.reason === nextVerdict.reason && prev.label === nextVerdict.label
+          ? prev
+          : nextVerdict,
+      );
+
+      if (focusRunningRef.current) {
+        if (nextVerdict.status === 'focus') {
+          wasWarnRef.current = false;
+          if (!reportedVerifiedRef.current) {
+            reportedVerifiedRef.current = true;
+            onVerifiedRef.current?.(true);
+          }
+        } else if (!wasWarnRef.current) {
+          wasWarnRef.current = true;
+          setWarnCount((n) => n + 1);
+        }
+      } else {
+        wasWarnRef.current = false;
+      }
+    }, DETECT_INTERVAL_MS);
+    return () => window.clearInterval(id);
+  }, [cameraOn, aiState, calibration, device]);
+
+  // 모바일 탭/앱 이탈 감지 — 세션 중에만 센다
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden' && sessionActiveRef.current) {
+        setAwayCount((n) => n + 1);
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  // 세션 상태 변화: 새 세션이면 카운터 초기화, 세션이 끝나면(종료·취소) 카메라 정리
+  useEffect(() => {
+    const prev = prevSessionActiveRef.current;
+    prevSessionActiveRef.current = sessionActive;
+    if (prev && !sessionActive) {
+      stopCamera();
+    }
+    if (sessionActive && !prev) {
+      reportedVerifiedRef.current = false;
+      wasWarnRef.current = false;
+      setWarnCount(0);
+      setAwayCount(0);
+    }
+  }, [sessionActive, stopCamera]);
+
+  // 언마운트 시 트랙 정리
+  useEffect(() => {
+    return () => {
+      runIdRef.current += 1;
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    };
+  }, []);
+
+  const toggleCamera = () => {
+    if (cameraOn || starting) stopCamera();
+    else void startCamera();
+  };
+
+  const handleCalibrate = () => {
+    if (!pose) return;
+    setCalibration({ yaw: pose.yaw, pitch: pose.pitch });
+  };
+
+  const verdictTone = (() => {
+    if (aiState === 'loading') return 'bg-ink/75 text-white';
+    if (aiState === 'error') return 'bg-danger text-white';
+    if (faceState === 'none') return 'bg-ink/75 text-white';
+    if (verdict?.status === 'focus') return 'bg-okay text-white';
+    if (verdict?.status === 'warn') return 'bg-warn text-white';
+    return 'bg-ink/75 text-white';
+  })();
+
+  const verdictText = (() => {
+    if (aiState === 'loading') return 'AI 준비 중…';
+    if (aiState === 'error') return 'AI 판정을 못 켰어요 · 타이머는 OK';
+    if (faceState === 'none') return '자리 비움 · 얼굴이 안 보여요';
+    if (verdict) return verdict.label;
+    return '고개 방향 확인 중…';
+  })();
+
+  return (
+    <section className="card card-pad" data-testid="focus-camera-panel">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="section-title">화면 인증</h2>
+          <p className="mt-0.5 text-[11px] text-muted">고개 방향만 봐요 · 영상은 저장하지 않아요</p>
+        </div>
+        <button
+          type="button"
+          className={`shrink-0 !px-3 !py-1.5 !text-xs ${cameraOn ? 'btn-ghost' : 'btn-primary'}`}
+          onClick={toggleCamera}
+          disabled={starting && !cameraOn}
+          data-testid="camera-toggle"
+        >
+          {starting ? '카메라 켜는 중…' : cameraOn ? '웹캠 끄기' : '📷 웹캠 켜기'}
+        </button>
+      </div>
+
+      {cameraError && (
+        <p className="mt-2 rounded-xl bg-danger-soft px-3 py-2 text-[11px] font-medium text-danger" data-testid="camera-error">
+          {cameraError}
+        </p>
+      )}
+
+      {cameraOn ? (
+        <>
+          <div className="relative mt-3 overflow-hidden rounded-2xl bg-slate-900" style={{ aspectRatio: '4 / 3' }}>
+            <video
+              ref={videoRef}
+              className="h-full w-full -scale-x-100 object-cover"
+              autoPlay
+              playsInline
+              muted
+              data-testid="camera-preview"
+            />
+            <div className="absolute inset-x-2 top-2 flex flex-wrap items-start justify-between gap-1.5">
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold shadow ${verdictTone}`}
+                data-testid="focus-verdict"
+              >
+                {verdictText}
+              </span>
+              {lectureMode && (
+                <span className="rounded-full bg-info px-2.5 py-1 text-[11px] font-bold text-white shadow">
+                  PC 인강 모드
+                </span>
+              )}
+            </div>
+          </div>
+
+          {aiState === 'error' && (
+            <p className="mt-2 text-[11px] text-warn-dark">
+              AI 모델을 불러오지 못했어요. 타이머는 그대로 쓸 수 있고, 끝나면 확인 대기로 적립돼요.
+            </p>
+          )}
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="num text-[11px] text-muted" data-testid="pose-readout">
+              {pose
+                ? `좌우 ${pose.yaw >= 0 ? '+' : ''}${pose.yaw.toFixed(2)} · 상하 ${pose.pitch.toFixed(2)}`
+                : '얼굴이 잡히면 방향이 표시돼요'}
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                className="btn-ghost !px-2.5 !py-1 !text-[11px]"
+                onClick={handleCalibrate}
+                disabled={!pose}
+                data-testid="calibrate-pose"
+              >
+                이 방향이 공부
+              </button>
+              {calibration && (
+                <button
+                  type="button"
+                  className="btn-soft !px-2.5 !py-1 !text-[11px]"
+                  onClick={() => setCalibration(null)}
+                  data-testid="reset-calibration"
+                >
+                  초기화
+                </button>
+              )}
+            </div>
+          </div>
+
+          {calibration && (
+            <p className="mt-1.5 text-[11px] text-mint-dark" data-testid="calibration-note">
+              기준 저장됨 · 좌우 {calibration.yaw >= 0 ? '+' : ''}
+              {calibration.yaw.toFixed(2)}, 상하 {calibration.pitch.toFixed(2)} 주변을 순공으로 봐요
+            </p>
+          )}
+
+          {sessionActive && (
+            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+              <span className="chip bg-slate-100 text-subink" data-testid="warn-count">
+                정면 경고 {warnCount}회
+              </span>
+              <span
+                className={`chip ${awayCount > 0 ? 'bg-warn-soft text-warn-dark' : 'bg-slate-100 text-subink'}`}
+                data-testid="away-count"
+              >
+                앱 이탈 {awayCount}회
+              </span>
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-subink">
+          켜 두면 끝날 때 화면 인증만으로 자동 적립돼요. 꺼 두고 타이머만 써도 돼요.
+          <br />
+          기본은 <b>아래(책)·옆 = 순공</b>, <b>정면 = 경고</b>이고 인강 모드면 정면도 OK예요.
+        </p>
+      )}
+    </section>
+  );
+}

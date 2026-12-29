@@ -148,13 +148,15 @@ export interface ConfidenceInput {
   pausedSeconds: number;
   proofSubmitted: boolean;
   lectureMode: boolean;
+  /** 화면 인증(웹캠 고개 판정)으로 집중이 확인된 세션 — 수동 결과 인증을 대신하는 신뢰 근거 */
+  screenVerified?: boolean;
 }
 
 export function evaluateSessionConfidence(input: ConfidenceInput): {
   level: ConfidenceLevel;
   reason: string;
 } {
-  if (!input.proofSubmitted) {
+  if (!input.proofSubmitted && !input.screenVerified) {
     return { level: 'needs_review', reason: '결과 인증이 없어요' };
   }
   if (input.activeSeconds < 300) {
@@ -165,7 +167,7 @@ export function evaluateSessionConfidence(input: ConfidenceInput): {
   }
   return {
     level: 'good',
-    reason: input.lectureMode ? 'PC 인강 모드' : '집중 시간 양호',
+    reason: input.lectureMode ? 'PC 인강 모드' : input.screenVerified ? '화면 인증으로 확인' : '집중 시간 양호',
   };
 }
 
