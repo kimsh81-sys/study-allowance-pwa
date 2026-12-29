@@ -27,7 +27,7 @@ function LandingRedirect() {
  */
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <Routes>
         <Route path="/" element={<LandingRedirect />} />
         <Route path="/start" element={<StartPage />} />

@@ -12,7 +12,8 @@ createRoot(document.getElementById('root')!).render(
 // PWA 서비스 워커 — 프로덕션 빌드에서만 등록
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch((err) => {
+    const base = import.meta.env.BASE_URL;
+    navigator.serviceWorker.register(`${base}sw.js`, { scope: base }).catch((err) => {
       console.warn('[PWA] 서비스 워커 등록 실패:', err);
     });
   });
