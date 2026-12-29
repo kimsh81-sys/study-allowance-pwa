@@ -1,0 +1,1551 @@
+// 공부하면 용돈줌 v1.8 — 로컬 mock state/store
+// Supabase env(VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY)가 없을 때 앱 전체가 이 스토어로 동작한다.
+// 모든 상태 변화는 lib/points.ts 의 순수 로직을 거치고, append-only 원장에 기입한다.
+
+import { useSyncExternalStore } from 'react';
+import type {
+  ConsentKind,
+  ConsentRecord,
+  FamilyInvite,
+  FamilyMember,
+  LedgerEntry,
+  MetricEvent,
+  MetricEventType,
+  OptionalSnapshot,
+  PayoutBucket,
+  PayoutMethod,
+  PayoutRequest,
+  ProofType,
+  Role,
+  RuleChange,
+  RuleField,
+  Rules,
+  StudyProof,
+  StudySession,
+  TimerMode,
+  TimerState,
+} from '../types/v18';
+import {
+  DisputeHoldError,
+  buildAutoCreditEntry,
+  buildPayoutBuckets,
+  calcCapUsage,
+  createPayoutPosting,
+  decideSessionCredit,
+  evaluateSessionConfidence,
+  getTimerPreset,
+  makeId,
+  openDispute,
+  approvePendingSession,
+  deductAndConfirmSession,
+  resolveDispute,
+  RuleViolationError,
+} from '../lib/points';
+
+const STORAGE_KEY = 'study-allowance-v1.8-mock-v1';
+export const DEMO_PARENT_PIN = '1234';
+
+// ---------------------------------------------------------------------------
+// 타입 보강 (store 전용)
+// ---------------------------------------------------------------------------
+export interface FinishSnapshot {
+  mode: TimerMode;
+  startedAtMs: number;
+  endedAtMs: number;
+  activeSeconds: number;
+  pausedSeconds: number;
+  plannedFocusMin: number | null;
+  plannedBreakMin: number | null;
+  cycle: number;
+  lectureMode: boolean;
+  screenShared: boolean;
+}
+
+export interface PendingFinish {
+  snapshot: FinishSnapshot;
+  frozenAt: number;
+}
+
+export interface AppState {
+  version: 1;
+  family: AppStateFamily;
+  members: FamilyMember[];
+  invites: FamilyInvite[];
+  rules: Rules;
+  ruleHistory: RuleChange[];
+  sessions: StudySession[];
+  proofs: StudyProof[];
+  snapshots: OptionalSnapshot[];
+  ledger: LedgerEntry[];
+  payoutRequests: PayoutRequest[];
+  consents: ConsentRecord[];
+  metricsEvents: MetricEvent[];
+  timer: TimerState | null;
+  pendingFinish: PendingFinish | null;
+  currentRole: Role | null;
+  parentUnlockedAt: number | null;
+  parentPin: string;
+  childCollectionPaused: boolean;
+  lastEndedSessionId: string | null;
+  bankAccount: { bank: string; accountNumber: string; holder: string; tossDeepLinkBase: string };
+}
+
+interface AppStateFamily {
+  id: string;
+  name: string;
+  created_at: string;
+}
+
+// ---------------------------------------------------------------------------
+// 스토어 기반
+// ---------------------------------------------------------------------------
+type Listener = () => void;
+const listeners = new Set<Listener>();
+let state: AppState = createInitialState();
+let persistedTimerAt = 0;
+
+function notify() {
+  for (const l of listeners) l();
+}
+
+function subscribe(listener: Listener): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function getState(): AppState {
+  return state;
+}
+
+function persist() {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+  } catch {
+    // 저장 실패(용량·프라이빗 모드)해도 메모리 상태로 계속 동작
+  }
+}
+
+function setState(next: AppState, doPersist = true) {
+  state = next;
+  if (doPersist) persist();
+  notify();
+}
+
+function update(fn: (draft: AppState) => AppState, doPersist = true) {
+  setState(fn(state), doPersist);
+}
+
+export function useAppState(): AppState {
+  return useSyncExternalStore(subscribe, getState, getState);
+}
+
+export function getAppState(): AppState {
+  return state;
+}
+
+// ---------------------------------------------------------------------------
+// 초기 상태 / 시드 데이터
+// ---------------------------------------------------------------------------
+function iso(d: Date): string {
+  return d.toISOString();
+}
+
+function daysAgo(now: Date, days: number, hour: number, minute = 0): Date {
+  const d = new Date(now);
+  d.setDate(d.getDate() - days);
+  d.setHours(hour, minute, 0, 0);
+  return d;
+}
+
+function hoursAgo(now: Date, hours: number): Date {
+  return new Date(now.getTime() - hours * 3600 * 1000);
+}
+
+function makeSeedSession(params: {
+  id: string;
+  familyId: string;
+  childId: string;
+  startedAt: Date;
+  endedAt: Date;
+  activeSeconds: number;
+  pausedSeconds?: number;
+  timerMode: TimerMode;
+  plannedFocusMin: number | null;
+  plannedBreakMin: number | null;
+  lectureMode?: boolean;
+  confidenceLevel: 'good' | 'needs_review';
+  confidenceReason: string;
+  rawAmount: number;
+  creditedAmount: number;
+  cappedAmount?: number;
+  capHit?: 'weekly' | 'monthly' | null;
+  disputeNote?: string | null;
+  disputeStatus?: StudySession['dispute_status'];
+  disputeOpenedAt?: string | null;
+  disputeResolvedAt?: string | null;
+  parentResolutionNote?: string | null;
+  proofId?: string | null;
+  payoutRequestId?: string | null;
+}): StudySession {
+  return {
+    id: params.id,
+    family_id: params.familyId,
+    child_id: params.childId,
+    started_at: iso(params.startedAt),
+    ended_at: iso(params.endedAt),
+    active_seconds: params.activeSeconds,
+    paused_seconds: params.pausedSeconds ?? 0,
+    timer_mode: params.timerMode,
+    planned_focus_min: params.plannedFocusMin,
+    planned_break_min: params.plannedBreakMin,
+    lecture_mode: params.lectureMode ?? false,
+    screen_shared: false,
+    confidence_level: params.confidenceLevel,
+    confidence_reason: params.confidenceReason,
+    raw_amount: params.rawAmount,
+    credited_amount: params.creditedAmount,
+    capped_amount: params.cappedAmount ?? 0,
+    cap_hit: params.capHit ?? null,
+    auto_credited: params.creditedAmount > 0,
+    dispute_note: params.disputeNote ?? null,
+    dispute_status: params.disputeStatus ?? 'none',
+    dispute_opened_at: params.disputeOpenedAt ?? null,
+    dispute_resolved_at: params.disputeResolvedAt ?? null,
+    parent_resolution_note: params.parentResolutionNote ?? null,
+    proof_id: params.proofId ?? null,
+    payout_request_id: params.payoutRequestId ?? null,
+    created_at: iso(params.endedAt),
+  };
+}
+
+function makeSeedProof(params: {
+  id: string;
+  sessionId: string;
+  familyId: string;
+  childId: string;
+  proofType: ProofType;
+  summaryText?: string | null;
+  photoName?: string | null;
+  createdAt: Date;
+  retentionDays: number;
+}): StudyProof {
+  const expires = new Date(params.createdAt.getTime() + params.retentionDays * 24 * 3600 * 1000);
+  return {
+    id: params.id,
+    session_id: params.sessionId,
+    family_id: params.familyId,
+    child_id: params.childId,
+    proof_type: params.proofType,
+    summary_text: params.summaryText ?? null,
+    photo_name: params.photoName ?? null,
+    photo_data_url: null,
+    child_confirmed_at: iso(params.createdAt),
+    retention_days: params.retentionDays,
+    created_at: iso(params.createdAt),
+    expires_at: iso(expires),
+    deleted_at: null,
+  };
+}
+
+function createInitialState(now: Date = new Date()): AppState {
+  const familyId = 'fam_demo';
+  const parentId = 'mem_parent';
+  const childId = 'mem_child';
+  const nowMs = now.getTime();
+
+  const family = { id: familyId, name: '우리 가족', created_at: iso(daysAgo(now, 14, 9)) };
+
+  const members: FamilyMember[] = [
+    {
+      id: parentId,
+      family_id: familyId,
+      role: 'parent',
+      display_name: '엄마',
+      is_under_14: false,
+      birth_date: '1981-11-25',
+      joined_at: iso(daysAgo(now, 14, 9)),
+    },
+    {
+      id: childId,
+      family_id: familyId,
+      role: 'child',
+      display_name: '지우',
+      is_under_14: true,
+      birth_date: '2014-05-12',
+      joined_at: iso(daysAgo(now, 13, 17)),
+    },
+  ];
+
+  const rules: Rules = {
+    family_id: familyId,
+    rate_per_hour: 3000,
+    weekly_cap: 15000,
+    monthly_cap: 50000,
+    payout_cycle: 'weekly',
+    lecture_mode_enabled: true,
+    optional_snapshot_enabled: false,
+    proof_required: true,
+    proof_retention_days: 7,
+    snapshot_retention_days: 7,
+    updated_at: iso(daysAgo(now, 8, 20)),
+    updated_by: parentId,
+  };
+
+  const invites: FamilyInvite[] = [
+    {
+      id: 'inv_seed_child',
+      family_id: familyId,
+      code: 'C-7Q2F-9H3K',
+      target_role: 'child',
+      issued_by_role: 'parent',
+      issued_by_name: '엄마',
+      is_one_time: true,
+      used_by_name: '지우',
+      used_at: iso(daysAgo(now, 13, 17)),
+      expires_at: iso(daysAgo(now, 13, 21)),
+      created_at: iso(daysAgo(now, 14, 9, 30)),
+    },
+    {
+      id: 'inv_seed_parent_open',
+      family_id: familyId,
+      code: 'P-4M8D-2X7N',
+      target_role: 'parent',
+      issued_by_role: 'child',
+      issued_by_name: '지우',
+      is_one_time: true,
+      used_by_name: null,
+      used_at: null,
+      expires_at: iso(new Date(nowMs + 24 * 3600 * 1000)),
+      created_at: iso(new Date(nowMs - 30 * 60 * 1000)),
+    },
+    {
+      id: 'inv_seed_child_open',
+      family_id: familyId,
+      code: 'C-9B3T-6M4R',
+      target_role: 'child',
+      issued_by_role: 'parent',
+      issued_by_name: '엄마',
+      is_one_time: true,
+      used_by_name: null,
+      used_at: null,
+      expires_at: iso(new Date(nowMs + 24 * 3600 * 1000)),
+      created_at: iso(new Date(nowMs - 20 * 60 * 1000)),
+    },
+  ];
+
+  const ruleHistory: RuleChange[] = [
+    {
+      id: 'rc_seed_1',
+      family_id: familyId,
+      changed_by: parentId,
+      changed_by_name: '엄마',
+      field: 'weekly_cap',
+      label: '주 상한',
+      old_value: '10000',
+      new_value: '15000',
+      changed_at: iso(daysAgo(now, 8, 20)),
+    },
+    {
+      id: 'rc_seed_2',
+      family_id: familyId,
+      changed_by: parentId,
+      changed_by_name: '엄마',
+      field: 'payout_cycle',
+      label: '송금 주기',
+      old_value: 'daily',
+      new_value: 'weekly',
+      changed_at: iso(daysAgo(now, 8, 20, 1)),
+    },
+  ];
+
+  const retentionDays = rules.proof_retention_days;
+
+  const s1End = daysAgo(now, 8, 18);
+  const s2End = daysAgo(now, 6, 18);
+  const s3End = daysAgo(now, 3, 14);
+  const s4End = daysAgo(now, 1, 18);
+  const s5End = hoursAgo(now, 3);
+  const s6End = hoursAgo(now, 2);
+
+  const proofs: StudyProof[] = [
+    makeSeedProof({
+      id: 'prf_seed_1',
+      sessionId: 'ses_seed_1',
+      familyId,
+      childId,
+      proofType: 'summary',
+      summaryText: '영어 단어 30개 암기하고 예문 5개 소리 내어 읽음',
+      createdAt: s1End,
+      retentionDays,
+    }),
+    makeSeedProof({
+      id: 'prf_seed_2',
+      sessionId: 'ses_seed_2',
+      familyId,
+      childId,
+      proofType: 'photo',
+      photoName: '수학_오답노트.jpg',
+      createdAt: s2End,
+      retentionDays,
+    }),
+    makeSeedProof({
+      id: 'prf_seed_3',
+      sessionId: 'ses_seed_3',
+      familyId,
+      childId,
+      proofType: 'summary',
+      summaryText: '과학 2단원 요점 정리 노트 한 장 완성',
+      createdAt: s3End,
+      retentionDays,
+    }),
+    makeSeedProof({
+      id: 'prf_seed_4',
+      sessionId: 'ses_seed_4',
+      familyId,
+      childId,
+      proofType: 'photo',
+      photoName: '국어_문제집_3쪽.jpg',
+      createdAt: s4End,
+      retentionDays,
+    }),
+    makeSeedProof({
+      id: 'prf_seed_6',
+      sessionId: 'ses_seed_6',
+      familyId,
+      childId,
+      proofType: 'summary',
+      summaryText: '수학 연립방정식 문제 12개 풀고 오답 표시함',
+      createdAt: s6End,
+      retentionDays,
+    }),
+  ];
+
+  const sessions: StudySession[] = [
+    makeSeedSession({
+      id: 'ses_seed_1',
+      familyId,
+      childId,
+      startedAt: new Date(s1End.getTime() - 3000 * 1000),
+      endedAt: s1End,
+      activeSeconds: 3000,
+      timerMode: '50_10',
+      plannedFocusMin: 50,
+      plannedBreakMin: 10,
+      confidenceLevel: 'good',
+      confidenceReason: '타이머 집중 시간 기준 양호',
+      rawAmount: 2500,
+      creditedAmount: 2500,
+      proofId: 'prf_seed_1',
+      payoutRequestId: 'payout_seed_1',
+    }),
+    makeSeedSession({
+      id: 'ses_seed_2',
+      familyId,
+      childId,
+      startedAt: new Date(s2End.getTime() - 5400 * 1000),
+      endedAt: s2End,
+      activeSeconds: 5400,
+      timerMode: '90_20',
+      plannedFocusMin: 90,
+      plannedBreakMin: 20,
+      confidenceLevel: 'good',
+      confidenceReason: '타이머 집중 시간 기준 양호',
+      rawAmount: 4500,
+      creditedAmount: 4500,
+      proofId: 'prf_seed_2',
+      payoutRequestId: 'payout_seed_1',
+    }),
+    makeSeedSession({
+      id: 'ses_seed_3',
+      familyId,
+      childId,
+      startedAt: new Date(s3End.getTime() - 1500 * 1000),
+      endedAt: s3End,
+      activeSeconds: 1500,
+      timerMode: '25_5',
+      plannedFocusMin: 25,
+      plannedBreakMin: 5,
+      confidenceLevel: 'good',
+      confidenceReason: '타이머 집중 시간 기준 양호',
+      rawAmount: 1250,
+      creditedAmount: 1250,
+      proofId: 'prf_seed_3',
+    }),
+    makeSeedSession({
+      id: 'ses_seed_4',
+      familyId,
+      childId,
+      startedAt: new Date(s4End.getTime() - 3000 * 1000),
+      endedAt: s4End,
+      activeSeconds: 3000,
+      timerMode: '50_10',
+      plannedFocusMin: 50,
+      plannedBreakMin: 10,
+      confidenceLevel: 'good',
+      confidenceReason: '타이머 집중 시간 기준 양호',
+      rawAmount: 2500,
+      creditedAmount: 2500,
+      proofId: 'prf_seed_4',
+    }),
+    makeSeedSession({
+      id: 'ses_seed_5',
+      familyId,
+      childId,
+      startedAt: new Date(s5End.getTime() - 1500 * 1000),
+      endedAt: s5End,
+      activeSeconds: 1500,
+      timerMode: '25_5',
+      plannedFocusMin: 25,
+      plannedBreakMin: 5,
+      confidenceLevel: 'needs_review',
+      confidenceReason: '결과 인증(사진·요약)이 없어요',
+      rawAmount: 1250,
+      creditedAmount: 1250,
+    }),
+    makeSeedSession({
+      id: 'ses_seed_6',
+      familyId,
+      childId,
+      startedAt: new Date(s6End.getTime() - 3000 * 1000),
+      endedAt: s6End,
+      activeSeconds: 3000,
+      pausedSeconds: 3600,
+      timerMode: '50_10',
+      plannedFocusMin: 50,
+      plannedBreakMin: 10,
+      lectureMode: true,
+      confidenceLevel: 'needs_review',
+      confidenceReason: '잠깐 쉬기가 공부 시간보다 길었어요',
+      rawAmount: 2500,
+      creditedAmount: 2500,
+      disputeNote: '쉬는 시간에 오답노트를 펼쳐 두고 있었어요',
+      disputeStatus: 'open',
+      disputeOpenedAt: iso(new Date(s6End.getTime() + 20 * 60 * 1000)),
+      proofId: 'prf_seed_6',
+    }),
+  ];
+
+  // ---- 원장(append-only) 시드 ----
+  const ledger: LedgerEntry[] = [];
+  const autoCredit = (s: StudySession, bucket: 'confirmed' | 'pending') => {
+    ledger.push(buildAutoCreditEntry(s, bucket, s.ended_at));
+  };
+
+  // 1·2: good → confirmed, 이후 7日前 송금 완료 체크(7000원)
+  autoCredit(sessions[0], 'confirmed');
+  autoCredit(sessions[1], 'confirmed');
+  {
+    const sentAt = iso(daysAgo(now, 7, 10));
+    const group = 'grp_seed_payout_1';
+    ledger.push({
+      id: 'led_seed_pay_1_out',
+      family_id: familyId,
+      child_id: childId,
+      session_id: null,
+      payout_request_id: 'payout_seed_1',
+      transfer_group_id: group,
+      entry_type: 'payout',
+      bucket: 'confirmed',
+      amount: -7000,
+      auto_credited: false,
+      memo: '엄마 송금 완료 체크 (12월 15일~12월 21일 묶음)',
+      created_at: sentAt,
+    });
+    ledger.push({
+      id: 'led_seed_pay_1_in',
+      family_id: familyId,
+      child_id: childId,
+      session_id: null,
+      payout_request_id: 'payout_seed_1',
+      transfer_group_id: group,
+      entry_type: 'payout',
+      bucket: 'paid_out',
+      amount: 7000,
+      auto_credited: false,
+      memo: '송금 완료: 첫 주 묶음',
+      created_at: sentAt,
+    });
+  }
+  // 3·4: confirmed (미송금)
+  autoCredit(sessions[2], 'confirmed');
+  autoCredit(sessions[3], 'confirmed');
+  // 5: needs_review → pending
+  autoCredit(sessions[4], 'pending');
+  // 6: needs_review → pending 였다가 1줄 이의신청으로 on_hold 로 이동
+  autoCredit(sessions[5], 'pending');
+  {
+    const openedAt = sessions[5].dispute_opened_at as string;
+    const group = 'grp_seed_dispute_1';
+    ledger.push({
+      id: 'led_seed_dispute_out',
+      family_id: familyId,
+      child_id: childId,
+      session_id: sessions[5].id,
+      payout_request_id: null,
+      transfer_group_id: group,
+      entry_type: 'dispute_hold',
+      bucket: 'pending',
+      amount: -2500,
+      auto_credited: false,
+      memo: '이의신청 보류: 쉬는 시간에 오답노트를 펼쳐 두고 있었어요',
+      created_at: openedAt,
+    });
+    ledger.push({
+      id: 'led_seed_dispute_in',
+      family_id: familyId,
+      child_id: childId,
+      session_id: sessions[5].id,
+      payout_request_id: null,
+      transfer_group_id: group,
+      entry_type: 'dispute_hold',
+      bucket: 'on_hold',
+      amount: 2500,
+      auto_credited: false,
+      memo: '이의신청 보류: 쉬는 시간에 오답노트를 펼쳐 두고 있었어요',
+      created_at: openedAt,
+    });
+  }
+
+  const payoutRequests: PayoutRequest[] = [
+    {
+      id: 'payout_seed_1',
+      family_id: familyId,
+      child_id: childId,
+      payout_cycle: 'weekly',
+      period_start: iso(daysAgo(now, 15, 0)).slice(0, 10),
+      period_end: iso(daysAgo(now, 9, 0)).slice(0, 10),
+      period_label: '지난주 첫 묶음',
+      amount: 7000,
+      status: 'marked_sent',
+      method: 'manual_transfer',
+      transfer_ref: '토스 송금',
+      marked_sent_at: iso(daysAgo(now, 7, 10)),
+      marked_sent_by: parentId,
+      session_ids: ['ses_seed_1', 'ses_seed_2'],
+      memo: null,
+      created_at: iso(daysAgo(now, 7, 10)),
+    },
+  ];
+
+  const consents: ConsentRecord[] = [
+    {
+      id: 'cs_guardian',
+      family_id: familyId,
+      child_id: childId,
+      kind: 'guardian_under14',
+      title: '만 14세 미만 자녀 개인정보 처리 법정대리인 동의',
+      granted: true,
+      granted_at: iso(daysAgo(now, 13, 17, 30)),
+      granted_by_name: '엄마',
+      note: '법정대리인(부모)이 자녀 계정 생성 전에 동의했어요.',
+    },
+    {
+      id: 'cs_notice',
+      family_id: familyId,
+      child_id: childId,
+      kind: 'child_notice_self',
+      title: '자녀 본인 고지 · 본인 동의',
+      granted: true,
+      granted_at: iso(daysAgo(now, 13, 17, 40)),
+      granted_by_name: '지우',
+      note: '무엇을 기록하는지 자녀 본인에게 고지하고 본인 동의를 받았어요.',
+    },
+    {
+      id: 'cs_pause',
+      family_id: familyId,
+      child_id: childId,
+      kind: 'child_collection_pause',
+      title: '자녀 수집 중단 수단 (선택 스냅샷·증거 삭제)',
+      granted: true,
+      granted_at: iso(daysAgo(now, 13, 17, 45)),
+      granted_by_name: '지우',
+      note: '자녀가 언제든 수집을 멈추고 저장된 증거를 삭제할 수 있어요.',
+    },
+  ];
+
+  const metricsEvents: MetricEvent[] = [];
+  const ev = (type: MetricEventType, at: Date, sessionId: string | null = null, payload: MetricEvent['payload'] = {}) => {
+    metricsEvents.push({
+      id: makeId('evt'),
+      family_id: familyId,
+      event_type: type,
+      session_id: sessionId,
+      payload,
+      created_at: iso(at),
+    });
+  };
+  ev('invite_created', daysAgo(now, 14, 9, 30), null, { target_role: 'child' });
+  ev('invite_redeemed', daysAgo(now, 13, 17), null, { role: 'child' });
+  ev('session_completed', s1End, 'ses_seed_1', { active_seconds: 3000, credited: 2500, bucket: 'confirmed' });
+  ev('proof_submitted', s1End, 'ses_seed_1', { proof_type: 'summary' });
+  ev('session_completed', s2End, 'ses_seed_2', { active_seconds: 5400, credited: 4500, bucket: 'confirmed' });
+  ev('proof_submitted', s2End, 'ses_seed_2', { proof_type: 'photo' });
+  ev('payout_marked_sent', daysAgo(now, 7, 10), null, { amount: 7000, method: 'manual_transfer' });
+  ev('session_completed', s3End, 'ses_seed_3', { active_seconds: 1500, credited: 1250, bucket: 'confirmed' });
+  ev('proof_submitted', s3End, 'ses_seed_3', { proof_type: 'summary' });
+  ev('session_completed', s4End, 'ses_seed_4', { active_seconds: 3000, credited: 2500, bucket: 'confirmed' });
+  ev('proof_submitted', s4End, 'ses_seed_4', { proof_type: 'photo' });
+  ev('session_completed', s5End, 'ses_seed_5', { active_seconds: 1500, credited: 1250, bucket: 'pending' });
+  ev('session_completed', s6End, 'ses_seed_6', { active_seconds: 3000, credited: 2500, bucket: 'pending' });
+  ev('proof_submitted', s6End, 'ses_seed_6', { proof_type: 'summary' });
+  ev('dispute_opened', new Date(sessions[5].dispute_opened_at as string), 'ses_seed_6', { note: sessions[5].dispute_note });
+
+  return {
+    version: 1,
+    family,
+    members,
+    invites,
+    rules,
+    ruleHistory,
+    sessions,
+    proofs,
+    snapshots: [],
+    ledger,
+    payoutRequests,
+    consents,
+    metricsEvents,
+    timer: null,
+    pendingFinish: null,
+    currentRole: null,
+    parentUnlockedAt: null,
+    parentPin: DEMO_PARENT_PIN,
+    childCollectionPaused: false,
+    lastEndedSessionId: null,
+    bankAccount: {
+      bank: '토스뱅크',
+      accountNumber: '1000-1234-5678',
+      holder: '지우(보호자 엄마)',
+      tossDeepLinkBase: 'supertoss://send',
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 로드 / 리셋
+// ---------------------------------------------------------------------------
+function loadInitialState(): AppState {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as AppState;
+        if (parsed && parsed.version === 1 && Array.isArray(parsed.ledger) && parsed.rules) {
+          return parsed;
+        }
+      }
+    }
+  } catch {
+    // 깨진 저장값은 새 시드로 대체
+  }
+  return createInitialState();
+}
+
+state = loadInitialState();
+
+export function resetDemoData(now: Date = new Date()): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+  setState(createInitialState(now));
+}
+
+// ---------------------------------------------------------------------------
+// 이벤트 로그 (성공 지표 계측 준비)
+// ---------------------------------------------------------------------------
+function pushEvent(
+  draft: AppState,
+  type: MetricEventType,
+  at: Date,
+  sessionId: string | null = null,
+  payload: MetricEvent['payload'] = {},
+): void {
+  draft.metricsEvents = [
+    ...draft.metricsEvents,
+    {
+      id: makeId('evt'),
+      family_id: draft.family.id,
+      event_type: type,
+      session_id: sessionId,
+      payload,
+      created_at: iso(at),
+    },
+  ];
+}
+
+// ---------------------------------------------------------------------------
+// 역할 · 부모 재인증 (공용 기기 전환 슬롯)
+// ---------------------------------------------------------------------------
+export function enterRole(role: Role | null): void {
+  update((d) => ({ ...d, currentRole: role }));
+}
+
+export function verifyParentPin(pin: string): boolean {
+  const ok = pin.trim() === state.parentPin;
+  if (ok) {
+    update((d) => ({ ...d, parentUnlockedAt: Date.now(), currentRole: 'parent' }));
+  }
+  return ok;
+}
+
+export function lockParent(): void {
+  update((d) => ({ ...d, parentUnlockedAt: null }));
+}
+
+export function setParentPin(newPin: string): void {
+  const cleaned = newPin.replace(/\D/g, '').slice(0, 4);
+  if (cleaned.length !== 4) throw new RuleViolationError('부모 재인증 PIN은 숫자 4자리로 정해 주세요.');
+  update((d) => ({ ...d, parentPin: cleaned }));
+}
+
+// ---------------------------------------------------------------------------
+// 초대코드 (1회용 양방향 초대)
+// ---------------------------------------------------------------------------
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+
+function randomCodePart(len: number): string {
+  let out = '';
+  for (let i = 0; i < len; i += 1) {
+    out += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+  }
+  return out;
+}
+
+export function createInvite(targetRole: Role, now: Date = new Date()): FamilyInvite {
+  const issuer = state.members.find((m) => m.role === (state.currentRole ?? 'parent')) ?? state.members[0];
+  const code = `${targetRole === 'parent' ? 'P' : 'C'}-${randomCodePart(4)}-${randomCodePart(4)}`;
+  const invite: FamilyInvite = {
+    id: makeId('inv'),
+    family_id: state.family.id,
+    code,
+    target_role: targetRole,
+    issued_by_role: issuer.role,
+    issued_by_name: issuer.display_name,
+    is_one_time: true,
+    used_by_name: null,
+    used_at: null,
+    expires_at: iso(new Date(now.getTime() + 24 * 3600 * 1000)),
+    created_at: iso(now),
+  };
+  update((d) => {
+    const draft: AppState = { ...d, invites: [invite, ...d.invites] };
+    pushEvent(draft, 'invite_created', now, null, { target_role: targetRole, code });
+    return draft;
+  });
+  return invite;
+}
+
+export interface RedeemResult {
+  invite: FamilyInvite;
+  role: Role;
+  memberName: string;
+}
+
+/** 1회용 초대코드 사용 — 만료·사용 여부·대상 역할을 검사한다 */
+export function redeemInvite(
+  rawCode: string,
+  role: Role,
+  displayName: string,
+  now: Date = new Date(),
+): RedeemResult {
+  const code = rawCode.trim().toUpperCase();
+  const invite = state.invites.find((i) => i.code.toUpperCase() === code);
+  if (!invite) throw new RuleViolationError('초대코드를 찾을 수 없어요. 코드를 다시 확인해 주세요.');
+  if (invite.used_at) throw new RuleViolationError('이미 사용된 1회용 초대코드예요.');
+  if (new Date(invite.expires_at).getTime() < now.getTime()) {
+    throw new RuleViolationError('초대코드가 만료됐어요. 새 코드를 받아 주세요.');
+  }
+  if (invite.target_role !== role) {
+    throw new RuleViolationError(
+      invite.target_role === 'child'
+        ? '이 코드는 학생용 초대코드예요. "학생이에요"를 선택해 주세요.'
+        : '이 코드는 부모님용 초대코드예요. "부모님이에요"를 선택해 주세요.',
+    );
+  }
+  const name = displayName.trim() || (role === 'parent' ? '부모님' : '학생');
+  update((d) => {
+    const invites = d.invites.map((i) =>
+      i.id === invite.id ? { ...i, used_by_name: name, used_at: iso(now) } : i,
+    );
+    const members = d.members.map((m) => (m.role === role ? { ...m, display_name: name } : m));
+    const draft: AppState = { ...d, invites, members, currentRole: role };
+    pushEvent(draft, 'invite_redeemed', now, null, { role, code });
+    return draft;
+  });
+  return { invite, role, memberName: name };
+}
+
+// ---------------------------------------------------------------------------
+// 타이머 (25/5 · 50/10 · 90/20 · 직접 설정 · 자유 공부) + 잠깐 쉬기
+// ---------------------------------------------------------------------------
+export interface StartTimerParams {
+  mode: TimerMode;
+  customFocusMin?: number;
+  customBreakMin?: number;
+  lectureMode: boolean;
+  screenShare: boolean;
+}
+
+export function startTimer(params: StartTimerParams, now: number = Date.now()): void {
+  if (state.timer) return;
+  const preset = getTimerPreset(params.mode);
+  let focusSec: number | null = null;
+  let breakSec: number | null = null;
+  if (params.mode === 'custom') {
+    focusSec = Math.max(1, Math.round(params.customFocusMin ?? 25)) * 60;
+    breakSec = Math.max(0, Math.round(params.customBreakMin ?? 5)) * 60;
+  } else if (params.mode !== 'free') {
+    focusSec = (preset.focusMin ?? 25) * 60;
+    breakSec = (preset.breakMin ?? 5) * 60;
+  }
+  const timer: TimerState = {
+    mode: params.mode,
+    phase: 'focus',
+    running: true,
+    session_started_at: now,
+    last_tick_at: now,
+    paused_at: null,
+    segment_elapsed_ms: 0,
+    focus_accum_ms: 0,
+    paused_ms: 0,
+    cycle: 1,
+    planned_focus_sec: focusSec,
+    planned_break_sec: breakSec,
+    lecture_mode: params.lectureMode,
+    screen_share_enabled: params.screenShare,
+  };
+  update((d) => ({ ...d, timer, pendingFinish: null, lastEndedSessionId: null }));
+}
+
+/** 타이머 진행(1초 틱마다 호출). 집중이 끝나면 자동으로 쉬는 시간으로 넘어간다 */
+export function tickTimer(now: number = Date.now()): void {
+  const t = state.timer;
+  if (!t || !t.running) return;
+  const delta = now - t.last_tick_at;
+  if (delta <= 0) return;
+  const next: TimerState = { ...t, last_tick_at: now, segment_elapsed_ms: t.segment_elapsed_ms + delta };
+  let transitioned = false;
+
+  if (next.phase === 'focus' && next.planned_focus_sec != null) {
+    const limit = next.planned_focus_sec * 1000;
+    if (next.segment_elapsed_ms >= limit) {
+      const extra = next.segment_elapsed_ms - limit;
+      next.focus_accum_ms += limit;
+      transitioned = true;
+      if (next.planned_break_sec && next.planned_break_sec > 0) {
+        next.phase = 'break';
+        next.segment_elapsed_ms = extra;
+        const breakLimit = next.planned_break_sec * 1000;
+        if (next.segment_elapsed_ms >= breakLimit) {
+          next.phase = 'focus';
+          next.cycle += 1;
+          next.segment_elapsed_ms = next.segment_elapsed_ms - breakLimit;
+        }
+      } else {
+        next.phase = 'focus';
+        next.cycle += 1;
+        next.segment_elapsed_ms = extra;
+      }
+    }
+  } else if (next.phase === 'break' && next.planned_break_sec != null) {
+    const breakLimit = next.planned_break_sec * 1000;
+    if (next.segment_elapsed_ms >= breakLimit) {
+      const extra = next.segment_elapsed_ms - breakLimit;
+      next.phase = 'focus';
+      next.cycle += 1;
+      next.segment_elapsed_ms = extra;
+      transitioned = true;
+    }
+  }
+
+  const shouldPersist = transitioned || now - persistedTimerAt > 5000;
+  if (shouldPersist) persistedTimerAt = now;
+  setState({ ...state, timer: next }, shouldPersist);
+}
+
+/** 잠깐 쉬기 (일시정지) */
+export function pauseTimer(now: number = Date.now()): void {
+  if (!state.timer || !state.timer.running) return;
+  tickTimer(now);
+  const t = state.timer;
+  if (!t) return;
+  update((d) => ({
+    ...d,
+    timer: d.timer ? { ...d.timer, running: false, paused_at: now } : null,
+  }));
+}
+
+export function resumeTimer(now: number = Date.now()): void {
+  const t = state.timer;
+  if (!t || t.running) return;
+  const pausedExtra = t.paused_at ? Math.max(0, now - t.paused_at) : 0;
+  update((d) => ({
+    ...d,
+    timer: d.timer
+      ? {
+          ...d.timer,
+          running: true,
+          paused_at: null,
+          paused_ms: d.timer.paused_ms + pausedExtra,
+          last_tick_at: now,
+        }
+      : null,
+  }));
+}
+
+export function setTimerLectureMode(enabled: boolean): void {
+  update((d) => ({ ...d, timer: d.timer ? { ...d.timer, lecture_mode: enabled } : null }));
+}
+
+export function setTimerScreenShare(enabled: boolean): void {
+  update((d) => ({ ...d, timer: d.timer ? { ...d.timer, screen_share_enabled: enabled } : null }));
+}
+
+/** 쉬는 시간을 일찍 끝내고 다음 집중 사이클로 넘어간다 */
+export function skipBreak(now: number = Date.now()): void {
+  const t = state.timer;
+  if (!t || t.phase !== 'break') return;
+  update((d) => ({
+    ...d,
+    timer: d.timer
+      ? {
+          ...d.timer,
+          phase: 'focus',
+          cycle: d.timer.cycle + 1,
+          segment_elapsed_ms: 0,
+          last_tick_at: now,
+        }
+      : null,
+  }));
+}
+
+export function cancelTimer(): void {
+  update((d) => ({ ...d, timer: null, pendingFinish: null }));
+}
+
+/** 현재 세그먼트 경과(ms) */
+export function getSegmentElapsedMs(t: TimerState, now: number): number {
+  return t.segment_elapsed_ms + (t.running ? Math.max(0, now - t.last_tick_at) : 0);
+}
+
+/** 총 집중 시간(ms) — 쉬는 시간·일시정지는 제외 */
+export function getFocusElapsedMs(t: TimerState, now: number): number {
+  const seg = getSegmentElapsedMs(t, now);
+  return t.phase === 'focus' ? t.focus_accum_ms + seg : t.focus_accum_ms;
+}
+
+/** 남은 시간(초). 자유 공부면 null */
+export function getRemainingSec(t: TimerState, now: number): number | null {
+  const seg = getSegmentElapsedMs(t, now) / 1000;
+  if (t.phase === 'focus') {
+    if (t.planned_focus_sec == null) return null;
+    return Math.max(0, Math.ceil(t.planned_focus_sec - seg));
+  }
+  if (t.planned_break_sec == null) return null;
+  return Math.max(0, Math.ceil(t.planned_break_sec - seg));
+}
+
+/** '공부 끝내기' → 타이머를 멈추고 결과 인증(10초)용 스냅샷을 만든다 */
+export function requestFinish(now: number = Date.now()): FinishSnapshot | null {
+  const t = state.timer;
+  if (!t) return null;
+  if (t.running) tickTimer(now);
+  const cur = state.timer ?? t;
+  const activeMs = getFocusElapsedMs({ ...cur, running: false }, now);
+  const pausedMs = cur.paused_ms + (cur.paused_at ? Math.max(0, now - cur.paused_at) : 0);
+  const snapshot: FinishSnapshot = {
+    mode: cur.mode,
+    startedAtMs: cur.session_started_at,
+    endedAtMs: now,
+    activeSeconds: Math.max(0, Math.floor(activeMs / 1000)),
+    pausedSeconds: Math.max(0, Math.floor(pausedMs / 1000)),
+    plannedFocusMin: cur.planned_focus_sec != null ? Math.round(cur.planned_focus_sec / 60) : null,
+    plannedBreakMin: cur.planned_break_sec != null ? Math.round(cur.planned_break_sec / 60) : null,
+    cycle: cur.cycle,
+    lectureMode: cur.lecture_mode,
+    screenShared: cur.screen_share_enabled,
+  };
+  update((d) => ({
+    ...d,
+    timer: d.timer ? { ...d.timer, running: false, paused_at: now, last_tick_at: now } : null,
+    pendingFinish: { snapshot, frozenAt: now },
+  }));
+  return snapshot;
+}
+
+/** '계속 공부하기' — 결과 인증을 닫고 타이머 재개 */
+export function cancelFinish(now: number = Date.now()): void {
+  const pf = state.pendingFinish;
+  if (!pf) return;
+  const t = state.timer;
+  if (!t) {
+    update((d) => ({ ...d, pendingFinish: null }));
+    return;
+  }
+  const pausedExtra = t.paused_at ? Math.max(0, now - t.paused_at) : 0;
+  update((d) => ({
+    ...d,
+    pendingFinish: null,
+    timer: d.timer
+      ? {
+          ...d.timer,
+          running: true,
+          paused_at: null,
+          paused_ms: d.timer.paused_ms + pausedExtra,
+          last_tick_at: now,
+        }
+      : null,
+  }));
+}
+
+export interface SubmitProofInput {
+  proofType: ProofType;
+  summaryText?: string;
+  photoName?: string;
+  photoDataUrl?: string;
+  /** 업로드 전 자녀 본인 확인 체크 (필수) */
+  childConfirmed: boolean;
+}
+
+export interface FinishResult {
+  session: StudySession;
+  proof: StudyProof | null;
+  decision: ReturnType<typeof decideSessionCredit>;
+  confidenceReason: string;
+}
+
+/**
+ * 결과 인증 제출(또는 10초 경과로 건너뛰기) → 세션 종료 + 포인트 자동 적립.
+ * proof 가 null 이면 '결과 인증 없음' → 신뢰도 needs_review → 확인 대기(pending)로 적립된다.
+ */
+export function submitProofOrFinish(
+  input: SubmitProofInput | null,
+  now: number = Date.now(),
+): FinishResult {
+  const pf = state.pendingFinish;
+  if (!pf || !state.timer) throw new RuleViolationError('진행 중인 공부 세션이 없어요.');
+  const snap = pf.snapshot;
+  const rules = state.rules;
+  const child = state.members.find((m) => m.role === 'child') ?? state.members[0];
+
+  let proof: StudyProof | null = null;
+  let proofSubmitted = false;
+  if (input) {
+    if (!input.childConfirmed) {
+      throw new RuleViolationError('업로드 전에 "제가 직접 공부한 결과가 맞아요" 본인 확인을 체크해 주세요.');
+    }
+    if (input.proofType === 'summary') {
+      const text = (input.summaryText ?? '').replace(/\s+/g, ' ').trim();
+      if (!text) throw new RuleViolationError('오늘 공부한 내용을 한 줄로 적어 주세요.');
+      if (text.length > 120) throw new RuleViolationError('핵심 요약은 한 줄(120자)까지 적을 수 있어요.');
+      proofSubmitted = true;
+      proof = {
+        id: makeId('prf'),
+        session_id: '',
+        family_id: state.family.id,
+        child_id: child.id,
+        proof_type: 'summary',
+        summary_text: text,
+        photo_name: null,
+        photo_data_url: null,
+        child_confirmed_at: iso(new Date(now)),
+        retention_days: rules.proof_retention_days,
+        created_at: iso(new Date(now)),
+        expires_at: iso(new Date(now + rules.proof_retention_days * 24 * 3600 * 1000)),
+        deleted_at: null,
+      };
+    } else {
+      if (!input.photoName) throw new RuleViolationError('푼 문제 사진 1장을 선택해 주세요.');
+      proofSubmitted = true;
+      proof = {
+        id: makeId('prf'),
+        session_id: '',
+        family_id: state.family.id,
+        child_id: child.id,
+        proof_type: 'photo',
+        summary_text: null,
+        photo_name: input.photoName,
+        photo_data_url: input.photoDataUrl ?? null,
+        child_confirmed_at: iso(new Date(now)),
+        retention_days: rules.proof_retention_days,
+        created_at: iso(new Date(now)),
+        expires_at: iso(new Date(now + rules.proof_retention_days * 24 * 3600 * 1000)),
+        deleted_at: null,
+      };
+    }
+  }
+
+  const confidence = evaluateSessionConfidence({
+    activeSeconds: snap.activeSeconds,
+    pausedSeconds: snap.pausedSeconds,
+    proofSubmitted,
+    lectureMode: snap.lectureMode,
+  });
+  if (rules.proof_required && !proofSubmitted) {
+    // evaluateSessionConfidence 가 이미 needs_review 를 반환한다
+  }
+  const usage = calcCapUsage(state.sessions, new Date(snap.endedAtMs));
+  const decision = decideSessionCredit({
+    activeSeconds: snap.activeSeconds,
+    ratePerHour: rules.rate_per_hour,
+    weekUsed: usage.weekUsed,
+    monthUsed: usage.monthUsed,
+    weeklyCap: rules.weekly_cap,
+    monthlyCap: rules.monthly_cap,
+    confidence: confidence.level,
+  });
+
+  const sessionId = makeId('ses');
+  if (proof) proof = { ...proof, session_id: sessionId };
+
+  const session: StudySession = {
+    id: sessionId,
+    family_id: state.family.id,
+    child_id: child.id,
+    started_at: iso(new Date(snap.startedAtMs)),
+    ended_at: iso(new Date(snap.endedAtMs)),
+    active_seconds: snap.activeSeconds,
+    paused_seconds: snap.pausedSeconds,
+    timer_mode: snap.mode,
+    planned_focus_min: snap.plannedFocusMin,
+    planned_break_min: snap.plannedBreakMin,
+    lecture_mode: snap.lectureMode,
+    screen_shared: snap.screenShared,
+    confidence_level: confidence.level,
+    confidence_reason: confidence.reason,
+    raw_amount: decision.rawAmount,
+    credited_amount: decision.creditedAmount,
+    capped_amount: decision.cappedAmount,
+    cap_hit: decision.capHit,
+    auto_credited: decision.creditedAmount > 0,
+    dispute_note: null,
+    dispute_status: 'none',
+    dispute_opened_at: null,
+    dispute_resolved_at: null,
+    parent_resolution_note: null,
+    proof_id: proof ? proof.id : null,
+    payout_request_id: null,
+    created_at: iso(new Date(snap.endedAtMs)),
+  };
+
+  update((d) => {
+    const ledger = [...d.ledger];
+    if (decision.creditedAmount > 0) {
+      ledger.push(buildAutoCreditEntry(session, decision.bucket, session.ended_at));
+    }
+    const draft: AppState = {
+      ...d,
+      sessions: [session, ...d.sessions],
+      proofs: proof ? [proof, ...d.proofs] : d.proofs,
+      ledger,
+      timer: null,
+      pendingFinish: null,
+      lastEndedSessionId: session.id,
+    };
+    if (proof) {
+      pushEvent(draft, 'proof_submitted', new Date(now), session.id, { proof_type: proof.proof_type });
+    }
+    pushEvent(draft, 'session_completed', new Date(now), session.id, {
+      active_seconds: session.active_seconds,
+      credited: session.credited_amount,
+      bucket: decision.bucket,
+      confidence: confidence.level,
+      timer_mode: session.timer_mode,
+    });
+    if (decision.capHit) {
+      pushEvent(draft, 'cap_reached', new Date(now), session.id, {
+        cap_hit: decision.capHit,
+        capped_amount: decision.cappedAmount,
+      });
+    }
+    return draft;
+  });
+
+  return { session, proof, decision, confidenceReason: confidence.reason };
+}
+
+// ---------------------------------------------------------------------------
+// 1줄 이의신청 (자녀) — 이의신청 중에는 확정 차감 보류
+// ---------------------------------------------------------------------------
+export function openDisputeAction(sessionId: string, note: string, now: Date = new Date()): void {
+  const session = state.sessions.find((s) => s.id === sessionId);
+  if (!session) throw new RuleViolationError('세션을 찾을 수 없어요.');
+  const res = openDispute(session, state.ledger, note, now);
+  update((d) => {
+    const draft: AppState = {
+      ...d,
+      sessions: d.sessions.map((s) => (s.id === sessionId ? res.session : s)),
+      ledger: [...d.ledger, ...res.entries],
+    };
+    pushEvent(draft, 'dispute_opened', now, sessionId, { note: res.session.dispute_note });
+    return draft;
+  });
+}
+
+/** 부모: 확인 필요 세션 그대로 승인 */
+export function approveSessionAction(sessionId: string, now: Date = new Date()): void {
+  const session = state.sessions.find((s) => s.id === sessionId);
+  if (!session) throw new RuleViolationError('세션을 찾을 수 없어요.');
+  const parent = state.members.find((m) => m.role === 'parent');
+  const res = approvePendingSession(session, state.ledger, parent?.display_name ?? '부모님', now);
+  update((d) => {
+    const draft: AppState = {
+      ...d,
+      sessions: d.sessions.map((s) => (s.id === sessionId ? res.session : s)),
+      ledger: [...d.ledger, ...res.entries],
+    };
+    pushEvent(draft, 'review_approved', now, sessionId, {});
+    return draft;
+  });
+}
+
+/** 부모: 확인 필요 세션 차감 확정 (이의신청 중이면 DisputeHoldError) */
+export function deductSessionAction(
+  sessionId: string,
+  deductionAmount: number,
+  memo: string,
+  now: Date = new Date(),
+): void {
+  const session = state.sessions.find((s) => s.id === sessionId);
+  if (!session) throw new RuleViolationError('세션을 찾을 수 없어요.');
+  const parent = state.members.find((m) => m.role === 'parent');
+  const res = deductAndConfirmSession(
+    session,
+    state.ledger,
+    deductionAmount,
+    parent?.display_name ?? '부모님',
+    memo,
+    now,
+  );
+  update((d) => {
+    const draft: AppState = {
+      ...d,
+      sessions: d.sessions.map((s) => (s.id === sessionId ? res.session : s)),
+      ledger: [...d.ledger, ...res.entries],
+    };
+    pushEvent(draft, 'review_deducted', now, sessionId, { deduction: deductionAmount, memo });
+    return draft;
+  });
+}
+
+/** 부모: 이의신청 해결 (uphold = 자녀 인용 / adjust = 차감 후 확정) */
+export function resolveDisputeAction(
+  sessionId: string,
+  decision: 'uphold' | 'adjust',
+  deductionAmount: number,
+  parentNote: string,
+  now: Date = new Date(),
+): void {
+  const session = state.sessions.find((s) => s.id === sessionId);
+  if (!session) throw new RuleViolationError('세션을 찾을 수 없어요.');
+  const res = resolveDispute(session, state.ledger, decision, deductionAmount, parentNote, now);
+  update((d) => {
+    const draft: AppState = {
+      ...d,
+      sessions: d.sessions.map((s) => (s.id === sessionId ? res.session : s)),
+      ledger: [...d.ledger, ...res.entries],
+    };
+    pushEvent(draft, 'dispute_resolved', now, sessionId, { decision, deduction: deductionAmount });
+    return draft;
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 송금 완료 체크 (부모가 토스/은행으로 직접 보낸 뒤 체크)
+// ---------------------------------------------------------------------------
+export function getPayoutBuckets(current?: AppState): PayoutBucket[] {
+  const s = current ?? state;
+  return buildPayoutBuckets(s.sessions, s.ledger, s.rules.payout_cycle);
+}
+
+export function markPayoutSentAction(
+  bucket: PayoutBucket,
+  params: { method: PayoutMethod; transferRef: string | null },
+  now: Date = new Date(),
+): PayoutRequest {
+  const parent = state.members.find((m) => m.role === 'parent');
+  const child = state.members.find((m) => m.role === 'child') ?? state.members[0];
+  const { request, ledgerEntries } = createPayoutPosting({
+    bucket,
+    ledger: state.ledger,
+    familyId: state.family.id,
+    childId: child.id,
+    cycle: state.rules.payout_cycle,
+    method: params.method,
+    transferRef: params.transferRef,
+    markedBy: parent?.id ?? 'parent',
+    markedByName: parent?.display_name ?? '부모님',
+    now,
+  });
+  update((d) => {
+    const ids = new Set(bucket.sessions.map((x) => x.id));
+    const draft: AppState = {
+      ...d,
+      ledger: [...d.ledger, ...ledgerEntries],
+      payoutRequests: [request, ...d.payoutRequests],
+      sessions: d.sessions.map((x) => (ids.has(x.id) ? { ...x, payout_request_id: request.id } : x)),
+    };
+    pushEvent(draft, 'payout_marked_sent', now, null, {
+      amount: request.amount,
+      method: request.method,
+      payout_cycle: request.payout_cycle,
+    });
+    return draft;
+  });
+  return request;
+}
+
+// ---------------------------------------------------------------------------
+// 규칙 · 동의
+// ---------------------------------------------------------------------------
+export const RULE_FIELD_LABELS: Record<RuleField, string> = {
+  rate_per_hour: '시간당 단가',
+  weekly_cap: '주 상한',
+  monthly_cap: '월 상한',
+  payout_cycle: '송금 주기',
+  lecture_mode_enabled: 'PC 인강 모드 허용',
+  optional_snapshot_enabled: '선택 스냅샷(320px)',
+  proof_required: '결과 인증 필수',
+  proof_retention_days: '증거 보관 기간(일)',
+  snapshot_retention_days: '스냅샷 보관 기간(일)',
+};
+
+function ruleValueToString(value: Rules[RuleField]): string {
+  if (typeof value === 'boolean') return value ? '켜짐' : '꺼짐';
+  return String(value);
+}
+
+export function updateRules(
+  patch: Partial<Pick<Rules, RuleField>>,
+  changedByName?: string,
+  now: Date = new Date(),
+): void {
+  const current = state.rules;
+  const parent = state.members.find((m) => m.role === 'parent');
+  const changes: RuleChange[] = [];
+  (Object.keys(patch) as RuleField[]).forEach((field) => {
+    const nextVal = patch[field];
+    if (nextVal === undefined) return;
+    if ((current as unknown as Record<string, unknown>)[field] === nextVal) return;
+    changes.push({
+      id: makeId('rc'),
+      family_id: state.family.id,
+      changed_by: parent?.id ?? 'parent',
+      changed_by_name: changedByName ?? parent?.display_name ?? '부모님',
+      field,
+      label: RULE_FIELD_LABELS[field],
+      old_value: ruleValueToString(current[field]),
+      new_value: ruleValueToString(nextVal),
+      changed_at: iso(now),
+    });
+  });
+  if (changes.length === 0) return;
+  // 상한 검증
+  const nextRules: Rules = {
+    ...current,
+    ...patch,
+    updated_at: iso(now),
+    updated_by: parent?.id ?? 'parent',
+  };
+  if (nextRules.rate_per_hour <= 0) throw new RuleViolationError('시간당 단가는 1원 이상이어야 해요.');
+  if (nextRules.weekly_cap < 0 || nextRules.monthly_cap < 0) throw new RuleViolationError('상한은 0원 이상이어야 해요.');
+  if (nextRules.monthly_cap < nextRules.weekly_cap) {
+    throw new RuleViolationError('월 상한은 주 상한보다 크거나 같아야 해요.');
+  }
+  if (nextRules.proof_retention_days < 1 || nextRules.proof_retention_days > 90) {
+    throw new RuleViolationError('증거 보관 기간은 1~90일 사이로 정해 주세요.');
+  }
+  update((d) => ({
+    ...d,
+    rules: nextRules,
+    ruleHistory: [...changes.reverse(), ...d.ruleHistory],
+  }));
+}
+
+export function setConsent(
+  kind: ConsentKind,
+  granted: boolean,
+  byName?: string,
+  note?: string,
+  now: Date = new Date(),
+): void {
+  update((d) => {
+    const existing = d.consents.find((c) => c.kind === kind);
+    const actor = byName ?? (kind === 'guardian_under14' ? '부모님' : '지우');
+    if (existing) {
+      return {
+        ...d,
+        consents: d.consents.map((c) =>
+          c.kind === kind
+            ? {
+                ...c,
+                granted,
+                granted_by_name: granted ? actor : null,
+                granted_at: granted ? iso(now) : null,
+                note: note ?? c.note,
+              }
+            : c,
+        ),
+      };
+    }
+    return {
+      ...d,
+      consents: [
+        ...d.consents,
+        {
+          id: makeId('cs'),
+          family_id: d.family.id,
+          child_id: d.members.find((m) => m.role === 'child')?.id ?? 'child',
+          kind,
+          title:
+            kind === 'guardian_under14'
+              ? '만 14세 미만 자녀 개인정보 처리 법정대리인 동의'
+              : kind === 'child_notice_self'
+                ? '자녀 본인 고지 · 본인 동의'
+                : '자녀 수집 중단 수단 (선택 스냅샷·증거 삭제)',
+          granted,
+          granted_at: granted ? iso(now) : null,
+          granted_by_name: granted ? actor : null,
+          note: note ?? '',
+        },
+      ],
+    };
+  });
+}
+
+// ---------------------------------------------------------------------------
+// 자녀 중단 수단 (증거 삭제 · 스냅샷 수집 중단)
+// ---------------------------------------------------------------------------
+export function deleteProofAction(proofId: string, now: Date = new Date()): void {
+  update((d) => ({
+    ...d,
+    proofs: d.proofs.map((p) => (p.id === proofId && !p.deleted_at ? { ...p, deleted_at: iso(now) } : p)),
+  }));
+}
+
+export function setChildCollectionPaused(paused: boolean, now: Date = new Date()): void {
+  update((d) => ({ ...d, childCollectionPaused: paused }));
+  setConsent(
+    'child_collection_pause',
+    !paused,
+    '지우',
+    paused ? '자녀가 선택 스냅샷·증거 수집을 중단했어요.' : '자녀가 수집 재개에 동의했어요.',
+    now,
+  );
+}
+
+/** 선택 스냅샷(320px) — rules.optional_snapshot_enabled 가 켜져 있고 자녀가 중단하지 않았을 때만 허용 */
+export function canCollectOptionalSnapshot(s: AppState = state): boolean {
+  return s.rules.optional_snapshot_enabled && !s.childCollectionPaused;
+}
+
+/** 최근 종료 세션 + 결과 요약 */
+export function getLastEndedSession(s: AppState = state): StudySession | null {
+  if (!s.lastEndedSessionId) return null;
+  return s.sessions.find((x) => x.id === s.lastEndedSessionId) ?? null;
+}
+
+export { DisputeHoldError, RuleViolationError };
