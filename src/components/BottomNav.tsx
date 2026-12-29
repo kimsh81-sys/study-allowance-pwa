@@ -10,8 +10,8 @@ import {
 import type { Role } from '../types/v18';
 import { GongbuyongAvatar } from './GongbuyongMascot';
 
-function NavIcon({ name, active }: { name: BottomNavKey; active: boolean }) {
-  const stroke = active ? '#2C8B7E' : 'currentColor';
+function NavIcon({ name }: { name: BottomNavKey }) {
+  const stroke = 'currentColor';
   const common = {
     width: 22,
     height: 22,
@@ -101,7 +101,7 @@ export function BottomNav({
                   aria-haspopup="dialog"
                 >
                   <span className="relative flex items-center justify-center">
-                    <NavIcon name={item.key} active={false} />
+                    <NavIcon name={item.key} />
                     {item.badge && (
                       <span className="absolute -right-8 -top-1.5 whitespace-nowrap rounded-full bg-warn px-1.5 py-[2px] text-[9px] font-bold leading-none text-white">
                         {item.badge}
@@ -123,7 +123,7 @@ export function BottomNav({
                 aria-current={active ? 'page' : undefined}
               >
                 <span className="relative flex items-center justify-center">
-                  <NavIcon name={item.key} active={active} />
+                  <NavIcon name={item.key} />
                   {count > 0 && (
                     <span className="num absolute -right-4 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold leading-none text-white">
                       {count > 9 ? '9+' : count}

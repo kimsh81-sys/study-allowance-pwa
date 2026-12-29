@@ -2,6 +2,54 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ── 공부용 디자인 토큰 ─────────────────────────────────────
+   tailwind.config.js 의 색상은 모두 rgb(var(--c-*)) 기반이다.
+   라이트 팔레트는 기존 값 그대로(1px도 바뀌지 않게), 다크는 따뜻한 차콜. */
+:root {
+  color-scheme: light dark;
+
+  /* 라이트 — 따뜻한 크림 아이보리 + 민트 그린 + 다크 브라운 타이포 */
+  --c-canvas: 250 247 242; /* #FAF7F2 */
+  --c-ink: 63 50 38; /* #3F3226 */
+  --c-subink: 110 94 78; /* #6E5E4E */
+  --c-muted: 156 140 122; /* #9C8C7A */
+  --c-line: 236 226 212; /* #ECE2D4 */
+
+  --c-slate-50: 251 248 243; /* #FBF8F3 */
+  --c-slate-100: 245 239 230; /* #F5EFE6 */
+  --c-slate-200: 236 227 215; /* #ECE3D7 */
+  --c-slate-300: 220 208 192; /* #DCD0C0 */
+  --c-slate-400: 185 169 150; /* #B9A996 */
+  --c-slate-500: 156 140 122; /* #9C8C7A */
+  --c-slate-600: 125 108 91; /* #7D6C5B */
+  --c-slate-700: 94 79 64; /* #5E4F40 */
+  --c-slate-800: 67 54 43; /* #43362B */
+  --c-slate-900: 44 34 25; /* #2C2219 */
+
+  --c-mint: 69 181 166; /* #45B5A6 */
+  --c-mint-soft: 227 244 239; /* #E3F4EF */
+  --c-mint-pale: 241 250 247; /* #F1FAF7 */
+  --c-mint-dark: 44 139 126; /* #2C8B7E */
+  --c-mint-line: 191 229 220; /* #BFE5DC */
+
+  --c-okay: 69 181 166; /* #45B5A6 */
+  --c-okay-soft: 227 244 239; /* #E3F4EF */
+  --c-okay-dark: 44 139 126; /* #2C8B7E */
+
+  --c-warn: 217 139 43; /* #D98B2B */
+  --c-warn-soft: 252 239 217; /* #FCEFD9 */
+  --c-warn-dark: 154 99 23; /* #9A6317 */
+
+  --c-danger: 217 83 79; /* #D9534F */
+  --c-danger-soft: 251 229 227; /* #FBE5E3 */
+
+  --c-info: 78 134 198; /* #4E86C6 */
+  --c-info-soft: 232 240 250; /* #E8F0FA */
+
+  --c-blue-700: 62 110 159; /* #3E6E9F */
+  --c-blue-800: 47 88 127; /* #2F587F */
+}
+
 @layer base {
   html {
     -webkit-text-size-adjust: 100%;
@@ -74,5 +122,153 @@
   }
   .no-scrollbar::-webkit-scrollbar {
     display: none;
+  }
+}
+
+/* ── 🌙 진짜 다크모드 — 따뜻한 차콜 팔레트 (순검정 금지) ─────────────
+   폰의 강제 다크(색 반전)에 기대지 않고, prefers-color-scheme: dark 에서
+   직접 색을 바꾼다. 공룡 마스코트 SVG 는 color-scheme: light only 로 고정. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --c-canvas: 28 25 23; /* #1C1917 warm stone */
+    --c-ink: 245 240 232; /* #F5F0E8 */
+    --c-subink: 199 189 176; /* #C7BDB0 */
+    --c-muted: 158 147 134; /* #9E9386 */
+    --c-line: 58 51 46; /* #3A332E */
+
+    --c-slate-50: 34 30 27; /* #221E1B */
+    --c-slate-100: 46 41 37; /* #2E2925 */
+    --c-slate-200: 58 51 46; /* #3A332E */
+    --c-slate-300: 74 66 59; /* #4A423B */
+    --c-slate-400: 138 126 114; /* #8A7E72 */
+    --c-slate-500: 158 147 134; /* #9E9386 */
+    --c-slate-600: 199 189 176; /* #C7BDB0 */
+    --c-slate-700: 220 210 197; /* #DCD2C5 */
+    --c-slate-800: 234 226 214; /* #EAE2D6 */
+    --c-slate-900: 16 14 13; /* #100E0D — 카메라 화면 뒷배경 */
+
+    /* 민트 포인트는 다크에서도 선명하고 따뜻하게 */
+    --c-mint: 87 191 176; /* #57BFB0 */
+    --c-mint-soft: 31 50 46; /* #1F322E */
+    --c-mint-pale: 24 42 39; /* #182A27 */
+    --c-mint-dark: 127 211 197; /* #7FD3C5 */
+    --c-mint-line: 47 90 83; /* #2F5A53 */
+
+    --c-okay: 69 181 166; /* #45B5A6 */
+    --c-okay-soft: 31 50 46; /* #1F322E */
+    --c-okay-dark: 53 156 142; /* #359C8E — 호버 배경용 */
+
+    --c-warn: 217 139 43; /* #D98B2B */
+    --c-warn-soft: 58 44 26; /* #3A2C1A */
+    --c-warn-dark: 179 116 32; /* #B37420 */
+
+    --c-danger: 217 83 79; /* #D9534F */
+    --c-danger-soft: 58 34 31; /* #3A221F */
+
+    --c-info: 78 134 198; /* #4E86C6 */
+    --c-info-soft: 30 42 56; /* #1E2A38 */
+
+    --c-blue-700: 52 94 134; /* #345E86 */
+    --c-blue-800: 168 200 238; /* #A8C8EE — 어두운 info-soft 위 글씨 */
+  }
+
+  /* 표면: 카드(.card), bg-white 계열, 반투명 헤더/탭바 */
+  .card {
+    background-color: #272320;
+    border-color: #3A332E;
+  }
+  .bg-white {
+    background-color: #272320;
+  }
+  .bg-white\/95 {
+    background-color: rgb(39 35 32 / 0.95);
+  }
+  .bg-white\/90 {
+    background-color: rgb(39 35 32 / 0.9);
+  }
+  .bg-white\/80 {
+    background-color: rgb(39 35 32 / 0.8);
+  }
+  .bg-white\/70 {
+    background-color: rgb(39 35 32 / 0.7);
+  }
+  /* 토글 손잡이·소셜 로고 원은 흰색 유지 */
+  .bg-white.switch-knob {
+    background-color: #F5F0E8;
+  }
+  .bg-white.provider-mark {
+    background-color: #FFFFFF;
+  }
+
+  /* 버튼·입력창 */
+  .btn-primary {
+    background-color: #45B5A6;
+  }
+  .btn-primary:hover,
+  .btn-primary:active {
+    background-color: #38A493;
+  }
+  .btn-ghost {
+    background-color: #2E2925;
+    border-color: #443C36;
+    color: #F5F0E8;
+  }
+  .btn-ghost:hover {
+    background-color: #38322D;
+  }
+  .btn-soft {
+    background-color: #2E2925;
+    color: #F5F0E8;
+  }
+  .btn-soft:hover {
+    background-color: #3A332E;
+  }
+  .input {
+    background-color: #2E2925;
+    border-color: #443C36;
+    color: #F5F0E8;
+  }
+
+  /* 어두운 소프트 배경 위 글씨 — 밝은 톤으로 */
+  .text-okay-dark {
+    color: #7FD3C5;
+  }
+  .text-warn-dark {
+    color: #F3B968;
+  }
+  .text-danger {
+    color: #F08A85;
+  }
+  .text-info {
+    color: #8AB8F0;
+  }
+
+  /* bg-ink: 활성 필터 칩은 밝은 칩으로 뒤집고, 반투명 오버레이는 어둡게 */
+  .bg-ink {
+    background-color: #F5F0E8;
+  }
+  .bg-ink.text-white {
+    color: #1C1917;
+  }
+  .bg-ink\/75 {
+    background-color: rgb(12 10 9 / 0.75);
+  }
+  .bg-ink\/60 {
+    background-color: rgb(12 10 9 / 0.6);
+  }
+  .bg-ink\/50 {
+    background-color: rgb(12 10 9 / 0.5);
+  }
+  .bg-ink\/40 {
+    background-color: rgb(12 10 9 / 0.4);
+  }
+
+  /* 공룡 마스코트: 바닥 그림자는 어두운 그림자로, 은은한 드롭섀도만 */
+  .gb-floor-shadow {
+    fill: #000000;
+    opacity: 0.32;
+  }
+  .gb-mascot-svg {
+    filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.35));
   }
 }

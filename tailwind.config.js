@@ -1,3 +1,10 @@
+/**
+ * 색 토큰은 CSS 변수(rgb 3채널) 기반 — src/index.css의 :root(라이트)와
+ * @media (prefers-color-scheme: dark)(따뜻한 차콜 다크)에서 값이 바뀐다.
+ * <alpha-value> 패턴이라 bg-okay-soft/70 같은 투명도 유틸도 그대로 동작한다.
+ */
+const c = (name) => `rgb(var(--c-${name}) / <alpha-value>)`;
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{ts,tsx}'],
@@ -5,53 +12,53 @@ export default {
     extend: {
       colors: {
         // 공부용 v1.8.3 디자인 시스템 — 따뜻한 크림 아이보리 + 민트 그린 + 다크 브라운 타이포
-        canvas: '#FAF7F2',
-        ink: '#3F3226',
-        subink: '#6E5E4E',
-        muted: '#9C8C7A',
-        line: '#ECE2D4',
+        canvas: c('canvas'),
+        ink: c('ink'),
+        subink: c('subink'),
+        muted: c('muted'),
+        line: c('line'),
         // 기존 slate 유틸(bg-slate-50/100 …)을 따뜻한 뉴트럴 톤으로 재매핑
         slate: {
-          50: '#FBF8F3',
-          100: '#F5EFE6',
-          200: '#ECE3D7',
-          300: '#DCD0C0',
-          400: '#B9A996',
-          500: '#9C8C7A',
-          600: '#7D6C5B',
-          700: '#5E4F40',
-          800: '#43362B',
-          900: '#2C2219',
+          50: c('slate-50'),
+          100: c('slate-100'),
+          200: c('slate-200'),
+          300: c('slate-300'),
+          400: c('slate-400'),
+          500: c('slate-500'),
+          600: c('slate-600'),
+          700: c('slate-700'),
+          800: c('slate-800'),
+          900: c('slate-900'),
         },
         // 공부용 브랜드 민트
         mint: {
-          DEFAULT: '#45B5A6',
-          soft: '#E3F4EF',
-          pale: '#F1FAF7',
-          dark: '#2C8B7E',
-          line: '#BFE5DC',
+          DEFAULT: c('mint'),
+          soft: c('mint-soft'),
+          pale: c('mint-pale'),
+          dark: c('mint-dark'),
+          line: c('mint-line'),
         },
         okay: {
-          DEFAULT: '#45B5A6',
-          soft: '#E3F4EF',
-          dark: '#2C8B7E',
+          DEFAULT: c('okay'),
+          soft: c('okay-soft'),
+          dark: c('okay-dark'),
         },
         warn: {
-          DEFAULT: '#D98B2B',
-          soft: '#FCEFD9',
-          dark: '#9A6317',
+          DEFAULT: c('warn'),
+          soft: c('warn-soft'),
+          dark: c('warn-dark'),
         },
         danger: {
-          DEFAULT: '#D9534F',
-          soft: '#FBE5E3',
+          DEFAULT: c('danger'),
+          soft: c('danger-soft'),
         },
         info: {
-          DEFAULT: '#4E86C6',
-          soft: '#E8F0FA',
+          DEFAULT: c('info'),
+          soft: c('info-soft'),
         },
         blue: {
-          700: '#3E6E9F',
-          800: '#2F587F',
+          700: c('blue-700'),
+          800: c('blue-800'),
         },
       },
       fontFamily: {

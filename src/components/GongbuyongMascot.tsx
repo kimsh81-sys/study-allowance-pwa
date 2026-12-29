@@ -40,14 +40,15 @@ export function GongbuyongMascot({ variant = 'reading', className, labelled = fa
   return (
     <svg
       viewBox="0 0 240 240"
-      className={className}
+      className={`gb-mascot-svg ${className ?? ''}`}
+      style={{ colorScheme: 'light only', forcedColorAdjust: 'none' }}
       role={labelled ? 'img' : undefined}
       aria-label={labelled ? '공부용 아기 공룡 마스코트' : undefined}
       aria-hidden={labelled ? undefined : true}
       focusable="false"
     >
       {/* 바닥 그림자 */}
-      <ellipse cx="120" cy="215" rx="66" ry="9" fill="#E9DECD" opacity="0.75" />
+      <ellipse className="gb-floor-shadow" cx="120" cy="215" rx="66" ry="9" fill="#E9DECD" opacity="0.75" />
 
       {/* 등 스파이크 (머리·등 뒤로 반원 돌기) */}
       <g fill={SPIKE} stroke={BODY_LINE} strokeWidth="2.5">
@@ -255,7 +256,13 @@ export function GongbuyongMascot({ variant = 'reading', className, labelled = fa
 /** 로그인 카드·브랜드 칩에 쓰는 원형 아바타 (머리만) */
 export function GongbuyongAvatar({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 120 120" className={className} aria-hidden="true" focusable="false">
+    <svg
+      viewBox="0 0 120 120"
+      className={className}
+      style={{ colorScheme: 'light only', forcedColorAdjust: 'none' }}
+      aria-hidden="true"
+      focusable="false"
+    >
       <g fill={SPIKE} stroke={BODY_LINE} strokeWidth="2">
         <circle cx="40" cy="34" r="9" />
         <circle cx="29" cy="50" r="8" />

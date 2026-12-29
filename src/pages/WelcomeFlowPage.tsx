@@ -40,14 +40,14 @@ function CheckIcon({ className }: { className?: string }) {
 function ProviderMark({ id }: { id: SocialProvider['id'] }) {
   if (id === 'google') {
     return (
-      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-[14px] font-black leading-none text-[#4285F4]">
+      <span className="provider-mark flex h-6 w-6 items-center justify-center rounded-full bg-white text-[14px] font-black leading-none text-[#4285F4]">
         G
       </span>
     );
   }
   if (id === 'naver') {
     return (
-      <span className="flex h-6 w-6 items-center justify-center rounded-md bg-white text-[14px] font-black leading-none text-[#03C75A]">
+      <span className="provider-mark flex h-6 w-6 items-center justify-center rounded-md bg-white text-[14px] font-black leading-none text-[#03C75A]">
         N
       </span>
     );
