@@ -1,25 +1,15 @@
 import { useState, type ReactNode } from 'react';
-import { Link, NavLink, Outlet } from 'react-router-dom';
+import { Link, Outlet } from 'react-router-dom';
 import { useAppState, verifyParentPin } from '../data/mockStore';
 import { getPayoutBuckets } from '../data/mockStore';
 import { AdSlot } from './AdSlot';
+import { BottomNav } from './BottomNav';
+import { GongbuyongAvatar } from './GongbuyongMascot';
 
-function navClass(isActive: boolean): string {
-  return `relative flex flex-col items-center justify-center gap-0.5 py-2.5 text-[11px] font-semibold transition-colors ${
-    isActive ? 'text-info' : 'text-muted hover:text-subink'
-  }`;
-}
-
-function NavBadge({ count }: { count: number }) {
-  if (count <= 0) return null;
-  return (
-    <span className="num absolute right-[calc(50%-22px)] top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">
-      {count > 9 ? '9+' : count}
-    </span>
-  );
-}
-
-/** 자녀 3탭: 공부 · 기록 · 용돈 (공부 탭은 광고 없음, 나머지는 문맥 광고) */
+/**
+ * 자녀 레이아웃 — 하단 탭: 홈 · 공부용 · 운동용(곧 오픈) · 마이
+ * 공부 탭(/child/study)에는 광고 없음, 기록·용돈 화면에는 학습 문맥 광고(추적 없음)만 배치된다.
+ */
 export function ChildLayout() {
   const state = useAppState();
   const child = state.members.find((m) => m.role === 'child');
@@ -28,8 +18,8 @@ export function ChildLayout() {
       <header className="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-4 py-2.5">
           <Link to="/child" className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-okay text-base font-extrabold text-white">
-              ₩
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-mint-soft">
+              <GongbuyongAvatar className="h-7 w-7" />
             </span>
             <div className="leading-tight">
               <div className="text-sm font-extrabold tracking-tight text-ink">공부하면 용돈줌</div>
@@ -37,7 +27,7 @@ export function ChildLayout() {
             </div>
           </Link>
           <div className="flex items-center gap-2">
-            <span className="chip bg-okay-soft text-okay-dark">{child?.display_name ?? '학생'}</span>
+            <span className="chip bg-mint-soft text-mint-dark">{child?.display_name ?? '학생'}</span>
             <Link to="/start" className="btn-ghost !px-2.5 !py-1.5 !text-[11px]">
               전환
             </Link>
@@ -50,33 +40,15 @@ export function ChildLayout() {
         <p className="mt-6 text-center text-[11px] text-muted">부모님도 같은 기록을 봐요</p>
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 backdrop-blur">
-        <div className="mx-auto grid max-w-3xl grid-cols-3">
-          <NavLink to="/child/study" className={({ isActive }) => navClass(isActive)}>
-            <span aria-hidden="true" className="text-lg leading-none">
-              ✏️
-            </span>
-            공부
-          </NavLink>
-          <NavLink to="/child/records" className={({ isActive }) => navClass(isActive)}>
-            <span aria-hidden="true" className="text-lg leading-none">
-              📒
-            </span>
-            기록
-          </NavLink>
-          <NavLink to="/child/wallet" className={({ isActive }) => navClass(isActive)}>
-            <span aria-hidden="true" className="text-lg leading-none">
-              💰
-            </span>
-            용돈
-          </NavLink>
-        </div>
-      </nav>
+      <BottomNav role="child" />
     </div>
   );
 }
 
-/** 부모 3탭: 송금 · 원장 · 규칙 (광고 슬롯은 부모 화면 전용) */
+/**
+ * 부모 레이아웃 — 하단 탭: 홈(승인·송금) · 공부용(원장) · 운동용(곧 오픈) · 마이(규칙·전환)
+ * 광고 슬롯은 부모 화면 전용(비개인맞춤)이다.
+ */
 export function ParentLayout() {
   const state = useAppState();
   const parent = state.members.find((m) => m.role === 'parent');
@@ -95,8 +67,8 @@ export function ParentLayout() {
       <header className="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-2.5">
           <Link to="/parent/payouts" className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-info text-base font-extrabold text-white">
-              ₩
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-mint-soft">
+              <GongbuyongAvatar className="h-7 w-7" />
             </span>
             <div className="leading-tight">
               <div className="text-sm font-extrabold tracking-tight text-ink">공부하면 용돈줌</div>
@@ -119,29 +91,7 @@ export function ParentLayout() {
         </div>
       </main>
 
-      <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 backdrop-blur">
-        <div className="mx-auto grid max-w-5xl grid-cols-3">
-          <NavLink to="/parent/payouts" className={({ isActive }) => navClass(isActive)}>
-            <span aria-hidden="true" className="text-lg leading-none">
-              📮
-            </span>
-            송금
-            <NavBadge count={reviewBadge} />
-          </NavLink>
-          <NavLink to="/parent/ledger" className={({ isActive }) => navClass(isActive)}>
-            <span aria-hidden="true" className="text-lg leading-none">
-              📊
-            </span>
-            원장
-          </NavLink>
-          <NavLink to="/parent/rules" className={({ isActive }) => navClass(isActive)}>
-            <span aria-hidden="true" className="text-lg leading-none">
-              ⚙️
-            </span>
-            규칙
-          </NavLink>
-        </div>
-      </nav>
+      <BottomNav role="parent" badgeCounts={{ home: reviewBadge }} />
     </div>
   );
 }
@@ -168,7 +118,7 @@ export function ParentReauthGate({ children }: { children: ReactNode }) {
     <div className="flex min-h-[100dvh] items-center justify-center bg-canvas p-4">
       <form className="card card-pad w-full max-w-sm" onSubmit={submit}>
         <div className="flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-info-soft text-lg">🔒</span>
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-mint-soft text-lg">🔒</span>
           <h2 className="text-base font-bold text-ink">부모 PIN</h2>
         </div>
         <label className="label mt-4" htmlFor="gate-pin">
@@ -191,7 +141,7 @@ export function ParentReauthGate({ children }: { children: ReactNode }) {
           <Link to="/start" className="btn-soft !text-xs">
             뒤로
           </Link>
-          <button type="submit" className="btn-blue !text-xs" disabled={pin.length !== 4}>
+          <button type="submit" className="btn-primary !text-xs" disabled={pin.length !== 4}>
             확인
           </button>
         </div>

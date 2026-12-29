@@ -27,9 +27,9 @@ export function ChildHomePage() {
   return (
     <div className="space-y-4">
       <section className="card card-pad">
-        <div className="text-xs font-semibold text-okay-dark">{formatKoreanDate(new Date())}</div>
+        <div className="text-xs font-semibold text-mint-dark">{formatKoreanDate(new Date())}</div>
         <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-ink">
-          {child?.display_name ?? '학생'}, 화이팅!
+          {child?.display_name ?? '학생'}님, 안녕하세요!
         </h1>
         <p className="num mt-1.5 text-sm text-muted">
           오늘 {formatDuration(todaySeconds)} · {formatWon(todayCredited)}
@@ -37,7 +37,7 @@ export function ChildHomePage() {
 
         <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
           <Link to="/child/study" className="btn-primary !py-3 !text-sm">
-            ✏️ 공부 시작
+            ✏️ 공부 시작하기
           </Link>
           <Link to="/child/records" className="btn-ghost !py-3 !text-sm">
             📒 기록

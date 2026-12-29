@@ -20,7 +20,8 @@ npm test           # vitest: src/lib/points.ts 순수 로직 검증
 ```
 
 ### mock 체험 안내
-- 시작 화면: `/start` — **부모님이에요**(PIN 재인증) / **학생이에요** + 1회용 양방향 초대코드.
+- 시작 화면: 첫 방문 `/start` 는 **공부용 시작 흐름**(스플래시 → 간편 로그인 → 역할 선택 → 온보딩 카드: 자녀 3장 / 부모 4장). 온보딩을 마치면 역할별 홈으로 이동하고, 재방문 시에는 기존 시작 화면(초대코드 · 역할 전환)이 보입니다.
+- 기존 시작 화면(양방향 초대 · 1회용 초대코드 · 부모 PIN 재인증)은 `/start/account` 또는 재방문 `/start` 에서 열립니다.
 - **부모 재인증 PIN(체험용)**: `1234` (공용 기기 전환 슬롯. `규칙·동의`에서 변경 가능)
 - 쓸 수 있는 체험 초대코드: `C-9B3T-6M4R`(학생), `P-4M8D-2X7N`(부모님) — `C-7Q2F-9H3K`는 이미 사용된 코드 예시
 - 시드 데이터: 우리 가족(부모 ‘엄마’ · 자녀 ‘지우’), 규칙 `1시간=3,000원 / 주 15,000원 / 월 50,000원 / weekly / 저화질 스냅샷 기본 ON / 7일 보관`, 지난 2주 세션 6건(확정·확인 대기·송금 완료 포함)
@@ -29,15 +30,19 @@ npm test           # vitest: src/lib/points.ts 순수 로직 검증
 ### 라우팅
 | 경로 | 화면 | 설명 |
 |---|---|---|
-| `/start` | `StartPage` | 양방향 초대(`부모님이에요` / `학생이에요`), 1회용 초대코드, 부모 PIN 재인증 |
-| `/child` | `ChildHomePage` | 자녀 홈 요약 (3탭 입구 · 문맥 광고) |
-| `/child/study` | `ChildStudyPage` + `ChildProofModal` | **공부** 탭: 타이머 5모드 · 잠깐 쉬기 · PC 인강 모드 · 종료 시 10초 결과 인증 (광고 없음) |
-| `/child/records` | `ChildRecordsPage` | **기록** 탭: 세션 카드 · 신뢰도 배지 · 증거 삭제 · 스냅샷 수집 중단 · 문맥 광고 |
-| `/child/wallet` | `ChildWalletPage` | **용돈** 탭: 확정/확인 대기 잔액 · 송금 완료 현황 · append-only 원장 · 규칙 변경 이력 · 문맥 광고 |
-| `/parent/payouts` | `ParentReviewPage` | **송금** 탭: 확인 필요 승인/차감 · 송금 주기별 묶음 · `송금 완료 체크` |
-| `/parent/ledger` | `ParentLedgerPage` | **원장** 탭: 원장 전체 · 상한 사용량 · 지표 |
-| `/parent/rules` | `ParentRulesPage` | **규칙** 탭: 단가/주·월 상한/송금 주기/인강 모드/저화질 스냅샷(기본 ON)/보관 기간 · 동의 · 광고 경계 |
+| `/start` | `WelcomeFlowPage` / `StartPage` | 첫 방문: 공부용 시작 흐름(스플래시 · 간편 로그인 · 역할 선택 · 온보딩 카드) → 역할별 홈 / 재방문: `StartPage`(아래) |
+| `/start/account` | `StartPage` | 양방향 초대(`부모님이에요` / `학생이에요`), 1회용 초대코드, 부모 PIN 재인증, 온보딩 다시 보기 |
+| `/child` | `ChildHomePage` | **홈** 탭: 자녀 홈 요약 (문맥 광고) |
+| `/child/study` | `ChildStudyPage` + `ChildProofModal` | **공부용** 탭: 타이머 5모드 · 잠깐 쉬기 · PC 인강 모드 · 종료 시 10초 결과 인증 (광고 없음) |
+| `/child/records` | `ChildRecordsPage` | **내 기록**: 세션 카드 · 신뢰도 배지 · 증거 삭제 · 스냅샷 수집 중단 · 문맥 광고 |
+| `/child/wallet` | `ChildWalletPage` | **내 용돈**: 확정/확인 대기 잔액 · 송금 완료 현황 · append-only 원장 · 규칙 변경 이력 · 문맥 광고 |
+| `/child/my` | `ChildMyPage` | **마이** 탭: 프로필 · 내 기록 · 내 용돈 · 역할 전환/초대코드 |
+| `/parent/payouts` | `ParentReviewPage` | **홈** 탭: 확인 필요 승인/차감 · 송금 주기별 묶음 · `송금 완료 체크` |
+| `/parent/ledger` | `ParentLedgerPage` | **공부용** 탭(부모): 원장 전체 · 상한 사용량 · 지표 |
+| `/parent/rules` | `ParentRulesPage` | **규칙**: 단가/주·월 상한/송금 주기/인강 모드/저화질 스냅샷(기본 ON)/보관 기간 · 동의 · 광고 경계 |
+| `/parent/my` | `ParentMyPage` | **마이** 탭(부모): 프로필 · 규칙 · 공부 원장 · 역할 전환/초대코드 |
 
+> 하단 탭은 자녀·부모 모두 **`홈 · 공부용 · 운동용(곧 오픈) · 마이`** 이고, `운동용`은 부모-자녀 운동 계약(스쿼트 하루 50개 · 달리기 하루 5km 등) 예고 시트만 띄웁니다(Phase 1 범위 유지).
 > `/parent/*` 는 `ParentReauthGate`로 감싸져 있어 부모 PIN 재인증 전에는 열리지 않습니다.
 
 ---
@@ -59,24 +64,29 @@ study-allowance-pwa/
 │   ├── lib/
 │   │   ├── points.ts                 # 순수 로직: 상한·자동 적립·송금 주기 묶기
 │   │   ├── ads.ts                    # 자녀 문맥 광고(추적 없음) · 타이머 중 비노출 규칙
+│   │   ├── onboarding.ts             # 공부용 온보딩 문구 · 금지 문구 · 진행 상태(localStorage) · 하단 탭 정의
 │   │   ├── format.ts                 # 원화/시간/날짜 포맷
 │   │   └── supabaseClient.ts         # env 미설정 시 mock fallback
 │   ├── data/mockStore.ts             # 로컬 mock state/store (localStorage)
 │   ├── components/
+│   │   ├── GongbuyongMascot.tsx      # 공부용 아기 공룡 인라인 SVG(변형 7종) + 아바타
+│   │   ├── RoleAvatar.tsx            # 역할 선택 카드용 부모/학생 아바타
+│   │   ├── BottomNav.tsx             # 하단 탭(홈 · 공부용 · 운동용 곧 오픈 · 마이) + 운동용 예고 시트
 │   │   ├── ConfidenceBadge.tsx       # good(양호) / needs_review(확인 필요)
 │   │   ├── BalanceThreeTier.tsx      # 확정 / 확인 대기
 │   │   ├── TransferHelperCard.tsx    # 금액·계좌 복사, 토스 딥링크, 송금 완료 체크
 │   │   ├── AdSlot.tsx                # 부모 비개인맞춤 광고 자리 + 자녀 학습 문맥 광고
 │   │   ├── SessionCard.tsx           # 세션 카드 + 신뢰도 배지 + 결과 인증
 │   │   ├── RuleHistoryList.tsx       # 규칙 변경 이력 (양쪽 노출)
-│   │   └── RoleLayout.tsx            # 자녀/부모 3탭 레이아웃 + 부모 재인증 게이트
+│   │   └── RoleLayout.tsx            # 자녀/부모 레이아웃 + 부모 재인증 게이트
 │   └── pages/
-│       ├── StartPage.tsx
+│       ├── WelcomeFlowPage.tsx       # 스플래시 · 간편 로그인 · 역할 선택 · 온보딩 카드(자녀 3 / 부모 4)
+│       ├── StartPage.tsx             # 기존 시작 화면(초대코드 · 역할 전환 · 체험 PIN)
 │       ├── ChildHomePage.tsx · ChildStudyPage.tsx · ChildProofModal.tsx
-│       ├── ChildRecordsPage.tsx · ChildWalletPage.tsx
-│       ├── ParentReviewPage.tsx · ParentLedgerPage.tsx · ParentRulesPage.tsx
+│       ├── ChildRecordsPage.tsx · ChildWalletPage.tsx · ChildMyPage.tsx
+│       ├── ParentReviewPage.tsx · ParentLedgerPage.tsx · ParentRulesPage.tsx · ParentMyPage.tsx
 ├── supabase/migrations/001_init_v1_8.sql
-└── tests/logic.test.ts               # vitest: 상한·자동 적립·송금 묶기·문맥 광고·스냅샷 기본값
+└── tests/logic.test.ts · tests/onboarding.test.ts   # vitest: 로직 · 문맥 광고 · 스냅샷 기본값 · 온보딩 문구/금지 문구/하단 탭/진행 상태
 ```
 
 ---
@@ -119,10 +129,12 @@ study-allowance-pwa/
 ## 4. v1.8 핵심 설계 원칙 (코드·SQL 1:1 반영)
 
 1. **역할 분리 라우팅**
-   - `/start` 양방향 초대(부모→자녀 / 자녀→부모), 1회용 코드(24시간 만료)
-   - `/child/*` 3탭: 공부 · 내 기록 · 내 용돈
-   - `/parent/*` 3탭: 송금 대기 · 정산 원장 · 규칙·동의
+   - `/start` 첫 방문: 공부용 시작 흐름(스플래시 · 간편 로그인 · 역할 선택 · 온보딩 카드 — 자녀 3장 / 부모 4장, 건너뛰기 가능). 크림 톤(`#FAF7F2`) + 민트 포인트 + Pretendard
+   - `/start/account` (및 재방문 `/start`): 양방향 초대(부모→자녀 / 자녀→부모), 1회용 코드(24시간 만료)
+   - `/child/*` 하단 4탭: 홈 · 공부용 · 운동용(곧 오픈) · 마이(내 기록 · 내 용돈으로 연결)
+   - `/parent/*` 하단 4탭: 홈(승인·송금) · 공부용(원장) · 운동용(곧 오픈) · 마이(규칙 · 전환)
    - 공용 기기 전환 시 **부모 PIN 재인증 슬롯** (`RoleLayout.tsx` `ParentReauthGate`, `StartPage.tsx`)
+   - 온보딩 완료 여부는 `localStorage`(`study-allowance-v1.8-gongbuyong-onboarding`)에 저장되어 재방문 사용자는 기존 시작 화면으로 바로 이어짐
 2. **포인트 자동 적립 & 송금 주기**
    - 기본 단가 `rate_per_hour = 3000` (1시간 = 3,000원), 10원 단위 내림
    - **주/월 상한 공동 설정** → `rules` + `rule_change_history`(변경 이력 양쪽 노출: `RuleHistoryList` — `/child/wallet`, `/parent/rules`, `/child` 홈)
