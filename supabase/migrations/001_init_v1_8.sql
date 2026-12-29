@@ -20,6 +20,10 @@
 -- 대상: Supabase (PostgreSQL 15+)
 -- ============================================================================
 
+-- 아래 헬퍼 함수(language sql)가 테이블 생성보다 먼저 나와 함수 본문 검증에서
+-- 'relation ... does not exist' 오류가 나므로, 마이그레이션 동안 본문 검증을 끈다.
+set check_function_bodies = off;
+
 create extension if not exists pgcrypto;
 
 -- ----------------------------------------------------------------------------
@@ -1248,6 +1252,16 @@ grant execute on function public.mark_payout_sent(uuid, text) to authenticated;
 grant select on public.child_point_balances to authenticated;
 grant select on public.phase1_weekly_metrics to authenticated;
 grant select on public.phase1_kpi_summary to authenticated;
+
+-- 10.1 테이블 권한 — 신규 Supabase 프로젝트의 기본 권한은 authenticated 에 SELECT 만 있어
+--      (2026-12 기준) RLS 정책의 INSERT/UPDATE/DELETE 가 동작하지 않는다. anon 은 제외하고
+--      authenticated 에게만 DML 권한을 부여한다. 행 단위 통제는 §9 RLS 정책이 그대로 담당한다.
+grant select, insert, update, delete on
+  public.families, public.family_members, public.family_invites, public.rules,
+  public.rule_change_history, public.study_sessions, public.study_proofs,
+  public.optional_snapshots, public.payout_requests, public.point_ledger,
+  public.consent_records, public.phase1_metrics_events
+to authenticated;
 
 -- ============================================================================
 -- 11. Supabase Storage 메모 (비공개 버킷 study-proofs / study-snapshots)
