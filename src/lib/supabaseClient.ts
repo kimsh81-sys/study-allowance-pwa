@@ -20,7 +20,6 @@ export interface Phase1WeeklyMetricRow {
   payout_marked_sent: number;
   approved_amount: number;
   payout_sent_amount: number;
-  disputes_opened: number;
   needs_review_sessions: number;
   cap_exhausted: boolean;
   returned_after_cap: boolean;

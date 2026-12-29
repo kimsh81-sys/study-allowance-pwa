@@ -19,7 +19,7 @@ function NavBadge({ count }: { count: number }) {
   );
 }
 
-/** 자녀 3탭: 공부 · 내 기록 · 내 용돈 (광고 0개) */
+/** 자녀 3탭: 공부 · 기록 · 용돈 (공부 탭은 광고 없음, 나머지는 문맥 광고) */
 export function ChildLayout() {
   const state = useAppState();
   const child = state.members.find((m) => m.role === 'child');
@@ -37,9 +37,9 @@ export function ChildLayout() {
             </div>
           </Link>
           <div className="flex items-center gap-2">
-            <span className="chip bg-okay-soft text-okay-dark">자녀 · {child?.display_name ?? '학생'}</span>
+            <span className="chip bg-okay-soft text-okay-dark">{child?.display_name ?? '학생'}</span>
             <Link to="/start" className="btn-ghost !px-2.5 !py-1.5 !text-[11px]">
-              기기 전환
+              전환
             </Link>
           </div>
         </div>
@@ -47,9 +47,7 @@ export function ChildLayout() {
 
       <main className="mx-auto max-w-3xl px-4 pb-28 pt-4 sm:pt-5">
         <Outlet />
-        <p className="mt-6 text-center text-[11px] text-muted">
-          부모님도 이 화면과 똑같은 기록을 봐요 · 몰래 보는 구조는 없어요
-        </p>
+        <p className="mt-6 text-center text-[11px] text-muted">부모님도 같은 기록을 봐요</p>
       </main>
 
       <nav className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 backdrop-blur">
@@ -64,13 +62,13 @@ export function ChildLayout() {
             <span aria-hidden="true" className="text-lg leading-none">
               📒
             </span>
-            내 기록
+            기록
           </NavLink>
           <NavLink to="/child/wallet" className={({ isActive }) => navClass(isActive)}>
             <span aria-hidden="true" className="text-lg leading-none">
               💰
             </span>
-            내 용돈
+            용돈
           </NavLink>
         </div>
       </nav>
@@ -78,17 +76,16 @@ export function ChildLayout() {
   );
 }
 
-/** 부모 3탭: 송금 대기 · 정산 원장 · 규칙·동의 (광고 슬롯은 부모 화면 전용) */
+/** 부모 3탭: 송금 · 원장 · 규칙 (광고 슬롯은 부모 화면 전용) */
 export function ParentLayout() {
   const state = useAppState();
   const parent = state.members.find((m) => m.role === 'parent');
   const pendingReviewCount = state.sessions.filter((s) => {
     if (s.confidence_level !== 'needs_review') return false;
-    // 확인 대기 잔액이 남아있거나 이의신청이 열려 있으면 검토 필요
     const pendingNet = state.ledger
       .filter((e) => e.session_id === s.id && e.bucket === 'pending')
       .reduce((sum, e) => sum + e.amount, 0);
-    return pendingNet > 0 || s.dispute_status === 'open';
+    return pendingNet > 0;
   }).length;
   const bucketCount = getPayoutBuckets(state).length;
   const reviewBadge = pendingReviewCount + bucketCount;
@@ -102,14 +99,14 @@ export function ParentLayout() {
               ₩
             </span>
             <div className="leading-tight">
-              <div className="text-sm font-extrabold tracking-tight text-ink">공부하면 용돈줌 · 부모</div>
+              <div className="text-sm font-extrabold tracking-tight text-ink">공부하면 용돈줌</div>
               <div className="text-[11px] text-muted">{state.family.name}</div>
             </div>
           </Link>
           <div className="flex items-center gap-2">
-            <span className="chip bg-info-soft text-blue-800">부모 · {parent?.display_name ?? '부모님'}</span>
+            <span className="chip bg-info-soft text-blue-800">{parent?.display_name ?? '부모'}</span>
             <Link to="/start" className="btn-ghost !px-2.5 !py-1.5 !text-[11px]">
-              기기 전환
+              전환
             </Link>
           </div>
         </div>
@@ -128,20 +125,20 @@ export function ParentLayout() {
             <span aria-hidden="true" className="text-lg leading-none">
               📮
             </span>
-            송금 대기
+            송금
             <NavBadge count={reviewBadge} />
           </NavLink>
           <NavLink to="/parent/ledger" className={({ isActive }) => navClass(isActive)}>
             <span aria-hidden="true" className="text-lg leading-none">
               📊
             </span>
-            정산 원장
+            원장
           </NavLink>
           <NavLink to="/parent/rules" className={({ isActive }) => navClass(isActive)}>
             <span aria-hidden="true" className="text-lg leading-none">
               ⚙️
             </span>
-            규칙·동의
+            규칙
           </NavLink>
         </div>
       </nav>
@@ -162,7 +159,7 @@ export function ParentReauthGate({ children }: { children: ReactNode }) {
     if (verifyParentPin(pin)) {
       setError(null);
     } else {
-      setError('PIN이 맞지 않아요. (체험용 PIN: 1234)');
+      setError('PIN이 맞지 않아요.');
       setPin('');
     }
   };
@@ -172,13 +169,10 @@ export function ParentReauthGate({ children }: { children: ReactNode }) {
       <form className="card card-pad w-full max-w-sm" onSubmit={submit}>
         <div className="flex items-center gap-2">
           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-info-soft text-lg">🔒</span>
-          <div>
-            <h2 className="text-base font-bold text-ink">부모님 재인증이 필요해요</h2>
-            <p className="text-xs text-muted">공용 기기 보호를 위해 PIN을 확인해요.</p>
-          </div>
+          <h2 className="text-base font-bold text-ink">부모 PIN</h2>
         </div>
         <label className="label mt-4" htmlFor="gate-pin">
-          부모 PIN (숫자 4자리)
+          PIN 4자리
         </label>
         <input
           id="gate-pin"
@@ -192,10 +186,10 @@ export function ParentReauthGate({ children }: { children: ReactNode }) {
           placeholder="••••"
         />
         {error && <p className="mt-2 text-xs font-medium text-danger">{error}</p>}
-        <p className="mt-2 text-[11px] text-muted">체험용 PIN: 1234</p>
+        <p className="mt-2 text-[11px] text-muted">체험 PIN 1234</p>
         <div className="mt-4 flex justify-end gap-2">
           <Link to="/start" className="btn-soft !text-xs">
-            역할 선택으로
+            뒤로
           </Link>
           <button type="submit" className="btn-blue !text-xs" disabled={pin.length !== 4}>
             확인

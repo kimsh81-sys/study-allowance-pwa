@@ -26,7 +26,6 @@ import type {
   TimerState,
 } from '../types/v18';
 import {
-  DisputeHoldError,
   buildAutoCreditEntry,
   buildPayoutBuckets,
   calcCapUsage,
@@ -35,14 +34,12 @@ import {
   evaluateSessionConfidence,
   getTimerPreset,
   makeId,
-  openDispute,
   approvePendingSession,
   deductAndConfirmSession,
-  resolveDispute,
   RuleViolationError,
 } from '../lib/points';
 
-const STORAGE_KEY = 'study-allowance-v1.8-mock-v1';
+const STORAGE_KEY = 'study-allowance-v1.8-mock-v2';
 export const DEMO_PARENT_PIN = '1234';
 
 // ---------------------------------------------------------------------------
@@ -181,11 +178,6 @@ function makeSeedSession(params: {
   creditedAmount: number;
   cappedAmount?: number;
   capHit?: 'weekly' | 'monthly' | null;
-  disputeNote?: string | null;
-  disputeStatus?: StudySession['dispute_status'];
-  disputeOpenedAt?: string | null;
-  disputeResolvedAt?: string | null;
-  parentResolutionNote?: string | null;
   proofId?: string | null;
   payoutRequestId?: string | null;
 }): StudySession {
@@ -209,11 +201,6 @@ function makeSeedSession(params: {
     capped_amount: params.cappedAmount ?? 0,
     cap_hit: params.capHit ?? null,
     auto_credited: params.creditedAmount > 0,
-    dispute_note: params.disputeNote ?? null,
-    dispute_status: params.disputeStatus ?? 'none',
-    dispute_opened_at: params.disputeOpenedAt ?? null,
-    dispute_resolved_at: params.disputeResolvedAt ?? null,
-    parent_resolution_note: params.parentResolutionNote ?? null,
     proof_id: params.proofId ?? null,
     payout_request_id: params.payoutRequestId ?? null,
     created_at: iso(params.endedAt),
@@ -285,7 +272,8 @@ function createInitialState(now: Date = new Date()): AppState {
     monthly_cap: 50000,
     payout_cycle: 'weekly',
     lecture_mode_enabled: true,
-    optional_snapshot_enabled: false,
+    // 저화질 스냅샷(순공 60분당 랜덤 최대 3장, 7일 후 자동 삭제) — 기본 ON
+    optional_snapshot_enabled: true,
     proof_required: true,
     proof_retention_days: 7,
     snapshot_retention_days: 7,
@@ -434,7 +422,7 @@ function createInitialState(now: Date = new Date()): AppState {
       plannedFocusMin: 50,
       plannedBreakMin: 10,
       confidenceLevel: 'good',
-      confidenceReason: '타이머 집중 시간 기준 양호',
+      confidenceReason: '집중 시간 양호',
       rawAmount: 2500,
       creditedAmount: 2500,
       proofId: 'prf_seed_1',
@@ -451,7 +439,7 @@ function createInitialState(now: Date = new Date()): AppState {
       plannedFocusMin: 90,
       plannedBreakMin: 20,
       confidenceLevel: 'good',
-      confidenceReason: '타이머 집중 시간 기준 양호',
+      confidenceReason: '집중 시간 양호',
       rawAmount: 4500,
       creditedAmount: 4500,
       proofId: 'prf_seed_2',
@@ -468,7 +456,7 @@ function createInitialState(now: Date = new Date()): AppState {
       plannedFocusMin: 25,
       plannedBreakMin: 5,
       confidenceLevel: 'good',
-      confidenceReason: '타이머 집중 시간 기준 양호',
+      confidenceReason: '집중 시간 양호',
       rawAmount: 1250,
       creditedAmount: 1250,
       proofId: 'prf_seed_3',
@@ -484,7 +472,7 @@ function createInitialState(now: Date = new Date()): AppState {
       plannedFocusMin: 50,
       plannedBreakMin: 10,
       confidenceLevel: 'good',
-      confidenceReason: '타이머 집중 시간 기준 양호',
+      confidenceReason: '집중 시간 양호',
       rawAmount: 2500,
       creditedAmount: 2500,
       proofId: 'prf_seed_4',
@@ -500,7 +488,7 @@ function createInitialState(now: Date = new Date()): AppState {
       plannedFocusMin: 25,
       plannedBreakMin: 5,
       confidenceLevel: 'needs_review',
-      confidenceReason: '결과 인증(사진·요약)이 없어요',
+      confidenceReason: '결과 인증이 없어요',
       rawAmount: 1250,
       creditedAmount: 1250,
     }),
@@ -517,12 +505,9 @@ function createInitialState(now: Date = new Date()): AppState {
       plannedBreakMin: 10,
       lectureMode: true,
       confidenceLevel: 'needs_review',
-      confidenceReason: '잠깐 쉬기가 공부 시간보다 길었어요',
+      confidenceReason: '쉬는 시간이 공부 시간보다 길었어요',
       rawAmount: 2500,
       creditedAmount: 2500,
-      disputeNote: '쉬는 시간에 오답노트를 펼쳐 두고 있었어요',
-      disputeStatus: 'open',
-      disputeOpenedAt: iso(new Date(s6End.getTime() + 20 * 60 * 1000)),
       proofId: 'prf_seed_6',
     }),
   ];
@@ -571,42 +556,9 @@ function createInitialState(now: Date = new Date()): AppState {
   // 3·4: confirmed (미송금)
   autoCredit(sessions[2], 'confirmed');
   autoCredit(sessions[3], 'confirmed');
-  // 5: needs_review → pending
+  // 5·6: needs_review → pending (부모 확인 대기)
   autoCredit(sessions[4], 'pending');
-  // 6: needs_review → pending 였다가 1줄 이의신청으로 on_hold 로 이동
   autoCredit(sessions[5], 'pending');
-  {
-    const openedAt = sessions[5].dispute_opened_at as string;
-    const group = 'grp_seed_dispute_1';
-    ledger.push({
-      id: 'led_seed_dispute_out',
-      family_id: familyId,
-      child_id: childId,
-      session_id: sessions[5].id,
-      payout_request_id: null,
-      transfer_group_id: group,
-      entry_type: 'dispute_hold',
-      bucket: 'pending',
-      amount: -2500,
-      auto_credited: false,
-      memo: '이의신청 보류: 쉬는 시간에 오답노트를 펼쳐 두고 있었어요',
-      created_at: openedAt,
-    });
-    ledger.push({
-      id: 'led_seed_dispute_in',
-      family_id: familyId,
-      child_id: childId,
-      session_id: sessions[5].id,
-      payout_request_id: null,
-      transfer_group_id: group,
-      entry_type: 'dispute_hold',
-      bucket: 'on_hold',
-      amount: 2500,
-      auto_credited: false,
-      memo: '이의신청 보류: 쉬는 시간에 오답노트를 펼쳐 두고 있었어요',
-      created_at: openedAt,
-    });
-  }
 
   const payoutRequests: PayoutRequest[] = [
     {
@@ -690,7 +642,6 @@ function createInitialState(now: Date = new Date()): AppState {
   ev('session_completed', s5End, 'ses_seed_5', { active_seconds: 1500, credited: 1250, bucket: 'pending' });
   ev('session_completed', s6End, 'ses_seed_6', { active_seconds: 3000, credited: 2500, bucket: 'pending' });
   ev('proof_submitted', s6End, 'ses_seed_6', { proof_type: 'summary' });
-  ev('dispute_opened', new Date(sessions[5].dispute_opened_at as string), 'ses_seed_6', { note: sessions[5].dispute_note });
 
   return {
     version: 1,
@@ -1221,11 +1172,6 @@ export function submitProofOrFinish(
     capped_amount: decision.cappedAmount,
     cap_hit: decision.capHit,
     auto_credited: decision.creditedAmount > 0,
-    dispute_note: null,
-    dispute_status: 'none',
-    dispute_opened_at: null,
-    dispute_resolved_at: null,
-    parent_resolution_note: null,
     proof_id: proof ? proof.id : null,
     payout_request_id: null,
     created_at: iso(new Date(snap.endedAtMs)),
@@ -1268,23 +1214,8 @@ export function submitProofOrFinish(
 }
 
 // ---------------------------------------------------------------------------
-// 1줄 이의신청 (자녀) — 이의신청 중에는 확정 차감 보류
+// 확인 필요 세션 승인/차감 (부모)
 // ---------------------------------------------------------------------------
-export function openDisputeAction(sessionId: string, note: string, now: Date = new Date()): void {
-  const session = state.sessions.find((s) => s.id === sessionId);
-  if (!session) throw new RuleViolationError('세션을 찾을 수 없어요.');
-  const res = openDispute(session, state.ledger, note, now);
-  update((d) => {
-    const draft: AppState = {
-      ...d,
-      sessions: d.sessions.map((s) => (s.id === sessionId ? res.session : s)),
-      ledger: [...d.ledger, ...res.entries],
-    };
-    pushEvent(draft, 'dispute_opened', now, sessionId, { note: res.session.dispute_note });
-    return draft;
-  });
-}
-
 /** 부모: 확인 필요 세션 그대로 승인 */
 export function approveSessionAction(sessionId: string, now: Date = new Date()): void {
   const session = state.sessions.find((s) => s.id === sessionId);
@@ -1302,7 +1233,7 @@ export function approveSessionAction(sessionId: string, now: Date = new Date()):
   });
 }
 
-/** 부모: 확인 필요 세션 차감 확정 (이의신청 중이면 DisputeHoldError) */
+/** 부모: 확인 필요 세션 차감 확정 */
 export function deductSessionAction(
   sessionId: string,
   deductionAmount: number,
@@ -1327,28 +1258,6 @@ export function deductSessionAction(
       ledger: [...d.ledger, ...res.entries],
     };
     pushEvent(draft, 'review_deducted', now, sessionId, { deduction: deductionAmount, memo });
-    return draft;
-  });
-}
-
-/** 부모: 이의신청 해결 (uphold = 자녀 인용 / adjust = 차감 후 확정) */
-export function resolveDisputeAction(
-  sessionId: string,
-  decision: 'uphold' | 'adjust',
-  deductionAmount: number,
-  parentNote: string,
-  now: Date = new Date(),
-): void {
-  const session = state.sessions.find((s) => s.id === sessionId);
-  if (!session) throw new RuleViolationError('세션을 찾을 수 없어요.');
-  const res = resolveDispute(session, state.ledger, decision, deductionAmount, parentNote, now);
-  update((d) => {
-    const draft: AppState = {
-      ...d,
-      sessions: d.sessions.map((s) => (s.id === sessionId ? res.session : s)),
-      ledger: [...d.ledger, ...res.entries],
-    };
-    pushEvent(draft, 'dispute_resolved', now, sessionId, { decision, deduction: deductionAmount });
     return draft;
   });
 }
@@ -1548,4 +1457,4 @@ export function getLastEndedSession(s: AppState = state): StudySession | null {
   return s.sessions.find((x) => x.id === s.lastEndedSessionId) ?? null;
 }
 
-export { DisputeHoldError, RuleViolationError };
+export { RuleViolationError };

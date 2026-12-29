@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  DisputeHoldError,
   RuleViolationError,
   applyCaps,
   approvePendingSession,
@@ -16,12 +15,19 @@ import {
   endOfWeek,
   evaluateSessionConfidence,
   getSessionPointState,
-  openDispute,
-  resolveDispute,
   sessionNets,
   startOfMonth,
   startOfWeek,
 } from '../src/lib/points';
+import {
+  CHILD_AD_PLACEMENTS,
+  CONTEXT_ADS,
+  canShowChildContextualAd,
+  getChildPlacementAdMap,
+  getContextAdForPlacement,
+  isChildAdPlacement,
+} from '../src/lib/ads';
+import { getAppState } from '../src/data/mockStore';
 import type { LedgerEntry, StudySession } from '../src/types/v18';
 
 // 2026-12-29 (화) 12:00 로컬 — 주: 12/28(월)~1/3(일), 월: 12/1~12/31
@@ -51,11 +57,6 @@ function makeSession(overrides: Partial<StudySession> = {}): StudySession {
     capped_amount: 0,
     cap_hit: null,
     auto_credited: true,
-    dispute_note: null,
-    dispute_status: 'none',
-    dispute_opened_at: null,
-    dispute_resolved_at: null,
-    parent_resolution_note: null,
     proof_id: null,
     payout_request_id: null,
     created_at: ended.toISOString(),
@@ -202,8 +203,8 @@ describe('신뢰도 배지 판정 (심판관 X → 배지)', () => {
   });
 });
 
-describe('append-only 원장: 자동 적립 · 이의신청 보류 · 차감', () => {
-  it('자동 적립 행은 auto_credited = true 이고 3단계 잔액이 버킷별로 계산된다', () => {
+describe('append-only 원장: 자동 적립 · 확인 후 확정 · 차감', () => {
+  it('자동 적립 행은 auto_credited = true 이고 확인 후 잔액이 버킷별로 계산된다', () => {
     const good = makeSession({ credited_amount: 2500, raw_amount: 2500 });
     const review = makeSession({ credited_amount: 1250, raw_amount: 1250, confidence_level: 'needs_review' });
     const ledger = [credit(good, 'confirmed'), credit(review, 'pending')];
@@ -213,80 +214,12 @@ describe('append-only 원장: 자동 적립 · 이의신청 보류 · 차감', (
     expect(ledger[1].auto_credited).toBe(true);
 
     const bal = computeBalance(ledger);
-    expect(bal).toEqual({ confirmed: 2500, pending: 1250, onHold: 0, paidOut: 0 });
+    expect(bal).toEqual({ confirmed: 2500, pending: 1250, paidOut: 0 });
     expect(getSessionPointState(ledger, good)).toBe('confirmed');
     expect(getSessionPointState(ledger, review)).toBe('pending');
   });
 
-  it('1줄 이의신청 시 pending → on_hold 로 이동하고 문구를 검증한다', () => {
-    const s = makeSession({ credited_amount: 1250, confidence_level: 'needs_review' });
-    const ledger = [credit(s, 'pending')];
-
-    expect(() => openDispute(s, ledger, '   ', NOW)).toThrow(RuleViolationError);
-    expect(() => openDispute(s, ledger, '가'.repeat(81), NOW)).toThrow(RuleViolationError);
-    expect(() => openDispute(s, ledger, '첫 줄\n둘째 줄', NOW)).not.toThrow(); // 공백 정리 후 한 줄로 합쳐짐
-
-    const res = openDispute(s, ledger, '쉬는 시간에 오답노트를 펴 두었어요', NOW);
-    expect(res.session.dispute_status).toBe('open');
-    expect(res.session.dispute_note).toBe('쉬는 시간에 오답노트를 펴 두었어요');
-    expect(res.entries).toHaveLength(2); // 출금(-) + 입금(+), 같은 transfer_group
-    expect(res.entries[0].transfer_group_id).toBe(res.entries[1].transfer_group_id);
-
-    const next = [...ledger, ...res.entries];
-    const bal = computeBalance(next);
-    expect(bal.pending).toBe(0);
-    expect(bal.onHold).toBe(1250);
-    expect(bal.confirmed).toBe(0);
-    expect(getSessionPointState(next, res.session)).toBe('on_hold');
-    // 원본 원장은 바뀌지 않는다 (append-only)
-    expect(ledger).toHaveLength(1);
-  });
-
-  it('이의신청 중에는 부모의 차감·승인이 보류된다 (DisputeHoldError)', () => {
-    const s = makeSession({ credited_amount: 2500, confidence_level: 'needs_review' });
-    const ledger = [credit(s, 'pending')];
-    const disputed = openDispute(s, ledger, '오답노트를 본 중이었어요', NOW);
-    const next = [...ledger, ...disputed.entries];
-
-    expect(() => approvePendingSession(disputed.session, next, '엄마', NOW)).toThrow(DisputeHoldError);
-    expect(() => deductAndConfirmSession(disputed.session, next, 1000, '엄마', '차감', NOW)).toThrow(DisputeHoldError);
-    // 보류 중에는 어떤 차감 행도 추가되지 않는다
-    expect(next.filter((e) => e.entry_type === 'deduction')).toHaveLength(0);
-  });
-
-  it('이의신청 인용(uphold) → 전액 확정', () => {
-    const s = makeSession({ credited_amount: 2500, confidence_level: 'needs_review' });
-    const ledger = [credit(s, 'pending')];
-    const d = openDispute(s, ledger, '쉬는 시간에 공부했어요', NOW);
-    const next = [...ledger, ...d.entries];
-
-    const resolved = resolveDispute(d.session, next, 'uphold', 0, '인정해요', NOW);
-    expect(resolved.session.dispute_status).toBe('resolved_uphold');
-    const after = [...next, ...resolved.entries];
-    const bal = computeBalance(after);
-    expect(bal).toEqual({ confirmed: 2500, pending: 0, onHold: 0, paidOut: 0 });
-    expect(after.filter((e) => e.entry_type === 'deduction')).toHaveLength(0);
-  });
-
-  it('이의신청 조정(adjust) → 인정 금액만 차감 후 나머지 확정', () => {
-    const s = makeSession({ credited_amount: 2500, confidence_level: 'needs_review' });
-    const ledger = [credit(s, 'pending')];
-    const d = openDispute(s, ledger, '쉬는 시간에 오답노트를 봤어요', NOW);
-    const next = [...ledger, ...d.entries];
-
-    const resolved = resolveDispute(d.session, next, 'adjust', 500, '절반만 인정', NOW);
-    expect(resolved.session.dispute_status).toBe('resolved_adjust');
-    const after = [...next, ...resolved.entries];
-    const bal = computeBalance(after);
-    expect(bal.onHold).toBe(0);
-    expect(bal.confirmed).toBe(2000);
-    const deduction = after.find((e) => e.entry_type === 'deduction');
-    expect(deduction?.amount).toBe(-500);
-    expect(deduction?.bucket).toBe('on_hold');
-    expect(sessionNets(after, s.id).confirmed).toBe(2000);
-  });
-
-  it('이의신청이 없으면 확인 필요 세션을 차감하고 확정할 수 있다', () => {
+  it('확인 필요 세션을 차감하고 확정할 수 있다', () => {
     const s = makeSession({ credited_amount: 1250, confidence_level: 'needs_review' });
     const ledger = [credit(s, 'pending')];
 
@@ -303,7 +236,7 @@ describe('append-only 원장: 자동 적립 · 이의신청 보류 · 차감', (
     const ledger = [credit(s, 'pending')];
     const res = approvePendingSession(s, ledger, '엄마', NOW);
     const after = [...ledger, ...res.entries];
-    expect(computeBalance(after)).toEqual({ confirmed: 1250, pending: 0, onHold: 0, paidOut: 0 });
+    expect(computeBalance(after)).toEqual({ confirmed: 1250, pending: 0, paidOut: 0 });
     expect(getSessionPointState(after, s)).toBe('confirmed');
     // 두 번 승인할 수 없다
     expect(() => approvePendingSession(res.session, after, '엄마', NOW)).toThrow(RuleViolationError);
@@ -351,11 +284,10 @@ describe('송금 주기 묶기 (weekly 기본 / daily 선택) + 송금 완료 �
     expect(buckets.map((b) => b.period_start)).toEqual(['2026-12-22', '2026-12-28', '2026-12-29']);
   });
 
-  it('이의신청 보류 세션은 송금 묶음에 들어가지 않는다', () => {
-    const disputed = openDispute(pending, baseLedger, '쉬는 시간에 공부했어요', NOW);
-    const ledger = [...baseLedger, ...disputed.entries];
-    const buckets = buildPayoutBuckets([s1, s2, s3, s4, disputed.session], ledger, 'daily');
+  it('확인 대기 세션은 송금 묶음에 들어가지 않는다', () => {
+    const buckets = buildPayoutBuckets([s1, s2, s3, s4, pending], baseLedger, 'daily');
     expect(buckets.flatMap((b) => b.sessions).some((s) => s.id === pending.id)).toBe(false);
+    expect(sessionNets(baseLedger, pending.id).pending).toBe(1250);
   });
 
   it('송금 완료 체크: 확정 → paid_out 이동, 원장 append-only, 요청은 marked_sent', () => {
@@ -392,7 +324,6 @@ describe('송금 주기 묶기 (weekly 기본 / daily 선택) + 송금 완료 �
     expect(after.confirmed).toBe(before.confirmed - 3750);
     expect(after.paidOut).toBe(3750);
     expect(after.pending).toBe(1250);
-
     // 송금된 세션은 payout_request_id 가 붙어 다시 묶이지 않는다
     const updatedSessions = [s1, s2, s3, s4, pending].map((s) =>
       request.session_ids.includes(s.id) ? { ...s, payout_request_id: request.id } : s,
@@ -420,5 +351,43 @@ describe('송금 주기 묶기 (weekly 기본 / daily 선택) + 송금 완료 �
         now: NOW,
       }),
     ).toThrow(RuleViolationError);
+  });
+});
+
+describe('자녀 화면 문맥 광고 (추적 없음 · 집중 보호)', () => {
+  it('문맥 광고는 학습 카테고리만 담고 화면별로 다른 광고 1개씩 고른다', () => {
+    const categories = new Set(['인강', '문제집', '문구', '독서실', '독서', '영단어']);
+    for (const ad of CONTEXT_ADS) {
+      expect(categories.has(ad.category)).toBe(true);
+      expect(ad.title.length).toBeGreaterThan(0);
+      expect(ad.subtitle.length).toBeGreaterThan(0);
+      expect(ad.cta.length).toBeGreaterThan(0);
+    }
+    const map = getChildPlacementAdMap();
+    const ids = new Set([map['child-home'].id, map['child-records'].id, map['child-wallet'].id]);
+    expect(ids.size).toBe(3);
+    expect(getContextAdForPlacement('child-home').id).toBe(map['child-home'].id);
+  });
+
+  it('광고 배치 대상은 홈·기록·용돈이고 공부 탭은 제외된다', () => {
+    expect(CHILD_AD_PLACEMENTS).toEqual(['child-home', 'child-records', 'child-wallet']);
+    expect(isChildAdPlacement('child-home')).toBe(true);
+    expect(isChildAdPlacement('child-records')).toBe(true);
+    expect(isChildAdPlacement('child-wallet')).toBe(true);
+    expect(isChildAdPlacement('child-study')).toBe(false);
+    expect(CHILD_AD_PLACEMENTS).not.toContain('child-study');
+  });
+
+  it('공부 타이머가 진행 중이거나 일시정지 중이면 자녀 광고를 표시하지 않는다', () => {
+    expect(canShowChildContextualAd(false)).toBe(true);
+    expect(canShowChildContextualAd(true)).toBe(false);
+  });
+});
+
+describe('저화질 스냅샷 기본값', () => {
+  it('기본 ON(true)이고 보관 기간은 7일이다', () => {
+    const rules = getAppState().rules;
+    expect(rules.optional_snapshot_enabled).toBe(true);
+    expect(rules.proof_retention_days).toBe(7);
   });
 });

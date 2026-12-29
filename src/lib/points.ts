@@ -1,4 +1,4 @@
-// 공부하면 용돈줌 v1.8 — 포인트 적립·상한·이의신청·송금 주기 순수 로직
+// 공부하면 용돈줌 v1.8 — 포인트 적립·상한·송금 주기 순수 로직
 // (UI·mockStore·테스트가 모두 이 함수들만 사용한다. supabase/migrations/001_init_v1_8.sql 의 RPC와 같은 규칙)
 
 import type {
@@ -155,19 +155,17 @@ export function evaluateSessionConfidence(input: ConfidenceInput): {
   reason: string;
 } {
   if (!input.proofSubmitted) {
-    return { level: 'needs_review', reason: '결과 인증(사진·요약)이 없어요' };
+    return { level: 'needs_review', reason: '결과 인증이 없어요' };
   }
   if (input.activeSeconds < 300) {
-    return { level: 'needs_review', reason: '5분 미만의 짧은 세션이에요' };
+    return { level: 'needs_review', reason: '5분 미만의 짧은 세션' };
   }
   if (input.pausedSeconds > input.activeSeconds) {
-    return { level: 'needs_review', reason: '잠깐 쉬기가 공부 시간보다 길었어요' };
+    return { level: 'needs_review', reason: '쉬는 시간이 공부 시간보다 길었어요' };
   }
   return {
     level: 'good',
-    reason: input.lectureMode
-      ? 'PC 인강 모드 · 고개 움직임(yaw/pitch) 완화, 착석 중심 느슨한 감지 기준'
-      : '타이머 집중 시간 기준 양호',
+    reason: input.lectureMode ? 'PC 인강 모드' : '집중 시간 양호',
   };
 }
 
@@ -210,7 +208,7 @@ export function makeId(prefix: string): string {
 }
 
 export function computeBalance(ledger: LedgerEntry[]): BalanceThreeTiers {
-  const tiers: BalanceThreeTiers = { confirmed: 0, pending: 0, onHold: 0, paidOut: 0 };
+  const tiers: BalanceThreeTiers = { confirmed: 0, pending: 0, paidOut: 0 };
   for (const e of ledger) {
     switch (e.bucket) {
       case 'confirmed':
@@ -218,9 +216,6 @@ export function computeBalance(ledger: LedgerEntry[]): BalanceThreeTiers {
         break;
       case 'pending':
         tiers.pending += e.amount;
-        break;
-      case 'on_hold':
-        tiers.onHold += e.amount;
         break;
       case 'paid_out':
         tiers.paidOut += e.amount;
@@ -232,7 +227,7 @@ export function computeBalance(ledger: LedgerEntry[]): BalanceThreeTiers {
 
 /** 세션 하나가 원장에서 갖는 버킷별 순액 */
 export function sessionNets(ledger: LedgerEntry[], sessionId: string): Record<LedgerBucket, number> {
-  const nets: Record<LedgerBucket, number> = { pending: 0, confirmed: 0, on_hold: 0, paid_out: 0 };
+  const nets: Record<LedgerBucket, number> = { pending: 0, confirmed: 0, paid_out: 0 };
   for (const e of ledger) {
     if (e.session_id !== sessionId) continue;
     nets[e.bucket] += e.amount;
@@ -240,7 +235,7 @@ export function sessionNets(ledger: LedgerEntry[], sessionId: string): Record<Le
   return nets;
 }
 
-export type SessionPointState = 'pending' | 'confirmed' | 'on_hold' | 'paid_out' | 'deducted' | 'none';
+export type SessionPointState = 'pending' | 'confirmed' | 'paid_out' | 'deducted' | 'none';
 
 export function getSessionPointState(
   ledger: LedgerEntry[],
@@ -248,11 +243,10 @@ export function getSessionPointState(
 ): SessionPointState {
   if (session.payout_request_id) return 'paid_out';
   const n = sessionNets(ledger, session.id);
-  if (n.on_hold > 0) return 'on_hold';
   if (n.pending > 0) return 'pending';
   if (n.confirmed > 0) return 'confirmed';
   if (n.paid_out > 0) return 'paid_out';
-  if (n.confirmed < 0 || n.pending < 0 || n.on_hold < 0) return 'deducted';
+  if (n.confirmed < 0 || n.pending < 0) return 'deducted';
   return 'none';
 }
 
@@ -334,66 +328,11 @@ export function buildAutoCreditEntry(
   });
 }
 
-export class DisputeHoldError extends Error {
-  constructor(message = '이의신청 중에는 포인트 확정 차감이 보류됩니다.') {
-    super(message);
-    this.name = 'DisputeHoldError';
-  }
-}
-
 export class RuleViolationError extends Error {
   constructor(message: string) {
     super(message);
     this.name = 'RuleViolationError';
   }
-}
-
-/** 1줄 이의신청 문구 검증 (한 줄, 1~80자) */
-export function normalizeDisputeNote(note: string): string {
-  const cleaned = note.replace(/\s+/g, ' ').trim();
-  if (!cleaned) throw new RuleViolationError('이의신청 이유를 한 줄로 적어 주세요.');
-  if (cleaned.length > 80) throw new RuleViolationError('이의신청은 한 줄(80자)까지만 적을 수 있어요.');
-  return cleaned;
-}
-
-/**
- * 1줄 이의신청 — 세션의 포인트를 on_hold 버킷으로 옮긴다.
- * 이의신청 중에는 부모가 차감을 확정할 수 없다(보류).
- */
-export function openDispute(
-  session: StudySession,
-  ledger: LedgerEntry[],
-  note: string,
-  now: Date,
-): { session: StudySession; entries: LedgerEntry[] } {
-  if (session.dispute_status !== 'none') {
-    throw new RuleViolationError('이미 이의신청했거나 해결된 세션이에요.');
-  }
-  const cleaned = normalizeDisputeNote(note);
-  const nets = sessionNets(ledger, session.id);
-  const from: LedgerBucket | null = nets.pending > 0 ? 'pending' : nets.confirmed > 0 ? 'confirmed' : null;
-  if (!from) {
-    throw new RuleViolationError('이의신청할 수 있는 적립 포인트가 없어요.');
-  }
-  const amount = nets[from];
-  const created_at = now.toISOString();
-  const entries = transferRows({
-    session,
-    from,
-    to: 'on_hold',
-    amount,
-    entry_type: 'dispute_hold',
-    created_at,
-    memo: `이의신청 보류: ${cleaned}`,
-  });
-  const updated: StudySession = {
-    ...session,
-    dispute_note: cleaned,
-    dispute_status: 'open',
-    dispute_opened_at: created_at,
-    dispute_resolved_at: null,
-  };
-  return { session: updated, entries };
 }
 
 /** 부모가 '확인 필요' 세션을 그대로 승인 → pending 전액을 confirmed 로 */
@@ -403,9 +342,6 @@ export function approvePendingSession(
   byName: string,
   now: Date,
 ): { session: StudySession; entries: LedgerEntry[] } {
-  if (session.dispute_status === 'open') {
-    throw new DisputeHoldError('이의신청이 진행 중인 세션은 먼저 이의신청을 해결해야 해요.');
-  }
   const nets = sessionNets(ledger, session.id);
   if (nets.pending <= 0) {
     throw new RuleViolationError('확인 대기 중인 포인트가 없어요.');
@@ -422,10 +358,7 @@ export function approvePendingSession(
   return { session, entries };
 }
 
-/**
- * 부모가 확인 필요 세션을 차감해서 확정한다.
- * 이의신청 중(dispute_status = open)이면 차감은 보류되고 DisputeHoldError 를 던진다.
- */
+/** 부모가 확인 필요 세션을 차감해서 확정한다. */
 export function deductAndConfirmSession(
   session: StudySession,
   ledger: LedgerEntry[],
@@ -434,9 +367,6 @@ export function deductAndConfirmSession(
   memo: string,
   now: Date,
 ): { session: StudySession; entries: LedgerEntry[] } {
-  if (session.dispute_status === 'open') {
-    throw new DisputeHoldError();
-  }
   const nets = sessionNets(ledger, session.id);
   const from: 'pending' | 'confirmed' = nets.pending > 0 ? 'pending' : 'confirmed';
   const available = nets[from];
@@ -476,71 +406,6 @@ export function deductAndConfirmSession(
   return { session, entries };
 }
 
-/**
- * 이의신청 해결 (부모).
- * - uphold: 자녀 손을 들어 전액 confirmed 로 (on_hold → confirmed)
- * - adjust: 인정 금액만큼 차감하고 나머지를 confirmed 로
- */
-export function resolveDispute(
-  session: StudySession,
-  ledger: LedgerEntry[],
-  decision: 'uphold' | 'adjust',
-  deductionAmount: number,
-  parentNote: string,
-  now: Date,
-): { session: StudySession; entries: LedgerEntry[] } {
-  if (session.dispute_status !== 'open') {
-    throw new RuleViolationError('진행 중인 이의신청이 없어요.');
-  }
-  const nets = sessionNets(ledger, session.id);
-  const held = nets.on_hold;
-  if (held <= 0) {
-    throw new RuleViolationError('보류 중인 포인트가 없어요.');
-  }
-  const created_at = now.toISOString();
-  const entries: LedgerEntry[] = [];
-  let deduct = 0;
-  let releaseAmount = held;
-  if (decision === 'adjust') {
-    deduct = Math.max(0, Math.min(Math.round(deductionAmount), held));
-    releaseAmount = held - deduct;
-    if (deduct > 0) {
-      entries.push(
-        row({
-          family_id: session.family_id,
-          child_id: session.child_id,
-          session_id: session.id,
-          entry_type: 'deduction',
-          bucket: 'on_hold',
-          amount: -deduct,
-          memo: parentNote.trim() || '이의신청 조정 차감',
-          created_at,
-        }),
-      );
-    }
-  }
-  if (releaseAmount > 0) {
-    entries.push(
-      ...transferRows({
-        session,
-        from: 'on_hold',
-        to: 'confirmed',
-        amount: releaseAmount,
-        entry_type: 'dispute_release',
-        created_at,
-        memo: parentNote.trim() || (decision === 'uphold' ? '이의신청 인용' : '이의신청 조정 후 확정'),
-      }),
-    );
-  }
-  const updated: StudySession = {
-    ...session,
-    dispute_status: decision === 'uphold' ? 'resolved_uphold' : 'resolved_adjust',
-    dispute_resolved_at: created_at,
-    parent_resolution_note: parentNote.trim() || null,
-  };
-  return { session: updated, entries };
-}
-
 // ---------------------------------------------------------------------------
 // 송금 주기 묶기 (weekly 기본 / daily 선택)
 // ---------------------------------------------------------------------------
@@ -569,8 +434,8 @@ export function buildPayoutBuckets(
   for (const s of sessions) {
     if (s.payout_request_id) continue;
     const nets = sessionNets(ledger, s.id);
-    // 확인 대기·이의신청 보류가 남아 있거나 확정 금액이 없으면 송금 대상이 아니다
-    if (nets.pending > 0 || nets.on_hold > 0 || nets.confirmed <= 0) continue;
+    // 확인 대기가 남아 있거나 확정 금액이 없으면 송금 대상이 아니다
+    if (nets.pending > 0 || nets.confirmed <= 0) continue;
     const { key, start, end, label } = bucketKeyAndRange(s, cycle);
     let b = buckets.get(key);
     if (!b) {
@@ -669,7 +534,5 @@ export function createPayoutPosting(params: CreatePayoutParams): {
 
 /** 다음 송금 예정 안내 문구 */
 export function describePayoutCycle(rules: Pick<Rules, 'payout_cycle'>): string {
-  return rules.payout_cycle === 'daily'
-    ? '매일 모아서 송금 (daily)'
-    : '주 1회 모아서 송금 (weekly, 기본)';
+  return rules.payout_cycle === 'daily' ? '매일 송금' : '주 1회 송금';
 }

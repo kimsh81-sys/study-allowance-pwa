@@ -1,13 +1,13 @@
 import { useAppState } from '../data/mockStore';
 import { formatKoreanDateTime, formatRuleValue } from '../lib/format';
 
-/** 규칙 변경 이력 — 부모·자녀 양쪽 화면에 같은 내역이 노출된다 (공동 설정 · 투명성) */
+/** 규칙 변경 이력 — 부모·자녀 양쪽에 같은 내역이 보인다 */
 export function RuleHistoryList({ limit }: { limit?: number }) {
   const state = useAppState();
   const rows = limit ? state.ruleHistory.slice(0, limit) : state.ruleHistory;
 
   if (rows.length === 0) {
-    return <p className="text-xs text-muted">아직 변경 이력이 없어요.</p>;
+    return <p className="text-xs text-muted">변경 이력이 없어요.</p>;
   }
 
   return (

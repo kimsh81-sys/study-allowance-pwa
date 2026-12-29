@@ -17,16 +17,11 @@ import {
 import { BalanceThreeTier } from '../components/BalanceThreeTier';
 import { SessionCard } from '../components/SessionCard';
 import { calcCapUsage, computeBalance, getTimerPreset, TIMER_PRESETS } from '../lib/points';
-import {
-  formatClock,
-  formatDuration,
-  formatKoreanDate,
-  formatWon,
-  toDateKey,
-} from '../lib/format';
+import { formatClock, formatDuration, formatWon } from '../lib/format';
 import type { TimerMode } from '../types/v18';
 import { ChildProofModal } from './ChildProofModal';
 
+/** /child/study — 공부 탭 (광고 없음) */
 export function ChildStudyPage() {
   const state = useAppState();
   const [now, setNow] = useState(() => Date.now());
@@ -38,7 +33,6 @@ export function ChildStudyPage() {
   const [shareError, setShareError] = useState<string | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
 
-  // 0.5초마다 타이머 진행 + 화면 갱신
   useEffect(() => {
     const id = window.setInterval(() => {
       const t = Date.now();
@@ -48,7 +42,6 @@ export function ChildStudyPage() {
     return () => window.clearInterval(id);
   }, []);
 
-  // 세션이 끝나면(타이머 null) 화면 공유 스트림 정리
   useEffect(() => {
     if (state.timer === null && streamRef.current) {
       streamRef.current.getTracks().forEach((tr) => tr.stop());
@@ -57,7 +50,6 @@ export function ChildStudyPage() {
     }
   }, [state.timer]);
 
-  // 언마운트 시 스트림 정리
   useEffect(() => {
     return () => {
       streamRef.current?.getTracks().forEach((tr) => tr.stop());
@@ -69,11 +61,6 @@ export function ChildStudyPage() {
   const balance = computeBalance(state.ledger);
   const usage = calcCapUsage(state.sessions, new Date(now));
   const preset = getTimerPreset(selectedMode);
-
-  const todayKey = toDateKey(new Date(now));
-  const todaySessions = state.sessions.filter((s) => toDateKey(new Date(s.ended_at)) === todayKey);
-  const todaySeconds = todaySessions.reduce((a, s) => a + s.active_seconds, 0);
-  const todayCredited = todaySessions.reduce((a, s) => a + s.credited_amount, 0);
 
   const lastEnded = state.lastEndedSessionId
     ? state.sessions.find((s) => s.id === state.lastEndedSessionId) ?? null
@@ -135,7 +122,7 @@ export function ChildStudyPage() {
     }
     const md = navigator.mediaDevices as MediaDevices | undefined;
     if (!md || typeof md.getDisplayMedia !== 'function') {
-      setShareError('이 기기/브라우저에서는 화면 공유를 지원하지 않아요.');
+      setShareError('이 기기에서는 화면 공유를 지원하지 않아요.');
       return;
     }
     try {
@@ -152,7 +139,7 @@ export function ChildStudyPage() {
       setScreenShare(true);
       if (state.timer) setTimerScreenShare(true);
     } catch {
-      setShareError('화면 공유를 시작하지 않았어요. (취소했거나 브라우저가 막았어요)');
+      setShareError('화면 공유를 시작하지 않았어요.');
     }
   };
 
@@ -170,24 +157,19 @@ export function ChildStudyPage() {
 
   return (
     <div className="space-y-4">
-      {/* 포인트 3단계 잔액 + 상한 */}
+      {/* 포인트 + 상한 */}
       <section className="card card-pad">
         <div className="flex items-center justify-between gap-2">
           <h2 className="section-title">내 포인트</h2>
-          <span className="text-[11px] text-muted">세션 종료 시 자동 적립</span>
+          <span className="text-[11px] text-muted">끝나면 자동 적립</span>
         </div>
         <div className="mt-3">
-          <BalanceThreeTier
-            variant="compact"
-            confirmed={balance.confirmed}
-            pending={balance.pending}
-            onHold={balance.onHold}
-          />
+          <BalanceThreeTier variant="compact" confirmed={balance.confirmed} pending={balance.pending} />
         </div>
-        <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="mt-3 grid grid-cols-2 gap-3">
           <div>
             <div className="flex items-baseline justify-between text-[11px] font-semibold text-subink">
-              <span>이번 주 상한</span>
+              <span>이번 주</span>
               <span className="num">
                 {formatWon(usage.weekUsed)} / {formatWon(rules.weekly_cap)}
               </span>
@@ -198,7 +180,7 @@ export function ChildStudyPage() {
           </div>
           <div>
             <div className="flex items-baseline justify-between text-[11px] font-semibold text-subink">
-              <span>이번 달 상한</span>
+              <span>이번 달</span>
               <span className="num">
                 {formatWon(usage.monthUsed)} / {formatWon(rules.monthly_cap)}
               </span>
@@ -208,13 +190,8 @@ export function ChildStudyPage() {
             </div>
           </div>
         </div>
-        <p className="mt-2 text-[11px] leading-relaxed text-muted">
-          단가 {formatWon(rules.rate_per_hour)}/시간 · 주/월 상한은 부모님과 함께 정하고, 변경 이력은 양쪽 화면에 똑같이
-          보여요. ({formatKoreanDate(now)} 기준 오늘 {formatDuration(todaySeconds)} · {formatWon(todayCredited)} 적립)
-        </p>
       </section>
 
-      {/* 방금 끝난 세션 결과 */}
       {lastEnded && !timer && (
         <section className="space-y-2">
           <h2 className="section-title">방금 끝난 공부</h2>
@@ -222,12 +199,11 @@ export function ChildStudyPage() {
         </section>
       )}
 
-      {/* 타이머 카드 */}
+      {/* 타이머 */}
       <section className="card card-pad">
         {!timer ? (
           <>
             <h2 className="section-title">공부 타이머</h2>
-            <p className="mt-1 text-xs text-muted">모드를 고르고 시작해요. 집중이 끝나면 쉬는 시간이 자동으로 이어져요.</p>
 
             <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
               {TIMER_PRESETS.map((p) => {
@@ -237,7 +213,7 @@ export function ChildStudyPage() {
                     key={p.mode}
                     type="button"
                     onClick={() => setSelectedMode(p.mode)}
-                    className={`rounded-xl border px-2 py-2.5 text-center transition ${
+                    className={`rounded-xl border px-2 py-3 text-center transition ${
                       active
                         ? 'border-okay bg-okay-soft text-okay-dark'
                         : 'border-line bg-white text-subink hover:bg-slate-50'
@@ -245,14 +221,13 @@ export function ChildStudyPage() {
                     data-testid={`timer-mode-${p.mode}`}
                   >
                     <div className="text-sm font-bold">{p.label}</div>
-                    <div className="mt-0.5 text-[10px] leading-tight opacity-80">
-                      {p.mode === 'free' ? '스톱워치' : p.mode === 'custom' ? '직접 입력' : `${p.focusMin}/${p.breakMin}분`}
+                    <div className="mt-0.5 text-[10px] opacity-75">
+                      {p.mode === 'free' ? '스톱워치' : p.mode === 'custom' ? '직접 입력' : `${p.focusMin}/${p.breakMin}`}
                     </div>
                   </button>
                 );
               })}
             </div>
-            <p className="mt-2 text-[11px] text-muted">{preset.description}</p>
 
             {selectedMode === 'custom' && (
               <div className="mt-3 grid grid-cols-2 gap-3">
@@ -287,82 +262,63 @@ export function ChildStudyPage() {
               </div>
             )}
 
-            {/* PC 인강 모드 (안 A) */}
-            <div className="mt-4 rounded-2xl border border-line bg-slate-50 p-3.5">
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="text-sm font-bold text-ink">PC 인강 모드</div>
-                  <p className="mt-0.5 text-[11px] leading-relaxed text-subink">
-                    안 A: 고개 움직임(yaw/pitch) 기준을 완화하고 <b>착석 중심으로 느슨하게</b> 감지해요. 인강을 보며
-                    고개를 숙여도 괜찮아요.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={lectureOn}
-                  disabled={!rules.lecture_mode_enabled}
-                  onClick={handleToggleLecture}
-                  className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                    lectureOn ? 'bg-info' : 'bg-slate-300'
-                  } disabled:opacity-40`}
-                  data-testid="lecture-toggle"
-                >
-                  <span
-                    className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
-                      lectureOn ? 'left-[22px]' : 'left-0.5'
-                    }`}
-                  />
-                </button>
+            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5">
+              <div>
+                <div className="text-sm font-bold text-ink">PC 인강 모드</div>
+                <div className="text-[11px] text-muted">고개 움직임 완화</div>
               </div>
-              {!rules.lecture_mode_enabled && (
-                <p className="mt-1.5 text-[11px] font-medium text-warn-dark">
-                  부모님이 ‘규칙·동의’에서 PC 인강 모드를 허용해야 켤 수 있어요.
-                </p>
-              )}
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5">
-                <div className="text-[11px] leading-relaxed text-subink">
-                  <b>화면 공유 (선택)</b> · 기본 OFF · 켤 때만 브라우저가 묻고, 끄면 바로 중지돼요.
-                </div>
+              <button
+                type="button"
+                role="switch"
+                aria-label="PC 인강 모드"
+                aria-checked={lectureOn}
+                disabled={!rules.lecture_mode_enabled}
+                onClick={handleToggleLecture}
+                className={`relative h-6 w-11 shrink-0 rounded-full transition ${
+                  lectureOn ? 'bg-info' : 'bg-slate-300'
+                } disabled:opacity-40`}
+                data-testid="lecture-toggle"
+              >
+                <span
+                  className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
+                    lectureOn ? 'left-[22px]' : 'left-0.5'
+                  }`}
+                />
+              </button>
+            </div>
+            {lectureOn && (
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <span className="text-[11px] text-muted">화면 공유 (선택)</span>
                 <button
                   type="button"
                   className={`btn !px-3 !py-1.5 !text-[11px] ${
-                    screenShare ? 'bg-info text-white hover:bg-blue-700' : 'bg-white border border-line text-subink'
+                    screenShare ? 'bg-info text-white' : 'border border-line bg-white text-subink'
                   }`}
-                  disabled={!lectureOn}
                   onClick={handleToggleShare}
                 >
-                  {screenShare ? '화면 공유 끄기 (공유 중)' : '화면 공유 켜기'}
+                  {screenShare ? '공유 끄기' : '공유 켜기'}
                 </button>
               </div>
-              {shareError && <p className="mt-1.5 text-[11px] font-medium text-danger">{shareError}</p>}
-            </div>
+            )}
+            {!rules.lecture_mode_enabled && <p className="mt-1.5 text-[11px] text-warn-dark">부모님이 꺼 두었어요</p>}
+            {shareError && <p className="mt-1.5 text-[11px] text-danger">{shareError}</p>}
 
-            <button type="button" className="btn-primary mt-4 w-full !py-3 !text-base" onClick={handleStart} data-testid="start-study">
+            <button type="button" className="btn-primary mt-4 w-full !py-3.5 !text-base" onClick={handleStart} data-testid="start-study">
               공부 시작
             </button>
-            <p className="mt-2 text-center text-[11px] text-muted">
-              카메라·AI 신뢰도 감지는 Phase 1.5에서 연결돼요. 지금은 타이머·잠깐 쉬기·결과 인증으로 신뢰도 배지가
-              계산돼요.
-            </p>
           </>
         ) : (
           <>
             <div className="flex items-center justify-between gap-2">
-              <h2 className="section-title">
-                {timer.phase === 'focus' ? '집중 시간' : '쉬는 시간'}
-              </h2>
+              <h2 className="section-title">{timer.phase === 'focus' ? '집중 시간' : '쉬는 시간'}</h2>
               <div className="flex flex-wrap items-center justify-end gap-1.5">
                 <span className="chip bg-slate-100 text-subink">{getTimerPreset(timer.mode).label}</span>
-                {timer.planned_focus_sec != null && (
-                  <span className="chip bg-slate-100 text-subink">{timer.cycle}번째 집중</span>
-                )}
-                {timer.lecture_mode && <span className="chip bg-info-soft text-blue-800">PC 인강 모드</span>}
-                {timer.screen_share_enabled && <span className="chip bg-info-soft text-blue-800">화면 공유 중</span>}
+                {timer.lecture_mode && <span className="chip bg-info-soft text-blue-800">PC 인강</span>}
+                {timer.screen_share_enabled && <span className="chip bg-info-soft text-blue-800">공유 중</span>}
               </div>
             </div>
 
-            <div className="mt-4 text-center">
+            <div className="mt-5 text-center">
               <div
                 className={`num text-6xl font-extrabold tracking-tight sm:text-7xl ${
                   timer.phase === 'break' ? 'text-info' : 'text-ink'
@@ -371,12 +327,12 @@ export function ChildStudyPage() {
               >
                 {formatClock(clockSec)}
               </div>
-              <div className="mt-1.5 text-xs text-muted">
+              <div className="mt-2 text-xs text-muted">
                 {timer.phase === 'break'
-                  ? '쉬는 시간이에요. 끝나면 다음 집중이 자동으로 시작돼요.'
+                  ? '쉬는 시간이에요'
                   : timer.running
-                    ? '집중 중 · 타이머가 흐르고 있어요'
-                    : '잠깐 쉬는 중이에요. 다시 시작하려면 계속하기를 눌러 주세요.'}
+                    ? '집중 중'
+                    : '잠깐 쉬는 중'}
               </div>
               {segmentProgress != null && (
                 <div className="mx-auto mt-3 h-2.5 max-w-sm overflow-hidden rounded-full bg-slate-100">
@@ -388,14 +344,14 @@ export function ChildStudyPage() {
               )}
               <div className="num mt-2 text-[11px] text-muted">
                 총 집중 {formatDuration(Math.floor(getFocusElapsedMs(timer, now) / 1000))}
-                {timer.paused_ms > 0 ? ` · 잠깐 쉬기 ${formatDuration(Math.floor(timer.paused_ms / 1000))}` : ''}
+                {timer.paused_ms > 0 ? ` · 쉬기 ${formatDuration(Math.floor(timer.paused_ms / 1000))}` : ''}
               </div>
             </div>
 
             {timer.phase === 'break' ? (
               <div className="mt-4 grid grid-cols-2 gap-2">
                 <button type="button" className="btn-blue !py-3" onClick={() => skipBreak(Date.now())}>
-                  쉬는 시간 건너뛰기
+                  건너뛰기
                 </button>
                 <button type="button" className="btn-primary !py-3" onClick={handleFinish} data-testid="finish-study">
                   공부 끝내기
@@ -438,33 +394,21 @@ export function ChildStudyPage() {
             )}
 
             <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-muted">
-              <span>진행 중에는 포인트가 적립되지 않아요. 공부를 끝내면 자동 적립돼요.</span>
+              <span>끝나면 자동 적립</span>
               <button
                 type="button"
                 className="shrink-0 font-semibold underline"
                 onClick={() => {
-                  if (window.confirm('이번 타이머를 취소할까요? 공부 시간은 기록되지 않아요.')) cancelTimer();
+                  if (window.confirm('타이머를 취소할까요?')) cancelTimer();
                 }}
               >
-                타이머 취소
+                취소
               </button>
             </div>
           </>
         )}
       </section>
 
-      {/* AI·센서 역할 안내 */}
-      <section className="rounded-2xl border border-line bg-white/70 p-4 text-[11px] leading-relaxed text-subink">
-        <div className="text-xs font-bold text-ink">AI·센서는 심판관이 아니에요</div>
-        <ul className="mt-1.5 list-disc space-y-1 pl-4">
-          <li>세션 종료 시 <b>신뢰도 배지</b>(양호 / 확인 필요)만 보여줘요. 벌점이나 강제 차감은 없어요.</li>
-          <li>‘확인 필요’는 부모님 확인 전까지 <b>확인 대기</b>로 적립되고, 억울하면 <b>1줄 이의신청</b>을 할 수 있어요.</li>
-          <li>이의신청 중에는 포인트 확정 차감이 보류돼요.</li>
-          <li>기존 320px 랜덤 스냅샷은 선택 보조 옵션이고 <b>기본 꺼짐</b>이에요.</li>
-        </ul>
-      </section>
-
-      {/* 결과 인증 모달 */}
       {state.pendingFinish && <ChildProofModal />}
     </div>
   );

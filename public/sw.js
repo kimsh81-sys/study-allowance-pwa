@@ -1,6 +1,6 @@
 // 공부하면 용돈줌 v1.8 — 최소 오프라인 셸 서비스 워커
 // 프로덕션 빌드에서만 등록됩니다 (src/main.tsx 참고).
-const CACHE = 'study-allowance-shell-v1.8.1';
+const CACHE = 'study-allowance-shell-v1.8.2';
 const BASE_URL = new URL('./', self.registration.scope);
 const INDEX_URL = new URL('index.html', BASE_URL).href;
 const CORE = [

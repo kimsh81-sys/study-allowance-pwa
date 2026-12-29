@@ -14,20 +14,15 @@ export type TimerMode = '25_5' | '50_10' | '90_20' | 'custom' | 'free';
 /** 종료 시 10초 '오늘 공부 결과 인증' — 푼 문제 사진 1장 또는 1줄 핵심 요약 */
 export type ProofType = 'photo' | 'summary';
 
-/** 1줄 이의신청 상태 — open 인 동안에는 포인트 확정 차감이 보류된다 */
-export type DisputeStatus = 'none' | 'open' | 'resolved_uphold' | 'resolved_adjust';
-
 /** Phase 1은 manual_transfer, 추후 toss_sdk */
 export type PayoutMethod = 'manual_transfer' | 'toss_sdk';
 
-/** append-only 원장 버킷. 화면의 3단계 잔액 = confirmed / pending / on_hold */
-export type LedgerBucket = 'pending' | 'confirmed' | 'on_hold' | 'paid_out';
+/** append-only 원장 버킷. 화면의 잔액 = confirmed / pending (+ paid_out 누적) */
+export type LedgerBucket = 'pending' | 'confirmed' | 'paid_out';
 
 export type LedgerEntryType =
   | 'auto_credit' // 세션 종료 시 자동 적립
   | 'review_approve' // 부모 확인 후 확인 대기 → 확정
-  | 'dispute_hold' // 이의신청으로 보류 버킷으로 이동
-  | 'dispute_release' // 이의신청 해결 후 확정으로 이동
   | 'deduction' // 차감(음수)
   | 'payout' // 송금 완료 처리(확정 → 송금 완료 버킷)
   | 'adjustment';
@@ -39,8 +34,6 @@ export type MetricEventType =
   | 'proof_submitted'
   | 'review_approved'
   | 'review_deducted'
-  | 'dispute_opened'
-  | 'dispute_resolved'
   | 'cap_reached'
   | 'payout_marked_sent';
 
@@ -145,11 +138,6 @@ export interface StudySession {
   cap_hit: 'weekly' | 'monthly' | null;
   /** 포인트는 세션 종료 시 자동 적립된다 */
   auto_credited: boolean;
-  dispute_note: string | null;
-  dispute_status: DisputeStatus;
-  dispute_opened_at: string | null;
-  dispute_resolved_at: string | null;
-  parent_resolution_note: string | null;
   proof_id: string | null;
   payout_request_id: string | null;
   created_at: string;
@@ -271,8 +259,6 @@ export interface BalanceThreeTiers {
   confirmed: number;
   /** 확인 대기 — 신뢰도 '확인 필요' 세션, 부모 확인 전 */
   pending: number;
-  /** 이의신청 보류 — 이의신청 중이라 확정 차감이 보류된 금액 */
-  onHold: number;
   /** 송금 완료 누적 */
   paidOut: number;
 }

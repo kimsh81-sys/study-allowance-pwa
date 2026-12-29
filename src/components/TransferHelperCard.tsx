@@ -37,11 +37,7 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-/**
- * Phase 1 송금 헬퍼 카드 — 부모가 토스/은행으로 직접 보낸 뒤 '송금 완료 체크'를 누른다.
- * 금액·계좌 원클릭 복사, 토스 송금 딥링크(휴대폰), 완료 체크(확인 단계 포함)를 제공한다.
- * 앱은 돈을 보관하거나 송금을 실행하지 않으며, 이용료가 용돈에서 차감되는 일도 없다.
- */
+/** 송금 헬퍼 카드 — 직접 송금 후 '송금 완료 체크' */
 export function TransferHelperCard({
   amount,
   periodLabel,
@@ -73,13 +69,13 @@ export function TransferHelperCard({
   const handleCopyAmount = async () => {
     const ok = await copyText(String(amount));
     if (ok) flashCopied('amount');
-    else setError('복사에 실패했어요. 금액을 길게 눌러 직접 복사해 주세요.');
+    else setError('복사하지 못했어요.');
   };
 
   const handleCopyAccount = async () => {
     const ok = await copyText(`${bank} ${accountNumber} ${holder}`);
     if (ok) flashCopied('account');
-    else setError('복사에 실패했어요. 계좌를 직접 확인해 주세요.');
+    else setError('복사하지 못했어요.');
   };
 
   const accountDigits = accountNumber.replace(/[^0-9]/g, '');
@@ -92,52 +88,50 @@ export function TransferHelperCard({
       setTransferRef('');
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : '송금 완료 처리에 실패했어요.');
+      setError(e instanceof Error ? e.message : '처리하지 못했어요.');
     }
   };
 
   return (
     <div className="rounded-2xl border border-okay/25 bg-okay-soft/30 p-4" data-testid="transfer-helper">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+      <div className="flex items-start justify-between gap-2">
         <div>
-          <div className="text-[11px] font-bold text-okay-dark">송금 대기 · {periodLabel}</div>
-          <div className="num mt-0.5 text-2xl font-extrabold tracking-tight text-ink">
+          <div className="text-[11px] font-bold text-okay-dark">{periodLabel}</div>
+          <div className="num mt-0.5 text-3xl font-extrabold tracking-tight text-ink">
             {formatWon(amount)}
           </div>
-          <div className="text-xs text-muted">세션 {sessionCount}개 묶음 · 수수료 차감 없음</div>
+          <div className="text-xs text-muted">세션 {sessionCount}개</div>
         </div>
-        <span className="chip bg-okay-soft text-okay-dark">직접 송금 → 완료 체크</span>
+        <span className="chip bg-okay-soft text-okay-dark">직접 송금</span>
       </div>
 
-      <div className="mt-3 rounded-xl bg-white/90 border border-line px-3 py-2.5">
-        <div className="text-[11px] font-semibold text-muted">받는 분</div>
-        <div className="mt-0.5 flex flex-wrap items-center justify-between gap-2">
-          <div className="text-sm font-semibold text-ink">
-            {bank} <span className="num font-bold">{accountNumber}</span>
-            <span className="ml-1 text-xs font-normal text-muted">({holder})</span>
+      <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-line bg-white/90 px-3 py-2.5">
+        <div className="min-w-0">
+          <div className="text-[11px] text-muted">받는 분</div>
+          <div className="truncate text-sm font-semibold text-ink">
+            {bank} <span className="num">{accountNumber}</span>
           </div>
-          <button type="button" className="btn-ghost !px-2.5 !py-1.5 !text-xs" onClick={handleCopyAccount}>
-            {copied === 'account' ? '복사됨 ✓' : '계좌 복사'}
-          </button>
         </div>
+        <button type="button" className="btn-ghost shrink-0 !px-2.5 !py-1.5 !text-xs" onClick={handleCopyAccount}>
+          {copied === 'account' ? '복사됨 ✓' : '계좌 복사'}
+        </button>
       </div>
 
       <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
         <button type="button" className="btn-ghost !text-xs" onClick={handleCopyAmount}>
-          {copied === 'amount' ? `금액 복사됨 ✓ (${amount.toLocaleString('ko-KR')}원)` : '금액 복사'}
+          {copied === 'amount' ? '복사됨 ✓' : '금액 복사'}
         </button>
         <a
           href={deepLink}
           className="btn-blue !text-xs"
           onClick={(e) => {
-            // 데스크톱에서는 토스 앱이 없으므로 안내만 남긴다
             if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
               e.preventDefault();
-              setError('토스 딥링크는 휴대폰에서 열려요. PC에서는 금액·계좌를 복사해 직접 보내 주세요.');
+              setError('토스 송금은 휴대폰에서 열려요.');
             }
           }}
         >
-          토스로 보내기 (휴대폰)
+          토스로 보내기
         </a>
         <button
           type="button"
@@ -152,32 +146,22 @@ export function TransferHelperCard({
         </button>
       </div>
 
-      <p className="mt-2 text-[11px] leading-relaxed text-muted">
-        앱은 송금을 실행하지 않아요. 부모님이 직접 보낸 뒤 완료만 체크하면 자녀 화면에 “부모님이 보냈어요”로
-        표시돼요. 향후 별도 ‘정산·기록 서비스 이용료’가 생겨도 <b>용돈 송금액에서 차감하지 않습니다.</b>
-      </p>
-
       {error && <p className="mt-2 text-xs font-medium text-danger">{error}</p>}
 
       {confirming && (
         <div className="mt-3 rounded-xl border border-line bg-white p-3">
-          <p className="text-sm font-semibold text-ink">정말 보냈어요?</p>
-          <p className="mt-1 text-xs leading-relaxed text-muted">
-            송금은 되돌릴 수 없어요. 완료 체크하면 확정 잔액 {formatWon(amount)}이 ‘송금 완료’로 넘어가고 자녀
-            화면에 표시돼요.
-          </p>
-          <label className="label mt-2" htmlFor="transfer-ref">
-            송금 메모 (선택)
-          </label>
+          <p className="text-sm font-bold text-ink">보냈어요?</p>
+          <p className="num mt-1 text-[11px] text-muted">{formatWon(amount)} · 자녀 화면에 표시돼요</p>
           <input
             id="transfer-ref"
-            className="input"
-            placeholder="예: 토스 송금"
+            aria-label="송금 메모"
+            className="input mt-2"
+            placeholder="메모 (선택) 예: 토스"
             value={transferRef}
             maxLength={30}
             onChange={(e) => setTransferRef(e.target.value)}
           />
-          <div className="mt-3 flex justify-end gap-2">
+          <div className="mt-2 grid grid-cols-2 gap-2">
             <button type="button" className="btn-soft !text-xs" onClick={() => setConfirming(false)}>
               취소
             </button>

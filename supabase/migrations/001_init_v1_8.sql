@@ -8,12 +8,11 @@
 --      · 송금 주기 weekly(기본) | daily(선택) · 실제 송금은 부모 수동 + '송금 완료 체크'
 --   3) AI·센서는 심판관 X → confidence_level(good | needs_review) 신뢰도 배지
 --      · 타이머 5모드(25_5, 50_10, 90_20, custom, free) · PC 인강 모드(lecture_mode, 안 A)
---      · 1줄 이의신청(dispute_note, dispute_status) — 이의신청 중에는 확정 차감 보류
 --   4) 증거 중심: 종료 시 10초 결과 인증(study_proofs: photo | summary, child_confirmed_at 필수, expires_at)
---      · 기존 320px 랜덤 스냅샷은 선택 보조 옵션(optional_snapshot_enabled default false)
+--      · 저화질 스냅샷(순공 60분당 랜덤 최대 3장, 촬영 후 7일 자동 삭제) — 기본 ON(optional_snapshot_enabled default true)
 --   5) 수익 모델/법규 경계: 구독 9,900원 폐기 → 무료 기본 + 향후 '정산·기록 서비스 이용료' 슬롯
 --      (용돈 송금액에서 차감 절대 금지 — 원장에 이용료 차감 entry 타입 자체가 없음)
---      · 광고는 부모 화면 전용/비개인맞춤(앱 UI에서 강제, DB와 무관)
+--      · 광고는 부모 화면 비개인맞춤 자리 + 자녀 홈·기록·용돈 하단 학습 문맥 광고(추적 없음, 앱 UI에서 강제)
 --      · 만 14세 미만 법정대리인 동의 + 자녀 본인 고지·동의·중단 수단 분리(consent_records)
 --      · 양쪽 동일 데이터 공개: 모든 기록 SELECT 정책이 가족 구성원 전체에 열려 있음
 --   6) 성공 지표 계측: phase1_metrics_events + phase1_weekly_metrics / phase1_kpi_summary 뷰
@@ -134,7 +133,7 @@ create table if not exists public.rules (
   monthly_cap int not null default 50000 check (monthly_cap >= weekly_cap),
   payout_cycle text not null default 'weekly' check (payout_cycle in ('weekly', 'daily')),
   lecture_mode_enabled boolean not null default false,   -- PC 인강 모드 (안 A) 허용
-  optional_snapshot_enabled boolean not null default false, -- 기존 320px 랜덤 스냅샷: 선택 보조 옵션, 기본 OFF
+  optional_snapshot_enabled boolean not null default true, -- 저화질 스냅샷(순공 60분당 최대 3장, 7일 후 삭제): 기본 ON
   proof_required boolean not null default true,          -- 종료 시 결과 인증 필수
   proof_retention_days int not null default 7 check (proof_retention_days between 1 and 90),
   snapshot_retention_days int not null default 7 check (snapshot_retention_days between 1 and 90),
@@ -144,7 +143,7 @@ create table if not exists public.rules (
 );
 
 comment on column public.rules.payout_cycle is 'weekly(기본, 주 1회 모아 송금) | daily(매일 송금)';
-comment on column public.rules.optional_snapshot_enabled is '320px 랜덤 스냅샷은 선택 보조 옵션 — 기본 OFF. 자녀 중단(consent_records.child_collection_pause=false)이 우선한다';
+comment on column public.rules.optional_snapshot_enabled is '저화질 스냅샷(순공 60분당 랜덤 최대 3장, 촬영 후 7일 자동 삭제) — 기본 ON(true). 자녀 중단(consent_records.child_collection_pause=false)이 우선한다';
 
 create table if not exists public.rule_change_history (
   id uuid primary key default gen_random_uuid(),
@@ -242,24 +241,16 @@ create table if not exists public.study_sessions (
   capped_amount int not null default 0 check (capped_amount >= 0),
   cap_hit text check (cap_hit in ('weekly', 'monthly')),
   auto_credited boolean not null default false, -- 세션 종료 시 자동 적립
-  dispute_note text check (dispute_note is null or char_length(dispute_note) <= 80), -- 1줄 이의신청
-  dispute_status text not null default 'none' check (dispute_status in ('none', 'open', 'resolved_uphold', 'resolved_adjust')),
-  dispute_opened_at timestamptz,
-  dispute_resolved_at timestamptz,
-  parent_resolution_note text,
   proof_id uuid,
   payout_request_id uuid,
   created_at timestamptz not null default now(),
-  check (ended_at >= started_at),
-  check (dispute_note is null or position(E'\n' in dispute_note) = 0)
+  check (ended_at >= started_at)
 );
 
 create index if not exists idx_study_sessions_family on public.study_sessions(family_id, ended_at desc);
 create index if not exists idx_study_sessions_child on public.study_sessions(child_id, ended_at desc);
-create index if not exists idx_study_sessions_dispute on public.study_sessions(family_id) where dispute_status = 'open';
 
-comment on table public.study_sessions is '공부 세션. 신뢰도 배지(confidence_level), 타이머 5모드, PC 인강 모드, 1줄 이의신청(dispute_note/status) 포함';
-comment on column public.study_sessions.dispute_status is 'open 인 동안에는 부모의 확정 차감이 보류된다 (approve_pending_credit / resolve_study_dispute 참고)';
+comment on table public.study_sessions is '공부 세션. 신뢰도 배지(confidence_level), 타이머 5모드, PC 인강 모드 포함';
 
 create table if not exists public.study_proofs (
   id uuid primary key default gen_random_uuid(),
@@ -303,7 +294,7 @@ create table if not exists public.optional_snapshots (
 
 create index if not exists idx_optional_snapshots_session on public.optional_snapshots(session_id);
 
-comment on table public.optional_snapshots is '기존 320px 랜덤 스냅샷 — 선택 보조 옵션(기본 OFF). rules.optional_snapshot_enabled=true 이고 자녀가 수집 중단하지 않았을 때만 수집';
+comment on table public.optional_snapshots is '저화질 스냅샷(순공 60분당 랜덤 최대 3장, 촬영 후 7일 자동 삭제) — 기본 ON. rules.optional_snapshot_enabled=true 이고 자녀가 수집 중단하지 않았을 때만 수집';
 
 -- ----------------------------------------------------------------------------
 -- 4. payout_requests / point_ledger (append-only)
@@ -347,9 +338,9 @@ create table if not exists public.point_ledger (
   payout_request_id uuid references public.payout_requests(id) on delete set null,
   transfer_group_id uuid,
   entry_type text not null check (entry_type in (
-    'auto_credit', 'review_approve', 'dispute_hold', 'dispute_release', 'deduction', 'payout', 'adjustment'
+    'auto_credit', 'review_approve', 'deduction', 'payout', 'adjustment'
   )),
-  bucket text not null check (bucket in ('pending', 'confirmed', 'on_hold', 'paid_out')),
+  bucket text not null check (bucket in ('pending', 'confirmed', 'paid_out')),
   amount int not null check (amount <> 0),
   auto_credited boolean not null default false,
   memo text,
@@ -361,7 +352,7 @@ create index if not exists idx_point_ledger_family on public.point_ledger(family
 create index if not exists idx_point_ledger_session on public.point_ledger(session_id);
 create index if not exists idx_point_ledger_child_bucket on public.point_ledger(child_id, bucket);
 
-comment on table public.point_ledger is 'append-only 포인트 원장. UPDATE/DELETE 금지(트리거로 강제). 상태 이동은 반대 기입 행을 추가한다. 버킷: pending(확인 대기) / confirmed(확정) / on_hold(이의신청 보류) / paid_out(송금 완료)';
+comment on table public.point_ledger is 'append-only 포인트 원장. UPDATE/DELETE 금지(트리거로 강제). 상태 이동은 반대 기입 행을 추가한다. 버킷: pending(확인 대기) / confirmed(확정) / paid_out(송금 완료)';
 comment on column public.point_ledger.auto_credited is '세션 종료 시 자동 적립 여부 (세션당 1건, auto_credit)';
 
 -- append-only 강제: 수정·삭제·TRUNCATE 금지
@@ -420,7 +411,7 @@ create table if not exists public.phase1_metrics_events (
   family_id uuid references public.families(id) on delete cascade,
   event_type text not null check (event_type in (
     'invite_created', 'invite_redeemed', 'session_completed', 'proof_submitted',
-    'review_approved', 'review_deducted', 'dispute_opened', 'dispute_resolved',
+    'review_approved', 'review_deducted',
     'cap_reached', 'payout_marked_sent'
   )),
   session_id uuid references public.study_sessions(id) on delete set null,
@@ -715,88 +706,7 @@ begin
 end;
 $$;
 
--- 7.5 1줄 이의신청 (자녀) — 포인트를 on_hold 버킷으로 옮긴다
-create or replace function public.open_dispute(p_session_id uuid, p_note text)
-returns public.study_sessions
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_uid uuid := auth.uid();
-  v_session public.study_sessions;
-  v_note text;
-  v_pending int;
-  v_confirmed int;
-  v_from text;
-  v_amount int;
-  v_group uuid := gen_random_uuid();
-begin
-  if v_uid is null then
-    raise exception '로그인이 필요해요.' using errcode = '28000';
-  end if;
-
-  v_note := regexp_replace(btrim(coalesce(p_note, '')), '\s+', ' ', 'g');
-  if v_note = '' then
-    raise exception '이의신청 이유를 한 줄로 적어 주세요.' using errcode = 'P0001';
-  end if;
-  if char_length(v_note) > 80 then
-    raise exception '이의신청은 한 줄(80자)까지만 적을 수 있어요.' using errcode = 'P0001';
-  end if;
-
-  select * into v_session
-  from public.study_sessions
-  where id = p_session_id and child_id = v_uid
-  for update;
-
-  if not found then
-    raise exception '세션을 찾을 수 없어요.' using errcode = 'P0001';
-  end if;
-  if v_session.dispute_status <> 'none' then
-    raise exception '이미 이의신청했거나 해결된 세션이에요.' using errcode = 'P0001';
-  end if;
-
-  select
-    coalesce(sum(amount) filter (where bucket = 'pending'), 0),
-    coalesce(sum(amount) filter (where bucket = 'confirmed'), 0)
-  into v_pending, v_confirmed
-  from public.point_ledger
-  where session_id = p_session_id;
-
-  if v_pending > 0 then
-    v_from := 'pending';
-    v_amount := v_pending;
-  elsif v_confirmed > 0 then
-    v_from := 'confirmed';
-    v_amount := v_confirmed;
-  else
-    raise exception '이의신청할 수 있는 적립 포인트가 없어요.' using errcode = 'P0001';
-  end if;
-
-  insert into public.point_ledger(
-    family_id, child_id, session_id, transfer_group_id, entry_type, bucket, amount, auto_credited, memo, created_by
-  )
-  values
-    (v_session.family_id, v_uid, p_session_id, v_group, 'dispute_hold', v_from, -v_amount, false, '이의신청 보류: ' || v_note, v_uid),
-    (v_session.family_id, v_uid, p_session_id, v_group, 'dispute_hold', 'on_hold', v_amount, false, '이의신청 보류: ' || v_note, v_uid);
-
-  update public.study_sessions
-     set dispute_note = v_note,
-         dispute_status = 'open',
-         dispute_opened_at = now(),
-         dispute_resolved_at = null
-   where id = p_session_id
-  returning * into v_session;
-
-  insert into public.phase1_metrics_events(family_id, event_type, session_id, actor_id, payload)
-  values (v_session.family_id, 'dispute_opened', p_session_id, v_uid, jsonb_build_object('note', v_note));
-
-  return v_session;
-end;
-$$;
-
--- 7.6 확인 필요 세션 승인/차감 (부모)
---     이의신청 중(dispute_status = 'open')이면 확정 차감을 보류하고 예외를 던진다.
+-- 7.5 확인 필요 세션 승인/차감 (부모)
 create or replace function public.approve_pending_credit(
   p_session_id uuid,
   p_deduct_amount int default 0,
@@ -820,9 +730,6 @@ begin
   end if;
   if not public.is_family_parent(v_session.family_id) then
     raise exception '부모만 확인할 수 있어요.' using errcode = '42501';
-  end if;
-  if v_session.dispute_status = 'open' then
-    raise exception '이의신청 중에는 포인트 확정 차감이 보류됩니다.' using errcode = 'P0001';
   end if;
 
   select coalesce(sum(amount), 0) into v_pending
@@ -866,97 +773,7 @@ begin
 end;
 $$;
 
--- 7.7 이의신청 해결 (부모)
---     - uphold: 자녀 인용(전액 on_hold → confirmed)
---     - adjust: 일부만 차감(음수 deduction) 후 나머지 on_hold → confirmed
-create or replace function public.resolve_study_dispute(
-  p_session_id uuid,
-  p_decision text,
-  p_deduct_amount int default 0,
-  p_note text default null
-)
-returns public.study_sessions
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_session public.study_sessions;
-  v_held int;
-  v_deduct int;
-  v_release int;
-  v_group uuid := gen_random_uuid();
-  v_memo text;
-begin
-  if p_decision not in ('uphold', 'adjust') then
-    raise exception '결정은 uphold 또는 adjust 여야 해요.' using errcode = 'P0001';
-  end if;
-
-  select * into v_session from public.study_sessions where id = p_session_id for update;
-  if not found then
-    raise exception '세션을 찾을 수 없어요.' using errcode = 'P0001';
-  end if;
-  if not public.is_family_parent(v_session.family_id) then
-    raise exception '부모만 이의신청을 해결할 수 있어요.' using errcode = '42501';
-  end if;
-  if v_session.dispute_status <> 'open' then
-    raise exception '진행 중인 이의신청이 없어요.' using errcode = 'P0001';
-  end if;
-
-  select coalesce(sum(amount), 0) into v_held
-  from public.point_ledger
-  where session_id = p_session_id and bucket = 'on_hold';
-
-  if v_held <= 0 then
-    raise exception '보류 중인 포인트가 없어요.' using errcode = 'P0001';
-  end if;
-
-  v_deduct := case when p_decision = 'adjust'
-                   then greatest(0, least(coalesce(p_deduct_amount, 0), v_held))
-                   else 0 end;
-  v_release := v_held - v_deduct;
-  v_memo := coalesce(
-    nullif(btrim(p_note), ''),
-    case when p_decision = 'uphold' then '이의신청 인용' else '이의신청 조정 후 확정' end
-  );
-
-  if v_deduct > 0 then
-    insert into public.point_ledger(
-      family_id, child_id, session_id, entry_type, bucket, amount, auto_credited, memo, created_by
-    )
-    values (
-      v_session.family_id, v_session.child_id, p_session_id, 'deduction', 'on_hold', -v_deduct, false,
-      coalesce(nullif(btrim(p_note), ''), '이의신청 조정 차감'), auth.uid()
-    );
-  end if;
-
-  if v_release > 0 then
-    insert into public.point_ledger(
-      family_id, child_id, session_id, transfer_group_id, entry_type, bucket, amount, auto_credited, memo, created_by
-    )
-    values
-      (v_session.family_id, v_session.child_id, p_session_id, v_group, 'dispute_release', 'on_hold', -v_release, false, v_memo, auth.uid()),
-      (v_session.family_id, v_session.child_id, p_session_id, v_group, 'dispute_release', 'confirmed', v_release, false, v_memo, auth.uid());
-  end if;
-
-  update public.study_sessions
-     set dispute_status = case when p_decision = 'uphold' then 'resolved_uphold' else 'resolved_adjust' end,
-         dispute_resolved_at = now(),
-         parent_resolution_note = nullif(btrim(p_note), '')
-   where id = p_session_id
-  returning * into v_session;
-
-  insert into public.phase1_metrics_events(family_id, event_type, session_id, actor_id, payload)
-  values (
-    v_session.family_id, 'dispute_resolved', p_session_id, auth.uid(),
-    jsonb_build_object('decision', p_decision, 'deduction', v_deduct)
-  );
-
-  return v_session;
-end;
-$$;
-
--- 7.8 송금 완료 체크 (부모) — 확정 잔액을 paid_out 으로 옮기고 payout_request 를 marked_sent 로
+-- 7.6 송금 완료 체크 (부모) — 확정 잔액을 paid_out 으로 옮기고 payout_request 를 marked_sent 로
 create or replace function public.mark_payout_sent(
   p_payout_request_id uuid,
   p_transfer_ref text default null
@@ -1013,7 +830,7 @@ begin
 end;
 $$;
 
--- 7.9 자녀는 세션의 적립·확정 필드를 직접 바꿀 수 없다 (이의신청은 open_dispute RPC만)
+-- 7.7 자녀는 세션의 적립·확정 필드를 직접 바꿀 수 없다
 create or replace function public.guard_session_child_update()
 returns trigger
 language plpgsql
@@ -1039,7 +856,7 @@ begin
        or new.ended_at is distinct from old.ended_at
        or new.active_seconds is distinct from old.active_seconds
     then
-      raise exception '자녀는 세션의 적립·확정 필드를 직접 바꿀 수 없어요. 이의신청은 open_dispute RPC를 사용해 주세요.'
+      raise exception '자녀는 세션의 적립·확정 필드를 직접 바꿀 수 없어요'
         using errcode = '42501';
     end if;
   end if;
@@ -1052,10 +869,10 @@ create trigger trg_study_sessions_guard_child
   for each row execute function public.guard_session_child_update();
 
 -- ============================================================================
--- 8. 뷰 — 3단계 잔액 & Phase 1 성공 지표
+-- 8. 뷰 — 잔액 & Phase 1 성공 지표
 -- ============================================================================
 
--- 8.1 자녀별 3단계 잔액 (확정 / 확인 대기 / 이의신청 보류)
+-- 8.1 자녀별 잔액 (확정 / 확인 대기 / 송금 완료 누적)
 create or replace view public.child_point_balances
 with (security_invoker = true) as
 select
@@ -1063,7 +880,6 @@ select
   child_id,
   coalesce(sum(amount) filter (where bucket = 'confirmed'), 0)::int as confirmed_balance,
   coalesce(sum(amount) filter (where bucket = 'pending'), 0)::int as pending_balance,
-  coalesce(sum(amount) filter (where bucket = 'on_hold'), 0)::int as on_hold_balance,
   coalesce(sum(amount) filter (where bucket = 'paid_out'), 0)::int as paid_out_total
 from public.point_ledger
 group by family_id, child_id;
@@ -1072,7 +888,7 @@ group by family_id, child_id;
 --   - approved_to_sent        : 그 주에 적립(승인)이 있었고 실제 송금 완료 체크도 있었는지
 --   - cap_exhausted           : 그 주에 상한으로 일부 금액이 잘렸는지 (cap_reached 이벤트)
 --   - returned_after_cap      : 상한 소진 다음 7일 안에 다시 세션을 완료했는지
---   - dispute_rate            : 이의신청 수 / 확인 필요 세션 수
+--   - needs_review_rate       : 확인 필요 세션 수 / 완료 세션 수
 create or replace view public.phase1_weekly_metrics
 with (security_invoker = true) as
 with weeks as (
@@ -1092,7 +908,6 @@ per_week as (
     w.week_start,
     count(s.id) as sessions_completed,
     count(s.id) filter (where s.confidence_level = 'needs_review') as needs_review_sessions,
-    count(s.id) filter (where s.dispute_status <> 'none') as disputed_sessions,
     coalesce(sum(s.credited_amount), 0)::int as credited_amount
   from weeks w
   left join public.study_sessions s
@@ -1105,7 +920,6 @@ events_week as (
   select
     w.family_id,
     w.week_start,
-    count(e.id) filter (where e.event_type = 'dispute_opened') as disputes_opened,
     count(e.id) filter (where e.event_type in ('review_approved', 'review_deducted')) as reviews_resolved,
     count(e.id) filter (where e.event_type = 'payout_marked_sent') as payout_marks,
     coalesce(sum((e.payload->>'amount')::int) filter (where e.event_type = 'payout_marked_sent'), 0)::int as payout_sent_amount,
@@ -1141,20 +955,15 @@ select
   row_number() over (partition by pw.family_id order by pw.week_start)::int as family_week_no,
   pw.sessions_completed::int as sessions_completed,
   pw.needs_review_sessions::int as needs_review_sessions,
-  pw.disputed_sessions::int as disputed_sessions,
+  coalesce(round(pw.needs_review_sessions::numeric / nullif(pw.sessions_completed, 0), 3), 0) as needs_review_rate,
   pw.credited_amount,
   (pw.credited_amount > 0) as approved,
   ew.reviews_resolved::int as reviews_resolved,
-  ew.disputes_opened::int as disputes_opened,
   ew.payout_marks::int as payout_marks,
   ew.payout_sent_amount,
   coalesce(cw.cap_exhausted, false) as cap_exhausted,
   coalesce(rc.returned_after_cap, false) as returned_after_cap,
-  (pw.credited_amount > 0 and ew.payout_sent_amount > 0) as approved_to_sent,
-  coalesce(
-    round(ew.disputes_opened::numeric / nullif(pw.needs_review_sessions, 0), 3),
-    0
-  ) as dispute_rate
+  (pw.credited_amount > 0 and ew.payout_sent_amount > 0) as approved_to_sent
 from per_week pw
 join events_week ew
   on ew.family_id = pw.family_id
@@ -1169,7 +978,7 @@ left join return_after_cap rc
 -- 8.3 Phase 1 검증 지표 3종 요약 (가족 10팀 기준)
 --   ① week2_approved_to_sent_family_rate : 2주차에 승인(적립)이 있었던 가족 중 실제 송금 완료 체크까지 간 가족 비율
 --   ② cap_return_rate                    : 상한을 소진한 가족-주 중 다음 7일 안에 다시 공부한 비율
---   ③ dispute_rate                       : 확인 필요 세션 대비 이의신청 비율
+--   ③ needs_review_rate                  : 완료 세션 대비 확인 필요 세션 비율
 create or replace view public.phase1_kpi_summary
 with (security_invoker = true) as
 with first_week as (
@@ -1200,11 +1009,11 @@ select
   ) as cap_return_rate,
   round(
     coalesce(
-      (select sum(disputes_opened)::numeric / nullif(sum(needs_review_sessions), 0) from public.phase1_weekly_metrics),
+      (select sum(needs_review_sessions)::numeric / nullif(sum(sessions_completed), 0) from public.phase1_weekly_metrics),
       0
     ),
     3
-  ) as dispute_rate,
+  ) as needs_review_rate,
   (select count(distinct family_id) from public.phase1_weekly_metrics)::int as families_tracked,
   (select count(*) from week2)::int as families_in_week2;
 
@@ -1327,7 +1136,7 @@ create policy study_proofs_update_child_self on public.study_proofs
 create policy study_proofs_delete_child_self on public.study_proofs
   for delete using (child_id = auth.uid());
 
--- 9.8 optional_snapshots (기본 OFF · 규칙 ON + 자녀 미중단일 때만 자녀 업로드)
+-- 9.8 optional_snapshots (저화질 스냅샷 기본 ON · 규칙 ON + 자녀 미중단일 때만 자녀 업로드)
 create policy optional_snapshots_select_family on public.optional_snapshots
   for select using (public.is_family_member(family_id));
 
@@ -1424,9 +1233,7 @@ revoke all on function public.finish_study_session(
   uuid, timestamptz, timestamptz, int, int, text, boolean, boolean, text, text, int, int
 ) from public, anon;
 revoke all on function public.submit_study_proof(uuid, text, boolean, text, text, text) from public, anon;
-revoke all on function public.open_dispute(uuid, text) from public, anon;
 revoke all on function public.approve_pending_credit(uuid, int, text) from public, anon;
-revoke all on function public.resolve_study_dispute(uuid, text, int, text) from public, anon;
 revoke all on function public.mark_payout_sent(uuid, text) from public, anon;
 
 grant execute on function public.create_family(text, text) to authenticated;
@@ -1435,9 +1242,7 @@ grant execute on function public.finish_study_session(
   uuid, timestamptz, timestamptz, int, int, text, boolean, boolean, text, text, int, int
 ) to authenticated;
 grant execute on function public.submit_study_proof(uuid, text, boolean, text, text, text) to authenticated;
-grant execute on function public.open_dispute(uuid, text) to authenticated;
 grant execute on function public.approve_pending_credit(uuid, int, text) to authenticated;
-grant execute on function public.resolve_study_dispute(uuid, text, int, text) to authenticated;
 grant execute on function public.mark_payout_sent(uuid, text) to authenticated;
 
 grant select on public.child_point_balances to authenticated;
@@ -1467,7 +1272,8 @@ grant select on public.phase1_kpi_summary to authenticated;
 --   --        );
 --   -- update public.study_proofs set deleted_at = now() where expires_at < now() and deleted_at is null;
 --
---   광고 정책(부모 화면 전용 · 비개인맞춤)은 앱 레이어에서 강제한다 — 자녀 라우트(/child/*)는 AdSlot 을 렌더링하지 않는다.
+--   광고 정책: 부모 화면 비개인맞춤 자리 + 자녀 홈·기록·용돈 하단 학습 문맥 광고(개인 추적 없음, 목업).
+--   공부 탭(/child/study)은 광고 없음, 공부 타이머 진행/일시정지 중에는 자녀 광고를 렌더링하지 않는다(앱 레이어).
 --   수익 모델: 구독 9,900원 폐기 → 무료 기본. 향후 '정산·기록 서비스 이용료'는 별도 결제 슬롯이며
 --   point_ledger / payout_requests 어디에서도 용돈 송금액을 차감하지 않는다.
 -- ============================================================================

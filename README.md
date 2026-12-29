@@ -4,7 +4,7 @@
 
 - 스택: **Vite + React 18 + TypeScript + Tailwind CSS + PWA manifest** · **Supabase 마이그레이션 SQL**
 - Supabase env(`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`)가 없으면 앱 전체가 **로컬 mock store**(`localStorage`)로 동작합니다.
-- GitHub 저장소(`kimsh81-sys/study-allowance-pwa`)에 푸시되어 있으며, 빌드 결과물을 담은 `gh-pages` 브랜치로 GitHub Pages(https://kimsh81-sys.github.io/study-allowance-pwa/)에 배포되어 있습니다. Supabase 연결은 아직 보류 상태입니다.
+- GitHub 저장소(`kimsh81-sys/study-allowance-pwa`)에 푸시되어 있으며, 빌드 결과물을 담은 `gh-pages` 브랜치로 GitHub Pages(https://kimsh81-sys.github.io/study-allowance-pwa/)에 배포되어 있습니다. Supabase 연결은 아직 미연결 상태입니다.
 
 ---
 
@@ -23,20 +23,20 @@ npm test           # vitest: src/lib/points.ts 순수 로직 검증
 - 시작 화면: `/start` — **부모님이에요**(PIN 재인증) / **학생이에요** + 1회용 양방향 초대코드.
 - **부모 재인증 PIN(체험용)**: `1234` (공용 기기 전환 슬롯. `규칙·동의`에서 변경 가능)
 - 쓸 수 있는 체험 초대코드: `C-9B3T-6M4R`(학생), `P-4M8D-2X7N`(부모님) — `C-7Q2F-9H3K`는 이미 사용된 코드 예시
-- 시드 데이터: 우리 가족(부모 ‘엄마’ · 자녀 ‘지우’), 규칙 `1시간=3,000원 / 주 15,000원 / 월 50,000원 / weekly`, 지난 2주 세션 6건(확정·확인 대기·이의신청 보류·송금 완료 포함)
+- 시드 데이터: 우리 가족(부모 ‘엄마’ · 자녀 ‘지우’), 규칙 `1시간=3,000원 / 주 15,000원 / 월 50,000원 / weekly / 저화질 스냅샷 기본 ON / 7일 보관`, 지난 2주 세션 6건(확정·확인 대기·송금 완료 포함)
 - `체험 데이터 초기화` 로 처음 상태로 되돌릴 수 있습니다.
 
 ### 라우팅
 | 경로 | 화면 | 설명 |
 |---|---|---|
 | `/start` | `StartPage` | 양방향 초대(`부모님이에요` / `학생이에요`), 1회용 초대코드, 부모 PIN 재인증 |
-| `/child` | `ChildHomePage` | 자녀 홈 요약 (3탭 입구) |
-| `/child/study` | `ChildStudyPage` + `ChildProofModal` | **공부** 탭: 타이머 5모드 · 잠깐 쉬기 · PC 인강 모드 · 종료 시 10초 결과 인증 |
-| `/child/records` | `ChildRecordsPage` | **내 기록** 탭: 세션 카드 · 신뢰도 배지 · 1줄 이의신청 · 증거 삭제/수집 중단 |
-| `/child/wallet` | `ChildWalletPage` | **내 용돈** 탭: 3단계 잔액 · 송금 완료 현황 · append-only 원장 · 규칙 변경 이력 |
-| `/parent/payouts` | `ParentReviewPage` | **송금 대기** 탭: 확인 필요 세션/이의신청 해결 · 송금 주기별 묶음 · `송금 완료 체크` |
-| `/parent/ledger` | `ParentLedgerPage` | **정산 원장** 탭: 원장 전체 · 상한 사용량 · Phase 1 지표 미리보기 |
-| `/parent/rules` | `ParentRulesPage` | **규칙·동의** 탭: 단가/주·월 상한/송금 주기/인강 모드/선택 스냅샷 · 동의 · 수익·광고 경계 |
+| `/child` | `ChildHomePage` | 자녀 홈 요약 (3탭 입구 · 문맥 광고) |
+| `/child/study` | `ChildStudyPage` + `ChildProofModal` | **공부** 탭: 타이머 5모드 · 잠깐 쉬기 · PC 인강 모드 · 종료 시 10초 결과 인증 (광고 없음) |
+| `/child/records` | `ChildRecordsPage` | **기록** 탭: 세션 카드 · 신뢰도 배지 · 증거 삭제 · 스냅샷 수집 중단 · 문맥 광고 |
+| `/child/wallet` | `ChildWalletPage` | **용돈** 탭: 확정/확인 대기 잔액 · 송금 완료 현황 · append-only 원장 · 규칙 변경 이력 · 문맥 광고 |
+| `/parent/payouts` | `ParentReviewPage` | **송금** 탭: 확인 필요 승인/차감 · 송금 주기별 묶음 · `송금 완료 체크` |
+| `/parent/ledger` | `ParentLedgerPage` | **원장** 탭: 원장 전체 · 상한 사용량 · 지표 |
+| `/parent/rules` | `ParentRulesPage` | **규칙** 탭: 단가/주·월 상한/송금 주기/인강 모드/저화질 스냅샷(기본 ON)/보관 기간 · 동의 · 광고 경계 |
 
 > `/parent/*` 는 `ParentReauthGate`로 감싸져 있어 부모 PIN 재인증 전에는 열리지 않습니다.
 
@@ -57,16 +57,17 @@ study-allowance-pwa/
 │   ├── main.tsx · App.tsx · index.css · vite-env.d.ts
 │   ├── types/v18.ts                  # 도메인 타입 (SQL과 1:1 대응)
 │   ├── lib/
-│   │   ├── points.ts                 # 순수 로직: 상한·자동 적립·이의신청 보류·송금 주기 묶기
+│   │   ├── points.ts                 # 순수 로직: 상한·자동 적립·송금 주기 묶기
+│   │   ├── ads.ts                    # 자녀 문맥 광고(추적 없음) · 타이머 중 비노출 규칙
 │   │   ├── format.ts                 # 원화/시간/날짜 포맷
 │   │   └── supabaseClient.ts         # env 미설정 시 mock fallback
 │   ├── data/mockStore.ts             # 로컬 mock state/store (localStorage)
 │   ├── components/
 │   │   ├── ConfidenceBadge.tsx       # good(양호) / needs_review(확인 필요)
-│   │   ├── BalanceThreeTier.tsx      # 확정 / 확인 대기 / 이의신청 보류
+│   │   ├── BalanceThreeTier.tsx      # 확정 / 확인 대기
 │   │   ├── TransferHelperCard.tsx    # 금액·계좌 복사, 토스 딥링크, 송금 완료 체크
-│   │   ├── AdSlot.tsx                # 부모 화면 전용 · 비개인맞춤 광고 플레이스홀더
-│   │   ├── SessionCard.tsx           # 세션 카드 + 증거 + 1줄 이의신청
+│   │   ├── AdSlot.tsx                # 부모 비개인맞춤 광고 자리 + 자녀 학습 문맥 광고
+│   │   ├── SessionCard.tsx           # 세션 카드 + 신뢰도 배지 + 결과 인증
 │   │   ├── RuleHistoryList.tsx       # 규칙 변경 이력 (양쪽 노출)
 │   │   └── RoleLayout.tsx            # 자녀/부모 3탭 레이아웃 + 부모 재인증 게이트
 │   └── pages/
@@ -75,7 +76,7 @@ study-allowance-pwa/
 │       ├── ChildRecordsPage.tsx · ChildWalletPage.tsx
 │       ├── ParentReviewPage.tsx · ParentLedgerPage.tsx · ParentRulesPage.tsx
 ├── supabase/migrations/001_init_v1_8.sql
-└── tests/logic.test.ts               # vitest: 상한·자동 적립·이의신청 보류·송금 묶기
+└── tests/logic.test.ts               # vitest: 상한·자동 적립·송금 묶기·문맥 광고·스냅샷 기본값
 ```
 
 ---
@@ -103,13 +104,12 @@ study-allowance-pwa/
 | `redeem_family_invite(code, display_name, birth_date)` | 초대받은 사람 | 1회용·만료·역할 검사 후 구성원 등록 |
 | `finish_study_session(...)` | 자녀 | 세션 저장 + 주/월 상한 적용 + **포인트 자동 적립**(`auto_credited=true`) |
 | `submit_study_proof(...)` | 자녀 | 결과 인증 저장 — `child_confirmed_at` 필수, `expires_at` 자동 계산 |
-| `open_dispute(session_id, note)` | 자녀 | **1줄 이의신청** — 세션 포인트를 `on_hold`로 이동 |
-| `approve_pending_credit(session_id, deduct, memo)` | 부모 | 확인 필요 세션 승인/차감. **이의신청 중이면 차감 보류 예외** |
-| `resolve_study_dispute(session_id, 'uphold'\|'adjust', deduct, note)` | 부모 | 이의신청 해결(인용/조정) |
+| `approve_pending_credit(session_id, deduct, memo)` | 부모 | 확인 필요 세션 승인/차감 |
+| `resolve_study_dispute` | — | 제거됨 (이의신청 없음) |
 | `mark_payout_sent(payout_request_id, transfer_ref)` | 부모 | **송금 완료 체크** — confirmed → paid_out 원장 기입 + `marked_sent` |
 
 - `point_ledger` 는 **append-only**: `UPDATE/DELETE/TRUNCATE` 트리거가 예외를 던집니다. 상태 변화는 반대 기입 행(같은 `transfer_group_id`)으로만 기록합니다.
-- 버킷: `pending`(확인 대기) / `confirmed`(확정) / `on_hold`(이의신청 보류) / `paid_out`(송금 완료).
+- 버킷: `pending`(확인 대기) / `confirmed`(확정) / `paid_out`(송금 완료).
 - 전 테이블 **RLS 활성화**. 조회는 가족 구성원 전체(양쪽 동일 데이터 공개), 쓰기는 부모/자녀 역할별로 분리되어 있습니다.
   - `consent_records`: `guardian_under14`는 부모만, `child_notice_self`·`child_collection_pause`는 자녀 본인만 수정.
   - `study_proofs` / `optional_snapshots`: 자녀 본인만 업로드·삭제, 부모는 조회만.
@@ -131,22 +131,22 @@ study-allowance-pwa/
    - 송금 주기 기본 **`weekly`**(주 1회 묶음), 선택 **`daily`**(매일 묶음) — `buildPayoutBuckets`
 3. **AI·센서 역할 (심판관 X → 신뢰도 배지)**
    - 타이머 5모드 `25_5 / 50_10 / 90_20 / custom / free` + **잠깐 쉬기**(일시정지)
-   - **PC 인강 모드(안 A)**: 고개 yaw/pitch 완화 · 착석 중심 느슨한 감지. 선택적 `getDisplayMedia` 화면 공유는 **기본 OFF**
+   - **PC 인강 모드(안 A)** — 선택적 `getDisplayMedia` 화면 공유는 **기본 OFF**
    - **세션 신뢰도 배지** `good`(양호) / `needs_review`(확인 필요) — `ConfidenceBadge`, `evaluateSessionConfidence`
-   - **1줄 이의신청**: `dispute_note`(≤80자, 한 줄) + `dispute_status`(none/open/resolved_uphold/resolved_adjust). 이의신청 중에는 **포인트 확정 차감 보류**(`open_hold` 버킷, 부모 차감 시 `DisputeHoldError`)
-4. **증거 중심 전환**
+   - **이의신청 없음** — 흐름은 `공부 완료 → 포인트 자동 적립 → 부모 확인/직접 송금 체크`로 단순하다
+4. **증거 중심**
    - 종료 시 10초 **`오늘 공부 결과 인증`** (`ChildProofModal`): 푼 문제 사진 1장 **또는** 1줄 핵심 요약
    - **업로드 전 자녀 본인 확인 체크** 필수(`child_confirmed_at`)
-   - **보관 기간·삭제 예정일 명시**(`expires_at`), 자녀가 ‘내 기록’에서 직접 삭제 가능
+   - **보관 기간·삭제 예정일 명시**(`expires_at`), 자녀가 ‘기록’에서 직접 삭제 가능
    - 10초 안에 인증을 시작하지 않으면 인증 없이 종료 → `needs_review` → 확인 대기(pending)
-   - 기존 320px 랜덤 스냅샷은 **선택 보조 옵션(기본 OFF)** — `rules.optional_snapshot_enabled default false`, `optional_snapshots` 테이블
+   - **저화질 스냅샷(순공 60분당 랜덤 최대 3장, 촬영 후 7일 자동 삭제)은 기본 ON** — 자녀가 ‘기록’에서 수집 중단 가능
 5. **수익 모델 & 법규 경계**
    - 구독 9,900원 폐기 → **무료 기본** + 향후 별도 **‘정산·기록 서비스 이용료’ 슬롯**. **용돈 송금액에서 차감 절대 금지**(원장에 이용료 차감 타입 없음, `payout_requests.amount` = 송금액 그대로)
-   - 광고는 **부모 화면(`/parent/*`) 전용 · 비개인맞춤** 플레이스홀더만(`AdSlot`). **자녀 화면 광고 0개** (`AdSlot` 은 `ChildLayout`에서 import하지 않음)
+   - 광고는 **부모 화면 비개인맞춤 자리** + **자녀 홈·기록·용돈 하단 학습 문맥 광고(개인 추적 없음, 목업)**. 공부 탭(`/child/study`)에는 광고가 없고, 공부 타이머 진행/일시정지 중에는 자녀 광고를 렌더링하지 않는다 (`src/lib/ads.ts`)
    - 만 14세 미만 **법정대리인 동의** + **자녀 본인 고지·동의·중단 수단 분리** (`consent_records`, `ParentRulesPage`, `ChildRecordsPage`)
    - **양쪽 동일 데이터 공개 원칙** — 모든 기록 SELECT RLS가 가족 구성원 전체에 열려 있고, 아이 화면에서도 부모와 같은 원장·기록을 봅니다
 6. **성공 지표 계측 준비**
-   - 이벤트 로그 `phase1_metrics_events` (invite_created/redeemed, session_completed, proof_submitted, review_approved/deducted, dispute_opened/resolved, cap_reached, payout_marked_sent)
+   - 이벤트 로그 `phase1_metrics_events` (invite_created/redeemed, session_completed, proof_submitted, review_approved/deducted, cap_reached, payout_marked_sent)
    - 뷰 `phase1_weekly_metrics` (가족 × 주), `phase1_kpi_summary` (지표 3종 요약)
 
 ---
@@ -159,7 +159,7 @@ study-allowance-pwa/
 |---|---|---|
 | ① **2주차 승인→실제 송금 완료 가족 비율** | 가입 후 2번째 주에 적립(승인)이 있었던 가족 중, 그 주에 실제 `송금 완료 체크`까지 간 가족 비율 | `phase1_kpi_summary.week2_approved_to_sent_family_rate` (`phase1_weekly_metrics.approved_to_sent`) |
 | ② **상한 소진 후 복귀율** | 상한으로 금액이 잘린 가족-주 중, 다음 7일 안에 다시 공부 세션을 완료한 비율 | `phase1_kpi_summary.cap_return_rate` (`cap_exhausted`, `returned_after_cap`) |
-| ③ **이의신청 비율** | `확인 필요(needs_review)` 세션 대비 1줄 이의신청 수 | `phase1_kpi_summary.dispute_rate` (`dispute_rate`) |
+| ③ **확인 필요 비율** | 전체 세션 중 `확인 필요(needs_review)` 세션 비율 | `phase1_kpi_summary.needs_review_rate` (`needs_review_rate`) |
 
 ```sql
 -- 전체 요약
@@ -167,7 +167,7 @@ select * from public.phase1_kpi_summary;
 
 -- 가족 × 주 상세
 select family_id, week_start, family_week_no, sessions_completed, needs_review_sessions,
-       disputes_opened, dispute_rate, credited_amount, payout_sent_amount,
+       needs_review_rate, credited_amount, payout_sent_amount,
        approved_to_sent, cap_exhausted, returned_after_cap
 from public.phase1_weekly_metrics
 order by family_id, week_start;
@@ -180,7 +180,7 @@ join fw on fw.family_id = m.family_id and m.week_start = fw.w1 + 7
 where m.credited_amount > 0;
 ```
 
-앱의 `/parent/ledger` 하단에서도 같은 이벤트의 **로컬 미리보기**(완료 세션 · 확인 필요 · 이의신청 비율 · 상한 도달 · 송금 체크)를 볼 수 있습니다.
+앱의 `/parent/ledger` 하단에서도 같은 이벤트의 **로컬 미리보기**(완료 세션 · 확인 필요 · 상한 도달 · 송금 체크)를 볼 수 있습니다.
 
 ---
 
@@ -197,8 +197,8 @@ where m.credited_amount > 0;
 
 ### 이 저장소에서 확인한 것
 - `npm install` → `npm run build`(TypeScript 타입 검사 + Vite 프로덕션 빌드) 통과
-- `npm test` (vitest) 통과: 주/월 상한 계산 · 포인트 자동 적립 · 이의신청 중 차감 보류 · 송금 주기 묶기(weekly/daily) · 송금 완료 체크 (24개 테스트)
-- 프로덕션 빌드(`vite preview`)를 헤드리스 Chromium(390×844)으로 실행해 주요 흐름을 확인: `/start` → 학생 진입 → 자유 공부 타이머 시작·잠깐 쉬기·계속하기 → 공부 끝내기 → 10초 결과 인증(요약+본인 확인) → 자동 적립 → 1줄 이의신청 → 내 기록/내 용돈 → 기기 전환 → 부모 PIN 재인증 → 확인 필요 승인·이의신청 인용 → 송금 완료 체크 → 정산 원장 → 규칙(송금 주기 daily↔weekly) 저장·변경 이력 → 직접 `/parent/*` 접근 시 재인증 게이트. 콘솔 에러 0건, 자녀 화면 광고 슬롯 0개·부모 화면 1개 확인
+- `npm test` (vitest) 통과: 주/월 상한 계산 · 포인트 자동 적립 · 확인 후 승인/차감 · 송금 주기 묶기(weekly/daily) · 송금 완료 체크 · 자녀 문맥 광고 선택/타이머 중 비노출 · 저화질 스냅샷 기본 ON (24개 테스트)
+- 프로덕션 빌드(`vite preview`)·GitHub Pages 라이브에서 주요 흐름을 확인: `/start` → 학생 진입 → 공부 타이머 → 10초 결과 인증 → 자동 적립 → 기록/용돈 → 부모 PIN → 확인 필요 승인/차감 → 송금 완료 체크 → 원장 → 규칙 저장. 자녀 홈·기록·용돈 하단 문맥 광고 노출, 공부 탭 및 타이머 진행 중 비노출, 저화질 스냅샷 기본 ON 확인
 - `supabase/migrations/001_init_v1_8.sql` 은 PostgreSQL 파서(pglast)로 구문 검증(136개 문장), **실제 Supabase/PostgreSQL 인스턴스에는 미적용**
 
 ### 아직 확인·연동하지 않은 것
