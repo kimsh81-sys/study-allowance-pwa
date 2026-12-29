@@ -48,6 +48,13 @@
 
   --c-blue-700: 62 110 159; /* #3E6E9F */
   --c-blue-800: 47 88 127; /* #2F587F */
+
+  /* 버튼 표면 — 라이트에서는 기존 흰색/슬레이트 그대로, 다크에서는 따뜻한 차콜 */
+  --c-card: 255 255 255; /* 카드·bg-white 버튼 표면 (라이트 #FFFFFF / 다크 #272320) */
+  --c-ghost: 255 255 255; /* btn-ghost (라이트 #FFFFFF / 다크 #2E2925) */
+  --c-ghost-hover: 251 248 243; /* hover:bg-slate-50 (라이트 #FBF8F3 / 다크 #38322D) */
+  --c-soft: 245 239 230; /* btn-soft (라이트 slate-100 #F5EFE6 / 다크 #2E2925) */
+  --c-soft-hover: 236 227 215; /* hover:bg-slate-200 (라이트 #ECE3D7 / 다크 #3A332E) */
 }
 
 @layer base {
@@ -170,10 +177,24 @@
 
     --c-blue-700: 52 94 134; /* #345E86 */
     --c-blue-800: 168 200 238; /* #A8C8EE — 어두운 info-soft 위 글씨 */
+
+    /* 버튼 표면 (따뜻한 차콜) */
+    --c-card: 39 35 32; /* #272320 */
+    --c-ghost: 46 41 37; /* #2E2925 */
+    --c-ghost-hover: 56 50 46; /* #38322D */
+    --c-soft: 46 41 37; /* #2E2925 */
+    --c-soft-hover: 58 51 46; /* #3A332E */
   }
 
   /* 표면: 카드(.card), bg-white 계열, 반투명 헤더/탭바 */
   .card {
+    background-color: #272320;
+    border-color: #3A332E;
+  }
+  /* <button class="card"> / <button class="bg-white"> 도 같은 따뜻한 차콜 표면으로
+     (일부 브라우저가 button 기본 배경(ButtonFace)을 덧데지 않도록 명시) */
+  button.card,
+  button.bg-white {
     background-color: #272320;
     border-color: #3A332E;
   }
@@ -263,12 +284,71 @@
     background-color: rgb(12 10 9 / 0.4);
   }
 
-  /* 공룡 마스코트: 바닥 그림자는 어두운 그림자로, 은은한 드롭섀도만 */
-  .gb-floor-shadow {
-    fill: #000000;
-    opacity: 0.32;
-  }
-  .gb-mascot-svg {
+  /* 공룡 마스코트(PNG <img>): 다크에서는 은은한 드롭섀도만 */
+  .gb-mascot-img {
     filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.35));
   }
+}
+
+/* ── 🩹 삼성 인터넷 강제 다크(스마트 다크모드) 대응: 버튼 표면은 그라디언트로 칠한다 ──
+   삼성 인터넷의 '웹페이지 자동 다크'가 켜져 있으면 prefers-color-scheme 이 light 로 보고되어
+   이 파일의 다크 테마(@media)가 아예 적용되지 않고, 브라우저가 '라이트 테마'를 자체 색 변환으로 어둡게 만든다.
+   (실측: 갤럭시 삼성 인터넷 — 흰 카드 #1F1F1F, 크림 배경 #201D18 로 어두워졌는데 버튼만 #4A4A4A 회색)
+   이 변환에서 <button>/<select> 의 background-color 는 명도 0.15~0.29 밴드로 고정되어 흰 버튼이 칙칙한 회색으로 뜨지만,
+   그라디언트(background-image)로 칠한 배경은 0.02~0.12 밴드로 변환되어 다른 표면과 같은 어두운 톤으로 통일된다.
+   일반 브라우저(라이트·다크 모두)에서는 같은 색을 그라디언트로 칠한 것뿐이라 화면이 달라지지 않는다.
+   ※ 진한 강조 버튼(btn-primary/btn-blue/btn-amber, bg-okay/info/warn)은 강제 다크에서도 고유 색이 살아남으므로 그대로 둔다. */
+button.card,
+button.bg-white {
+  background-image: linear-gradient(rgb(var(--c-card)), rgb(var(--c-card)));
+}
+button.bg-white[class~='hover:bg-slate-50']:hover {
+  background-image: linear-gradient(rgb(var(--c-slate-50)), rgb(var(--c-slate-50)));
+}
+.btn-ghost {
+  background-image: linear-gradient(rgb(var(--c-ghost)), rgb(var(--c-ghost)));
+}
+.btn-ghost:hover,
+.btn-ghost:active {
+  background-image: linear-gradient(rgb(var(--c-ghost-hover)), rgb(var(--c-ghost-hover)));
+}
+.btn-soft {
+  background-image: linear-gradient(rgb(var(--c-soft)), rgb(var(--c-soft)));
+}
+.btn-soft:hover,
+.btn-soft:active {
+  background-image: linear-gradient(rgb(var(--c-soft-hover)), rgb(var(--c-soft-hover)));
+}
+button.bg-okay-soft {
+  background-image: linear-gradient(rgb(var(--c-okay-soft)), rgb(var(--c-okay-soft)));
+}
+button.bg-okay-soft\/60 {
+  background-image: linear-gradient(rgb(var(--c-okay-soft) / 0.6), rgb(var(--c-okay-soft) / 0.6));
+}
+button.bg-info-soft {
+  background-image: linear-gradient(rgb(var(--c-info-soft)), rgb(var(--c-info-soft)));
+}
+button.bg-info-soft\/60 {
+  background-image: linear-gradient(rgb(var(--c-info-soft) / 0.6), rgb(var(--c-info-soft) / 0.6));
+}
+button.bg-mint-pale {
+  background-image: linear-gradient(rgb(var(--c-mint-pale)), rgb(var(--c-mint-pale)));
+}
+button.bg-slate-50 {
+  background-image: linear-gradient(rgb(var(--c-slate-50)), rgb(var(--c-slate-50)));
+}
+button.bg-slate-100 {
+  background-image: linear-gradient(rgb(var(--c-slate-100)), rgb(var(--c-slate-100)));
+}
+button.bg-slate-100[class~='hover:bg-slate-200']:hover {
+  background-image: linear-gradient(rgb(var(--c-slate-200)), rgb(var(--c-slate-200)));
+}
+button.bg-slate-200 {
+  background-image: linear-gradient(rgb(var(--c-slate-200)), rgb(var(--c-slate-200)));
+}
+button.bg-slate-300 {
+  background-image: linear-gradient(rgb(var(--c-slate-300)), rgb(var(--c-slate-300)));
+}
+button.bg-line {
+  background-image: linear-gradient(rgb(var(--c-line)), rgb(var(--c-line)));
 }

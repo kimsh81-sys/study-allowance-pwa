@@ -188,7 +188,7 @@ export function StartPage({ onReplayOnboarding }: StartPageProps = {}) {
             <button
               type="button"
               className={`rounded-lg py-2 text-sm font-semibold transition ${
-                inviteTab === 'join' ? 'bg-white text-ink shadow-sm' : 'text-muted'
+                inviteTab === 'join' ? 'bg-white text-ink shadow-sm ring-1 ring-line' : 'text-muted'
               }`}
               onClick={() => setInviteTab('join')}
             >
@@ -197,7 +197,7 @@ export function StartPage({ onReplayOnboarding }: StartPageProps = {}) {
             <button
               type="button"
               className={`rounded-lg py-2 text-sm font-semibold transition ${
-                inviteTab === 'create' ? 'bg-white text-ink shadow-sm' : 'text-muted'
+                inviteTab === 'create' ? 'bg-white text-ink shadow-sm ring-1 ring-line' : 'text-muted'
               }`}
               onClick={() => setInviteTab('create')}
             >
