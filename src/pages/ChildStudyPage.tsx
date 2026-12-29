@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   cancelTimer,
+  finishSessionNow,
   getFocusElapsedMs,
   getRemainingSec,
   getSegmentElapsedMs,
   pauseTimer,
-  requestFinish,
   resumeTimer,
   setTimerLectureMode,
   setTimerScreenShare,
@@ -15,11 +15,11 @@ import {
   useAppState,
 } from '../data/mockStore';
 import { BalanceThreeTier } from '../components/BalanceThreeTier';
+import { FocusCameraPanel } from '../components/FocusCameraPanel';
 import { SessionCard } from '../components/SessionCard';
 import { calcCapUsage, computeBalance, getTimerPreset, TIMER_PRESETS } from '../lib/points';
 import { formatClock, formatDuration, formatWon } from '../lib/format';
 import type { TimerMode } from '../types/v18';
-import { ChildProofModal } from './ChildProofModal';
 
 /** /child/study — 공부 탭 (광고 없음) */
 export function ChildStudyPage() {
@@ -32,6 +32,8 @@ export function ChildStudyPage() {
   const [screenShare, setScreenShare] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  /** 이번 세션에서 웹캠·AI가 순공을 확인했는지 — 끝나면 화면 인증만으로 자동 적립 */
+  const screenVerifiedRef = useRef(false);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -48,6 +50,10 @@ export function ChildStudyPage() {
       streamRef.current = null;
       setScreenShare(false);
     }
+  }, [state.timer]);
+
+  useEffect(() => {
+    if (!state.timer) screenVerifiedRef.current = false;
   }, [state.timer]);
 
   useEffect(() => {
@@ -104,6 +110,7 @@ export function ChildStudyPage() {
       },
       Date.now(),
     );
+    screenVerifiedRef.current = false;
     setNow(Date.now());
   };
 
@@ -150,10 +157,19 @@ export function ChildStudyPage() {
     if (!next) stopShare();
   };
 
+  /** '공부 끝내기' — 확인 모달·사진·요약 없이 즉시 종료 + 자동 적립 (화면 인증이면 바로 확정) */
   const handleFinish = () => {
-    requestFinish(Date.now());
-    setNow(Date.now());
+    const now = Date.now();
+    try {
+      finishSessionNow({ screenVerified: screenVerifiedRef.current }, now);
+    } catch {
+      // 이미 종료된 세션
+    }
+    screenVerifiedRef.current = false;
+    setNow(now);
   };
+
+  const lectureModeActive = timer ? timer.lecture_mode : lectureOn && rules.lecture_mode_enabled;
 
   return (
     <div className="space-y-4">
@@ -265,7 +281,7 @@ export function ChildStudyPage() {
             <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5">
               <div>
                 <div className="text-sm font-bold text-ink">PC 인강 모드</div>
-                <div className="text-[11px] text-muted">고개 움직임 완화</div>
+                <div className="text-[11px] text-muted">화면 정면(인강)도 순공으로</div>
               </div>
               <button
                 type="button"
@@ -394,7 +410,7 @@ export function ChildStudyPage() {
             )}
 
             <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-muted">
-              <span>끝나면 자동 적립</span>
+              <span>끝나면 바로 자동 적립</span>
               <button
                 type="button"
                 className="shrink-0 font-semibold underline"
@@ -409,7 +425,15 @@ export function ChildStudyPage() {
         )}
       </section>
 
-      {state.pendingFinish && <ChildProofModal />}
+      {/* 화면 인증 — 웹캠 고개 방향 판정 (선택, 타이머는 그대로 동작) */}
+      <FocusCameraPanel
+        lectureMode={lectureModeActive}
+        focusRunning={!!timer && timer.phase === 'focus' && timer.running}
+        sessionActive={!!timer}
+        onScreenVerified={() => {
+          screenVerifiedRef.current = true;
+        }}
+      />
     </div>
   );
 }
