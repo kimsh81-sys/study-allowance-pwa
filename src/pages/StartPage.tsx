@@ -11,11 +11,18 @@ import {
 } from '../data/mockStore';
 import { dataBackend } from '../lib/supabaseClient';
 import { formatKoreanDateTime } from '../lib/format';
+import { completeOnboarding } from '../lib/onboarding';
+import { GongbuyongAvatar } from '../components/GongbuyongMascot';
 import type { FamilyInvite, Role } from '../types/v18';
 
 type InviteTab = 'join' | 'create';
 
-export function StartPage() {
+interface StartPageProps {
+  /** 온보딩 다시 보기 콜백 — 넘기면 하단에 '온보딩 다시 보기' 버튼을 보여준다 */
+  onReplayOnboarding?: () => void;
+}
+
+export function StartPage({ onReplayOnboarding }: StartPageProps = {}) {
   const state = useAppState();
   const navigate = useNavigate();
   const [showPin, setShowPin] = useState(false);
@@ -42,6 +49,7 @@ export function StartPage() {
 
   const handleParentClick = () => {
     if (state.parentUnlockedAt) {
+      completeOnboarding('parent');
       enterRole('parent');
       navigate('/parent/payouts');
       return;
@@ -52,6 +60,7 @@ export function StartPage() {
   };
 
   const handleChildClick = () => {
+    completeOnboarding('child');
     enterRole('child');
     navigate('/child');
   };
@@ -59,6 +68,7 @@ export function StartPage() {
   const handlePinSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (verifyParentPin(pin)) {
+      completeOnboarding('parent');
       setShowPin(false);
       navigate('/parent/payouts');
     } else {
@@ -79,6 +89,7 @@ export function StartPage() {
         setPinError(null);
         setShowPin(true);
       } else {
+        completeOnboarding('child');
         enterRole('child');
         navigate('/child');
       }
@@ -119,8 +130,8 @@ export function StartPage() {
     <div className="min-h-[100dvh] bg-canvas">
       <div className="mx-auto flex max-w-xl flex-col px-4 pb-10 pt-10 sm:pt-14">
         <header className="text-center">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-okay text-3xl font-extrabold text-white shadow-card">
-            ₩
+          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-mint-soft shadow-card">
+            <GongbuyongAvatar className="h-12 w-12" />
           </div>
           <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-ink">공부하면 용돈줌</h1>
           <p className="mt-1.5 text-sm text-subink">공부한 만큼 쌓이는 용돈</p>
@@ -318,6 +329,13 @@ export function StartPage() {
               {resetDone ? '초기화됨 ✓' : '체험 데이터 초기화'}
             </button>
           </div>
+          {onReplayOnboarding && (
+            <div className="pt-1 text-center">
+              <button type="button" className="font-semibold text-okay-dark underline" onClick={onReplayOnboarding}>
+                공부용 온보딩 다시 보기
+              </button>
+            </div>
+          )}
         </section>
       </div>
 
