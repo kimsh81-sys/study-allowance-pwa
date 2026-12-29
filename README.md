@@ -4,7 +4,7 @@
 
 - 스택: **Vite + React 18 + TypeScript + Tailwind CSS + PWA manifest** · **Supabase 마이그레이션 SQL**
 - Supabase env(`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`)가 없으면 앱 전체가 **로컬 mock store**(`localStorage`)로 동작합니다.
-- GitHub 저장소(`kimsh81-sys/study-allowance-pwa`)에 푸시되어 있으며, GitHub Pages 하위 경로(`/study-allowance-pwa/`) 배포용 워크플로가 포함되어 있습니다. Supabase 연결은 아직 보류 상태입니다.
+- GitHub 저장소(`kimsh81-sys/study-allowance-pwa`)에 푸시되어 있으며, 빌드 결과물을 담은 `gh-pages` 브랜치로 GitHub Pages(https://kimsh81-sys.github.io/study-allowance-pwa/)에 배포되어 있습니다. Supabase 연결은 아직 보류 상태입니다.
 
 ---
 
