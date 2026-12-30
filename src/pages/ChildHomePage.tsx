@@ -6,6 +6,7 @@ import { GongbuyongMascot } from '../components/GongbuyongMascot';
 import { PrivacySheet } from '../components/PrivacySheet';
 import { computeBalance } from '../lib/points';
 import { PRIVACY_COPY } from '../lib/privacyCopy';
+import { STUDY_GUIDE_COPY } from '../lib/studyGuide';
 import {
   SUBJECTS,
   SUBJECT_STORAGE_KEY,
@@ -150,6 +151,21 @@ export function ChildHomePage() {
               );
             })}
           </div>
+        </section>
+
+        {/* 카메라 촬영 안내 — 공부 시작 전 짧은 두 줄 (책·노트 구도 · 중단 기준) */}
+        <section
+          className="mt-7 rounded-2xl border border-line bg-white px-4 py-3.5"
+          aria-label={STUDY_GUIDE_COPY.title}
+          data-testid="home-study-guide"
+        >
+          <p className="text-[13px] font-bold text-mint-dark">{STUDY_GUIDE_COPY.title}</p>
+          <p className="mt-1.5 text-[13px] font-semibold leading-relaxed text-ink" data-testid="home-guide-framing">
+            {STUDY_GUIDE_COPY.framingLine}
+          </p>
+          <p className="mt-1 text-[13px] font-medium leading-relaxed text-subink" data-testid="home-guide-stop">
+            {STUDY_GUIDE_COPY.stopLine}
+          </p>
         </section>
 
         {/* CTA — 한 화면에 하나 */}

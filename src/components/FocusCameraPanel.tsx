@@ -11,7 +11,21 @@ import {
   type Pose,
 } from '../lib/focusPose';
 import { PRIVACY_COPY } from '../lib/privacyCopy';
+import { STUDY_GUIDE_COPY } from '../lib/studyGuide';
+import {
+  OBJECT_DETECT_INTERVAL_MS,
+  OBJECT_STATUS_LABEL,
+  createDistractionTracker,
+  detectObjectsSafe,
+  evaluateObjectFrame,
+  loadObjectDetector,
+  type DistractionTrackerState,
+  type DistractionTrigger,
+  type ObjectDetectorProvider,
+  type ObjectStatus,
+} from '../lib/objectDetect';
 import { PrivacySheet } from './PrivacySheet';
+import { StudyGuideSheet } from './StudyGuideSheet';
 
 const MEDIAPIPE_VERSION = '0.10.14';
 const VISION_BUNDLE_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/vision_bundle.mjs`;
@@ -73,6 +87,11 @@ export interface FocusCameraPanelProps {
    * full(기본): 타이머 시작 전 화면 아래의 전체 패널.
    */
   variant?: 'full' | 'floating';
+  /**
+   * 딴짓 물체(휴대폰·리모컨/게임기·TV·공)가 연속 감지돼 자동 일시정지가 필요할 때 호출된다.
+   * 집중 중(focusRunning)일 때만 호출된다.
+   */
+  onDistraction?: (info: DistractionTrigger) => void;
 }
 
 const EMPTY_COUNTERS: FocusAggregationCounters = {
@@ -91,11 +110,23 @@ const EMPTY_COUNTERS: FocusAggregationCounters = {
  * - '이 방향이 공부' 캘리브레이션은 선택(기본값만으로 바로 시작 가능)이다.
  * - 영상은 브라우저 안에서만 판정하고 저장·전송하지 않는다.
  */
-export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onMetricsChange, variant = 'full' }: FocusCameraPanelProps) {
+export function FocusCameraPanel({
+  lectureMode,
+  focusRunning,
+  sessionActive,
+  onMetricsChange,
+  variant = 'full',
+  onDistraction,
+}: FocusCameraPanelProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const landmarkerRef = useRef<FaceLandmarkerLike | null>(null);
   const runIdRef = useRef(0);
+  // 기기 내 물체 감지 (딴짓 감지 → 자동 일시정지). 모델 로드 실패 시 null 로 조용히 폴백
+  const objectProviderRef = useRef<ObjectDetectorProvider | null>(null);
+  const objectLoadStartedRef = useRef(false);
+  const objectDetectingRef = useRef(false);
+  const objectTrackerRef = useRef<DistractionTrackerState>(createDistractionTracker());
 
   const [cameraOn, setCameraOn] = useState(false);
   const [starting, setStarting] = useState(false);
@@ -108,6 +139,8 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onM
   const [warnCount, setWarnCount] = useState(0);
   const [awayCount, setAwayCount] = useState(0);
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [objectStatus, setObjectStatus] = useState<ObjectStatus>(null);
 
   const device = useMemo(() => {
     if (typeof navigator === 'undefined') return 'pc' as const;
@@ -123,6 +156,8 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onM
   sessionActiveRef.current = sessionActive;
   const onMetricsChangeRef = useRef(onMetricsChange);
   onMetricsChangeRef.current = onMetricsChange;
+  const onDistractionRef = useRef(onDistraction);
+  onDistractionRef.current = onDistraction;
 
   // 화면 인증 집계 카운터 — 숫자만 메모리에 둔다 (영상·랜드마크 저장·전송 없음)
   const countersRef = useRef<FocusAggregationCounters>({ ...EMPTY_COUNTERS });
@@ -143,6 +178,8 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onM
     setFaceState(null);
     setVerdict(null);
     setPose(null);
+    objectTrackerRef.current = createDistractionTracker();
+    setObjectStatus(null);
   }, []);
 
   const startCamera = async () => {
@@ -321,12 +358,45 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onM
     }
   }, [sessionActive, stopCamera, emitMetrics]);
 
-  // 언마운트 시 트랙 정리
+  // 물체 감지기 로드 — 카메라를 처음 켤 때 한 번만 시도, 실패하면 null 로 조용히 폴백
+  useEffect(() => {
+    if (!cameraOn || objectProviderRef.current || objectLoadStartedRef.current) return;
+    objectLoadStartedRef.current = true;
+    void loadObjectDetector().then((provider) => {
+      objectProviderRef.current = provider;
+      if (!provider) objectLoadStartedRef.current = false; // 다음에 카메라를 켤 때 다시 시도
+    });
+  }, [cameraOn]);
+
+  // 물체 감지 루프 — 1초 간격 비동기 실행 (타이머 1초 틱과 분리). 카메라 OFF 면 돌지 않는다
+  useEffect(() => {
+    if (!cameraOn) return;
+    const id = window.setInterval(() => {
+      if (objectDetectingRef.current) return;
+      const video = videoRef.current;
+      const provider = objectProviderRef.current;
+      if (!provider || !video || video.readyState < 2 || video.videoWidth === 0) return;
+      objectDetectingRef.current = true;
+      void detectObjectsSafe(provider, video).then((detections) => {
+        objectDetectingRef.current = false;
+        const result = evaluateObjectFrame(objectTrackerRef.current, detections);
+        setObjectStatus(result.status);
+        if (result.shouldPause && result.trigger && focusRunningRef.current) {
+          onDistractionRef.current?.(result.trigger);
+        }
+      });
+    }, OBJECT_DETECT_INTERVAL_MS);
+    return () => window.clearInterval(id);
+  }, [cameraOn]);
+
+  // 언마운트 시 트랙·물체 감지기 정리
   useEffect(() => {
     return () => {
       runIdRef.current += 1;
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
+      objectProviderRef.current?.close?.();
+      objectProviderRef.current = null;
     };
   }, []);
 
@@ -414,6 +484,16 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onM
             {verdictText}
           </p>
         )}
+        {cameraOn && objectStatus && (
+          <span
+            className={`inline-flex items-center whitespace-nowrap rounded-full px-2 py-1 text-[10px] font-bold leading-none ${
+              objectStatus === 'book' ? 'bg-[#10241D] text-[#34D399]' : 'bg-[#2A2110] text-[#E8B45C]'
+            }`}
+            data-testid="object-status-pill"
+          >
+            {OBJECT_STATUS_LABEL[objectStatus]}
+          </span>
+        )}
         {cameraError && (
           <p className="max-w-[150px] text-right text-[10px] font-medium leading-snug text-[#E8B45C]">{cameraError}</p>
         )}
@@ -479,6 +559,27 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onM
           >
             {PRIVACY_COPY.summaryLine}
           </button>
+          <button
+            type="button"
+            className="privacy-link -ml-4 mt-0.5 text-left !text-mint-dark"
+            onClick={() => setGuideOpen(true)}
+            data-testid="camera-guide-open"
+          >
+            {STUDY_GUIDE_COPY.openShort} ›
+          </button>
+
+          {objectStatus && (
+            <div className="mt-1">
+              <span
+                className={`inline-flex items-center rounded-full px-3 py-1.5 text-[12px] font-bold leading-none ${
+                  objectStatus === 'book' ? 'bg-okay-soft text-okay-dark' : 'bg-warn-soft text-warn-dark'
+                }`}
+                data-testid="object-status-pill-full"
+              >
+                {OBJECT_STATUS_LABEL[objectStatus]}
+              </span>
+            </div>
+          )}
 
           {aiState === 'error' && (
             <p className="mt-1 text-[13px] font-medium text-warn-dark">
@@ -538,10 +639,16 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onM
         </>
       ) : (
         <div className="mt-4 rounded-2xl bg-slate-50 px-4 py-4" data-testid="camera-off-guide">
-          <p className="text-[14px] font-medium leading-relaxed text-subink">
+          <p className="text-[14px] font-bold leading-relaxed text-ink" data-testid="camera-guide-framing">
+            {STUDY_GUIDE_COPY.framingLine}
+          </p>
+          <p className="mt-1 text-[13px] font-semibold leading-relaxed text-subink" data-testid="camera-guide-stop">
+            {STUDY_GUIDE_COPY.stopLine}
+          </p>
+          <p className="mt-2.5 text-[13px] font-medium leading-relaxed text-muted">
             켜 두고 공부한 만큼 화면 인증으로 인정돼요. 꺼 두고 타이머만 써도 돼요.
           </p>
-          <p className="mt-1.5 text-[13px] font-medium leading-relaxed text-muted">
+          <p className="mt-1 text-[13px] font-medium leading-relaxed text-muted">
             기본은 아래(책)·옆 = 순공, 정면 = 경고예요. PC 인강 모드면 정면도 OK예요.
           </p>
           <button type="button" className="privacy-link -ml-4 mt-1.5" onClick={() => setPrivacyOpen(true)}>
@@ -551,6 +658,7 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onM
       )}
 
       <PrivacySheet open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
+      <StudyGuideSheet open={guideOpen} onClose={() => setGuideOpen(false)} />
     </section>
   );
 }

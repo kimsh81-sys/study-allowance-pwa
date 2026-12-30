@@ -18,6 +18,9 @@ import { BalanceThreeTier } from '../components/BalanceThreeTier';
 import { FocusCameraPanel } from '../components/FocusCameraPanel';
 import { GongbuyongMascot } from '../components/GongbuyongMascot';
 import { SessionCard } from '../components/SessionCard';
+import { StudyGuideSheet } from '../components/StudyGuideSheet';
+import { STUDY_GUIDE_COPY } from '../lib/studyGuide';
+import { formatDistractionBanner } from '../lib/objectDetect';
 import { calcCapUsage, calcSessionAmount, computeBalance, getTimerPreset, TIMER_PRESETS } from '../lib/points';
 import { formatClock, formatDuration, formatHmsClock, formatWon } from '../lib/format';
 import { getTodaySummary, parseSubject, SUBJECT_STORAGE_KEY, type SubjectKey } from '../lib/insights';
@@ -67,6 +70,9 @@ export function ChildStudyPage() {
   const [lectureOn, setLectureOn] = useState(false);
   const [screenShare, setScreenShare] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
+  const [guideOpen, setGuideOpen] = useState(false);
+  /** 딴짓 물체가 연속 감지돼 타이머가 자동 일시정지된 이유 (없으면 null) */
+  const [distractionPause, setDistractionPause] = useState<{ labelKo: string } | null>(null);
   const [subject] = useState<SubjectKey>(readSubject);
   const streamRef = useRef<MediaStream | null>(null);
   /** 이번 세션의 화면 인증 집계 — 250ms 샘플 루프의 숫자 카운터만 쌓는다 (영상 저장 없음) */
@@ -152,6 +158,7 @@ export function ChildStudyPage() {
       Date.now(),
     );
     screenMetricsReset();
+    setDistractionPause(null);
     setNow(Date.now());
   };
 
@@ -211,6 +218,7 @@ export function ChildStudyPage() {
       // 이미 종료된 세션
     }
     screenMetricsReset();
+    setDistractionPause(null);
     setNow(finishNow);
   };
 
@@ -228,7 +236,13 @@ export function ChildStudyPage() {
     const sessionEarned = calcSessionAmount(focusElapsedSec, rules.rate_per_hour);
     const today = getTodaySummary(state.sessions, state.ledger, new Date(now));
     const todayTotalSec = today.seconds + focusElapsedSec;
-    const statusLabel = isBreak ? '쉬는 시간' : timer.running ? '집중 중' : '잠깐 멈춤';
+    const statusLabel = isBreak
+      ? '쉬는 시간'
+      : timer.running
+        ? '집중 중'
+        : distractionPause
+          ? '딴짓 감지 · 일시정지'
+          : '잠깐 멈춤';
     const statusDot = isBreak ? 'bg-[#60A5FA]' : timer.running ? 'bg-[#34D399]' : 'bg-[#E8B45C]';
     const ringColor = isBreak ? '#60A5FA' : timer.running ? '#34D399' : '#5C8A79';
 
@@ -267,6 +281,13 @@ export function ChildStudyPage() {
               sessionActive
               onMetricsChange={(agg) => {
                 focusMetricsRef.current = agg;
+              }}
+              onDistraction={(info) => {
+                if (timer.phase === 'focus' && timer.running) {
+                  pauseTimer(Date.now());
+                  setNow(Date.now());
+                  setDistractionPause({ labelKo: info.labelKo });
+                }
               }}
             />
           </div>
@@ -325,11 +346,28 @@ export function ChildStudyPage() {
               <p className="num mt-2 text-[13px] font-medium text-[#7E938A]">
                 오늘 누적 {todayTotalSec > 0 ? formatDuration(todayTotalSec) : '0분'} · 이번 주 한도 {weekPct}%
               </p>
+              <button
+                type="button"
+                onClick={() => setGuideOpen(true)}
+                data-testid="focus-guide-open"
+                className="mt-4 inline-flex items-center gap-1 rounded-full border border-[#24332D] bg-[#131B18] px-3.5 py-2 text-[12px] font-semibold leading-none text-[#9DB0A7] transition hover:text-[#C5CEC9] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399]"
+              >
+                {STUDY_GUIDE_COPY.openShort}
+              </button>
             </div>
           </div>
 
           {/* 하단 버튼 2개 */}
           <div className="mt-auto pt-5">
+            {distractionPause && !timer.running && !isBreak && (
+              <div
+                className="mb-3 rounded-2xl border border-[#5A4420] bg-[#241B0E] px-4 py-3 text-[13px] font-semibold leading-relaxed text-[#E8B45C]"
+                role="status"
+                data-testid="distraction-pause-banner"
+              >
+                {formatDistractionBanner(distractionPause.labelKo)}
+              </div>
+            )}
             {isBreak ? (
               <div className="grid grid-cols-2 gap-3">
                 <button type="button" className={DARK_OUTLINE_BTN} onClick={() => skipBreak(Date.now())}>
@@ -346,6 +384,7 @@ export function ChildStudyPage() {
                   className={DARK_OUTLINE_BTN}
                   onClick={() => {
                     pauseTimer(Date.now());
+                    setDistractionPause(null);
                     setNow(Date.now());
                   }}
                   data-testid="pause-study"
@@ -364,6 +403,7 @@ export function ChildStudyPage() {
                   className={DARK_PRIMARY_BTN}
                   onClick={() => {
                     resumeTimer(Date.now());
+                    setDistractionPause(null);
                     setNow(Date.now());
                   }}
                   data-testid="resume-study"
@@ -386,7 +426,10 @@ export function ChildStudyPage() {
                 type="button"
                 className="py-1 underline decoration-[#3A4A44] underline-offset-4 hover:text-[#C5CEC9]"
                 onClick={() => {
-                  if (window.confirm('타이머를 취소할까요?')) cancelTimer();
+                  if (window.confirm('타이머를 취소할까요?')) {
+                    cancelTimer();
+                    setDistractionPause(null);
+                  }
                 }}
               >
                 타이머 취소
@@ -394,6 +437,7 @@ export function ChildStudyPage() {
             </div>
           </div>
         </div>
+        <StudyGuideSheet open={guideOpen} onClose={() => setGuideOpen(false)} tone="dark" />
       </section>
     );
   }
@@ -587,6 +631,7 @@ export function ChildStudyPage() {
           </div>
         </div>
       </section>
+      <StudyGuideSheet open={guideOpen} onClose={() => setGuideOpen(false)} />
     </div>
   );
 }
