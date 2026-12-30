@@ -15,7 +15,6 @@ import { formatDuration, formatKoreanDateTime, formatNumber, formatWon } from '.
 import { formatWeekOfMonth, getSettlementSummary } from '../lib/insights';
 import { PRIVACY_COPY } from '../lib/privacyCopy';
 import type { PayoutBucket, StudySession } from '../types/v18';
-import { ParentSquatPointsCard } from '../components/ParentSquatPointsCard';
 
 function pendingNetOf(ledger: { session_id: string | null; bucket: string; amount: number }[], sessionId: string): number {
   return ledger
@@ -404,9 +403,6 @@ export function ParentReviewPage() {
           </ul>
         </section>
       )}
-
-      {/* 부모 스쿼트 응원 포인트 — 정산서 상단 금액과 경쟁하지 않게 하단에 컴팩트하게 */}
-      <ParentSquatPointsCard />
     </div>
   );
 }

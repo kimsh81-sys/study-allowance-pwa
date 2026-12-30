@@ -9,6 +9,8 @@ import {
   SQUAT_PHOTO_RETENTION_MS,
   SQUAT_PHOTO_SETTINGS_KEY,
   SQUAT_PHOTO_STORAGE_KEY,
+  SQUAT_SNAPSHOT_COPY,
+  SQUAT_SNAPSHOT_REPS_PER_CAPTURE,
   addSquatPhoto,
   canSaveSquatPhoto,
   loadSquatPhotoSettings,
@@ -19,6 +21,7 @@ import {
   removeSquatPhoto,
   saveSquatPhotoSettings,
   saveSquatPhotos,
+  shouldAutoCaptureSquatSnapshot,
   squatPhotoCompleteLine,
   squatPhotoPolicyLine,
   todaySquatPhotos,
@@ -180,5 +183,98 @@ describe('v2.0.3 스쿼트 인증 사진 — 하루 상한(1~2장) · 삭제 · 
       { id: 'old', dateKey: '2026-12-31', dataUrl: DATA, createdAt: NOW - 8 * DAY, expiresAt: NOW - DAY },
     ];
     expect(parseSquatPhotos(JSON.stringify(stale), NOW)).toEqual([]);
+  });
+});
+
+describe('v2.0.4 부모 설정 스쿼트 스냅샷 — 자녀 스쿼트 중 조용히 저장 · 부모 미션은 사진 안 찍음', () => {
+  const ON = { enabled: true, maxPerDay: 2 as const };
+  const OFF = { enabled: false, maxPerDay: 2 as const };
+  const TODAY = '2026-12-31';
+
+  it('부모 규칙 카드 문구: 스쿼트 스냅샷 남기기 · 7일 자동 삭제 · 자녀 스쿼트에만 적용', () => {
+    expect(SQUAT_SNAPSHOT_COPY.title).toBe('스쿼트 스냅샷 남기기');
+    expect(SQUAT_SNAPSHOT_COPY.on).toBe('ON');
+    expect(SQUAT_SNAPSHOT_COPY.off).toBe('OFF');
+    expect(SQUAT_SNAPSHOT_COPY.maxPerDayLabel).toBe('하루 저장 매수');
+    expect(SQUAT_SNAPSHOT_COPY.note).toBe('기기 내 저장 · 촬영 후 7일 자동 삭제 · 마이크·영상 저장 없음');
+    expect(SQUAT_SNAPSHOT_COPY.scopeNote).toBe('자녀 스쿼트에만 적용 · 부모 미션은 사진 안 찍음');
+    expect(SQUAT_PHOTO_MAX_PER_DAY_OPTIONS).toEqual([1, 2]);
+    expect(SQUAT_SNAPSHOT_REPS_PER_CAPTURE).toBe(10);
+    // 7일 자동 삭제 정책은 그대로다
+    expect(SQUAT_PHOTO_RETENTION_DAYS).toBe(7);
+    expect(squatPhotoPolicyLine(2)).toBe('하루 최대 2장 · 기기 내 저장 · 촬영 후 7일 자동 삭제');
+  });
+
+  it('부모 설정 ON일 때만, 세트(10개)를 새로 채운 순간에만 저장한다', () => {
+    const base = { settings: ON, photos: [], dateKey: TODAY, now: NOW };
+    expect(shouldAutoCaptureSquatSnapshot({ ...base, prevReps: 0, nextReps: 1 })).toBe(false);
+    expect(shouldAutoCaptureSquatSnapshot({ ...base, prevReps: 0, nextReps: 9 })).toBe(false);
+    expect(shouldAutoCaptureSquatSnapshot({ ...base, prevReps: 0, nextReps: 10 })).toBe(true);
+    expect(shouldAutoCaptureSquatSnapshot({ ...base, prevReps: 10, nextReps: 11 })).toBe(false);
+    expect(shouldAutoCaptureSquatSnapshot({ ...base, prevReps: 10, nextReps: 19 })).toBe(false);
+    expect(shouldAutoCaptureSquatSnapshot({ ...base, prevReps: 10, nextReps: 20 })).toBe(true);
+    // 부모가 끄면(OFF) 몇 개를 세도 저장하지 않는다
+    expect(shouldAutoCaptureSquatSnapshot({ ...base, settings: OFF, prevReps: 0, nextReps: 10 })).toBe(false);
+    expect(shouldAutoCaptureSquatSnapshot({ ...base, settings: OFF, prevReps: 20, nextReps: 30 })).toBe(false);
+    // 초기화처럼 줄어드는 변화·같은 값은 저장하지 않는다
+    expect(shouldAutoCaptureSquatSnapshot({ ...base, prevReps: 30, nextReps: 0 })).toBe(false);
+    expect(shouldAutoCaptureSquatSnapshot({ ...base, prevReps: 10, nextReps: 10 })).toBe(false);
+    expect(shouldAutoCaptureSquatSnapshot({ ...base, prevReps: Number.NaN, nextReps: 10 })).toBe(true);
+  });
+
+  it('하루 저장 매수(1장/2장)에 도달하면 더 저장하지 않는다', () => {
+    const first = addSquatPhoto([], { dateKey: TODAY, dataUrl: DATA, now: NOW, id: 'p1' }, 2);
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    expect(shouldAutoCaptureSquatSnapshot({ prevReps: 10, nextReps: 20, settings: ON, photos: first.photos, dateKey: TODAY, now: NOW + 1 })).toBe(true);
+    const second = addSquatPhoto(first.photos, { dateKey: TODAY, dataUrl: DATA, now: NOW + 1, id: 'p2' }, 2);
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    expect(shouldAutoCaptureSquatSnapshot({ prevReps: 20, nextReps: 30, settings: ON, photos: second.photos, dateKey: TODAY, now: NOW + 2 })).toBe(false);
+    // 1장 설정이면 1장에서 이미 멈춘다
+    const one = addSquatPhoto([], { dateKey: TODAY, dataUrl: DATA, now: NOW, id: 'p1' }, 1);
+    expect(one.ok).toBe(true);
+    if (!one.ok) return;
+    expect(
+      shouldAutoCaptureSquatSnapshot({
+        prevReps: 10,
+        nextReps: 20,
+        settings: { enabled: true, maxPerDay: 1 },
+        photos: one.photos,
+        dateKey: TODAY,
+        now: NOW + 1,
+      }),
+    ).toBe(false);
+    // 상한을 2장으로 바꾸면 다시 저장된다
+    expect(
+      shouldAutoCaptureSquatSnapshot({
+        prevReps: 10,
+        nextReps: 20,
+        settings: { enabled: true, maxPerDay: 2 },
+        photos: one.photos,
+        dateKey: TODAY,
+        now: NOW + 1,
+      }),
+    ).toBe(true);
+  });
+
+  it('어제 사진은 오늘 매수에 세지 않고, 7일 지난 사진은 자동 정리되어 자리를 비운다', () => {
+    const yesterday = addSquatPhoto([], { dateKey: '2026-12-30', dataUrl: DATA, now: NOW - DAY, id: 'y1' }, 2);
+    if (!yesterday.ok) return;
+    // 어제 2장이 차 있어도 오늘은 새로 저장할 수 있다
+    const y2 = addSquatPhoto(yesterday.photos, { dateKey: '2026-12-30', dataUrl: DATA, now: NOW - DAY + 1, id: 'y2' }, 2);
+    if (!y2.ok) return;
+    expect(shouldAutoCaptureSquatSnapshot({ prevReps: 0, nextReps: 10, settings: ON, photos: y2.photos, dateKey: TODAY, now: NOW })).toBe(true);
+    // 오늘 2장을 채운 뒤 7일이 지나면 그 사진들은 만료되어 다시 저장할 수 있다
+    const t1 = addSquatPhoto([], { dateKey: TODAY, dataUrl: DATA, now: NOW, id: 't1' }, 2);
+    if (!t1.ok) return;
+    const t2 = addSquatPhoto(t1.photos, { dateKey: TODAY, dataUrl: DATA, now: NOW + 1, id: 't2' }, 2);
+    if (!t2.ok) return;
+    expect(shouldAutoCaptureSquatSnapshot({ prevReps: 20, nextReps: 30, settings: ON, photos: t2.photos, dateKey: TODAY, now: NOW + 2 })).toBe(false);
+    expect(
+      shouldAutoCaptureSquatSnapshot({ prevReps: 20, nextReps: 30, settings: ON, photos: t2.photos, dateKey: TODAY, now: NOW + SQUAT_PHOTO_RETENTION_MS + 10 }),
+    ).toBe(true);
+    // 7일 뒤 로드하면 만료된 사진은 사라진다
+    expect(loadSquatPhotos(memStorage({ [SQUAT_PHOTO_STORAGE_KEY]: JSON.stringify(t2.photos) }), NOW + SQUAT_PHOTO_RETENTION_MS + 1)).toEqual([]);
   });
 });

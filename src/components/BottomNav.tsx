@@ -85,8 +85,9 @@ function navClass(active: boolean): string {
 
 /**
  * 공부하면 용돈줌 하단 내비게이션
- * — 자녀: 홈 · 공부용 · 미션용 · 마이 / 부모: 정산서 · 규칙 · 영수증 · 설정
+ * — 자녀: 홈 · 공부용 · 미션용 · 마이 / 부모: 정산서 · 규칙 · 미션용 · 영수증 · 설정
  * 기존 라우트(/child/records·wallet)는 마이 아래로 이어진다.
+ * v2.0.4 — 부모 미션용 탭이 5번째로 늘어 390px 폭에서도 글자가 겹치지 않게 칸·글자 크기를 맞췄다.
  */
 export function BottomNav({
   role,
@@ -99,6 +100,8 @@ export function BottomNav({
   const location = useLocation();
   const items: BottomNavItem[] = getBottomNavItems(role);
   const maxW = role === 'parent' ? 'max-w-5xl' : 'max-w-3xl';
+  const cols = items.length >= 5 ? 'grid-cols-5 px-1.5' : 'grid-cols-4 px-3';
+  const labelSize = items.length >= 5 ? 'text-[11.5px]' : 'text-[12px]';
 
   return (
     <nav
@@ -106,7 +109,7 @@ export function BottomNav({
       data-testid="bottom-nav"
       className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-canvas/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
     >
-      <div className={`mx-auto grid ${maxW} grid-cols-4 px-3`}>
+      <div className={`mx-auto grid ${maxW} ${cols}`}>
         {items.map((item) => {
           const active = isBottomNavActive(item, location.pathname, role);
           const count = badgeCounts?.[item.key] ?? 0;
@@ -115,7 +118,7 @@ export function BottomNav({
               key={item.key}
               to={item.href}
               end={item.key === 'home'}
-              className={navClass(active)}
+              className={`${navClass(active)} ${labelSize} whitespace-nowrap`}
               data-testid={`nav-${item.key}`}
               aria-current={active ? 'page' : undefined}
             >

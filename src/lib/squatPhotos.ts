@@ -1,7 +1,10 @@
-// 미션용 스쿼트 인증 사진 — 기기 내 로컬 저장 · 7일 자동 삭제 — v2.0.3
-// · 사진은 자녀 기기(localStorage)에만 저장한다. 서버·외부 전송 없음.
-// · 하루 최대 1~2장(기본 2장), 촬영 후 7일이 지나면 로드 시 자동 삭제한다.
-// · 마이크·영상은 저장하지 않는다. 별도 선택 동의를 끄면 저장하지 않는다.
+// 미션용 스쿼트 스냅샷 — 기기 내 로컬 저장 · 7일 자동 삭제 — v2.0.4
+// · 자녀가 스쿼트를 할 때 부모가 켜 둔 경우에만 '조용히' 하루 1~2장(기본 2장)을 남긴다.
+//   자녀 화면에는 토글·버튼·썸네일 같은 선택 UI가 전혀 없다 (공부할 때 랜덤 스냅샷과 같은 철학).
+// · 설정(ON/OFF · 하루 저장 매수)은 부모가 정하고, 저장된 스냅샷 미리보기·삭제도 부모 화면에서만 한다.
+// · 부모 본인의 미션(스쿼트)은 사진을 찍거나 저장하지 않는다.
+// · 사진은 기기(localStorage)에만 저장한다. 서버·외부 전송 없음. 마이크·영상 저장 없음.
+// · 촬영 후 7일이 지나면 로드 시 자동 삭제한다.
 // 이 파일의 순수 로직은 단위 테스트(tests/squatPhotos.test.ts)로 검증한다.
 
 export const SQUAT_PHOTO_STORAGE_KEY = 'study_allowance_squat_photos_v1';
@@ -10,6 +13,8 @@ export const SQUAT_PHOTO_RETENTION_DAYS = 7;
 export const SQUAT_PHOTO_RETENTION_MS = SQUAT_PHOTO_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 export const SQUAT_PHOTO_MAX_PER_DAY_OPTIONS = [1, 2] as const;
 export const DEFAULT_SQUAT_PHOTO_MAX_PER_DAY = 2;
+/** 스쿼트 10개 세트를 새로 완성할 때마다 스냅샷을 1장 시도한다 */
+export const SQUAT_SNAPSHOT_REPS_PER_CAPTURE = 10;
 export const SQUAT_PHOTO_CAPTURE_WIDTH = 480;
 export const SQUAT_PHOTO_JPEG_QUALITY = 0.72;
 
@@ -26,11 +31,24 @@ export interface SquatPhoto {
 }
 
 export interface SquatPhotoSettings {
-  /** 별도 선택 동의 — 끄면 저장하지 않는다 */
+  /** 부모가 정하는 스쿼트 스냅샷 ON/OFF — 끄면 자녀 스쿼트 스냅샷을 저장하지 않는다 */
   enabled: boolean;
   /** 하루 최대 저장 매수 (1장 또는 2장) */
   maxPerDay: SquatPhotoMaxPerDay;
 }
+
+/** 부모 설정(규칙 화면) — 스쿼트 스냅샷 남기기 카드 문구 */
+export const SQUAT_SNAPSHOT_COPY = {
+  title: '스쿼트 스냅샷 남기기',
+  on: 'ON',
+  off: 'OFF',
+  maxPerDayLabel: '하루 저장 매수',
+  note: '기기 내 저장 · 촬영 후 7일 자동 삭제 · 마이크·영상 저장 없음',
+  scopeNote: '자녀 스쿼트에만 적용 · 부모 미션은 사진 안 찍음',
+  offNote: '꺼짐 · 자녀 스쿼트 스냅샷을 저장하지 않아요',
+  todayTitle: '오늘 저장된 자녀 스쿼트 스냅샷',
+  emptyToday: '오늘 저장된 스쿼트 스냅샷이 없어요',
+} as const;
 
 export interface StorageLike {
   getItem(key: string): string | null;
@@ -188,6 +206,36 @@ export function squatPhotoPolicyLine(maxPerDay: number): string {
   return `하루 최대 ${normalizeSquatPhotoMaxPerDay(maxPerDay)}장 · 기기 내 저장 · 촬영 후 7일 자동 삭제`;
 }
 
+export interface SquatSnapshotTriggerInput {
+  /** 횟수를 세기 전 오늘 누적 */
+  prevReps: number;
+  /** 횟수를 세고 난 뒤 오늘 누적 */
+  nextReps: number;
+  settings: SquatPhotoSettings;
+  photos: SquatPhoto[];
+  /** YYYY-MM-DD (로컬) */
+  dateKey: string;
+  now: number;
+}
+
+/**
+ * 자녀가 스쿼트를 하다가 '조용히' 스냅샷을 남길지 결정한다 (v2.0.4).
+ * · 부모가 스쿼트 스냅샷 남기기를 ON으로 둔 경우에만 저장한다.
+ * · 스쿼트 10개 세트가 새로 완성된 순간(세트 수가 늘었을 때)에만 1장 시도한다.
+ * · 그날 저장 매수(부모 설정 1~2장)에 도달했거나 7일이 지난 사진은 자동 정리 후 판단한다.
+ * · 자녀 화면에는 어떤 선택·버튼도 노출하지 않는다 — 저장 여부는 전적으로 부모 설정이 정한다.
+ */
+export function shouldAutoCaptureSquatSnapshot(input: SquatSnapshotTriggerInput): boolean {
+  if (!input.settings || input.settings.enabled !== true) return false;
+  const prev = Math.max(0, Math.floor(Number.isFinite(input.prevReps) ? input.prevReps : 0));
+  const next = Math.max(0, Math.floor(Number.isFinite(input.nextReps) ? input.nextReps : 0));
+  if (next <= prev) return false;
+  const setsBefore = Math.floor(prev / SQUAT_SNAPSHOT_REPS_PER_CAPTURE);
+  const setsAfter = Math.floor(next / SQUAT_SNAPSHOT_REPS_PER_CAPTURE);
+  if (setsAfter <= setsBefore) return false;
+  return canSaveSquatPhoto(input.photos, input.dateKey, input.settings.maxPerDay, input.now);
+}
+
 export function squatPhotoCompleteLine(count: number, maxPerDay: number): string {
   return `오늘 사진 저장 완료 (${count}/${normalizeSquatPhotoMaxPerDay(maxPerDay)}장)`;
 }
@@ -219,7 +267,8 @@ function drawSampleSquatPhoto(dateKey: string, now: number): string {
 }
 
 /**
- * 인증 사진 1장을 촬영해 축소된 JPEG dataURL(가로 480px, quality 0.72)로 돌려준다.
+ * 자녀 스쿼트 스냅샷 1장을 촬영해 축소된 JPEG dataURL(가로 480px, quality 0.72)로 돌려준다.
+ * 자녀 화면에서 부모 설정이 ON일 때만 조용히 호출된다. 부모 미션 화면에서는 호출하지 않는다.
  * 카메라가 없거나 권한이 거부되면 같은 크기의 샘플 사진으로 안전하게 대체한다.
  */
 export async function captureSquatPhotoDataUrl(dateKey: string, now: number): Promise<string> {

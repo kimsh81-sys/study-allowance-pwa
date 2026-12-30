@@ -273,7 +273,7 @@ export function hasCompletedOnboarding(storage?: KeyValueStorage | null): boolea
 }
 
 // ---------------------------------------------------------------------------
-// 하단 내비게이션 — 자녀: 홈 · 공부용 · 미션용 · 마이 / 부모: 정산서 · 규칙 · 영수증 · 설정
+// 하단 내비게이션 — 자녀: 홈 · 공부용 · 미션용 · 마이 / 부모: 정산서 · 규칙 · 미션용 · 영수증 · 설정
 // ---------------------------------------------------------------------------
 export type BottomNavKey = 'home' | 'study' | 'mission' | 'my' | 'settlement' | 'rules' | 'ledger' | 'settings';
 
@@ -293,6 +293,7 @@ export const CHILD_BOTTOM_NAV: BottomNavItem[] = [
 export const PARENT_BOTTOM_NAV: BottomNavItem[] = [
   { key: 'settlement', label: '정산서', href: '/parent/payouts' },
   { key: 'rules', label: '규칙', href: '/parent/rules' },
+  { key: 'mission', label: '미션용', href: '/parent/mission' },
   { key: 'ledger', label: '영수증', href: '/parent/ledger' },
   { key: 'settings', label: '설정', href: '/parent/my' },
 ];
@@ -313,6 +314,7 @@ export function isBottomNavActive(item: BottomNavItem, pathname: string, role: R
   if (role === 'parent') {
     if (item.key === 'settlement') return path === '/parent' || path === '/parent/payouts';
     if (item.key === 'rules') return path === '/parent/rules';
+    if (item.key === 'mission') return path === '/parent/mission';
     if (item.key === 'ledger') return path === '/parent/ledger';
     if (item.key === 'settings') return path === '/parent/my';
     return false;

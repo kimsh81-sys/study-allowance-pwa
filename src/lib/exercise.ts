@@ -1,4 +1,4 @@
-// 미션용(스쿼트) 로컬 기록 · 보상 계산 — v2.0.3
+// 미션용(스쿼트) 로컬 기록 · 보상 계산 — v2.0.4
 // · 10개 단위 적립: Math.floor(reps / 10) * rewardPer10 (10개 미만은 이월 없이 미적립)
 // · 하루 상한 기본 100개 (수정 가능) — 상한까지의 10개 세트만 적립한다
 // · 기본 예시: 10개당 100원 (부모님이 금액 변경 가능 — 영구 약속 아님)
@@ -41,17 +41,11 @@ export const EXERCISE_COPY = {
   manualLead: '직접 눌러 세는 로컬 연습 기록이에요',
   manualNote: '카메라 자동 인식은 아직 준비 중이에요',
   maxDailyLabel: '하루 최대',
-  // v2.0.3 — 0원(기록만) 옵션 · 스쿼트 인증 사진 저장
+  // v2.0.3 — 0원(기록만) 옵션
   zeroRewardLine: '용돈 없음 · 건강 기록만',
   zeroUnitNote: '기록만 쌓여요',
-  photoTitle: '스쿼트 인증 사진 저장',
-  photoConsent: '사진 저장 선택 동의',
-  photoConsentOn: '켜짐 · 사진 저장',
-  photoConsentOff: '꺼짐 · 저장 안 함',
-  photoOffNote: '사진 저장을 끄면 오늘 사진을 저장하지 않아요',
-  photoCapture: '사진 찍어 저장',
-  photoSaving: '사진 저장 중…',
-  photoPrivacyNote: '기기 안에만 저장 · 외부로 보내지 않아요 · 마이크·영상 저장 없음',
+  // v2.0.4 — 스쿼트 스냅샷은 부모가 정한다: 자녀 화면에는 사진 설정·저장 UI가 없다
+  // (부모 규칙 화면의 '스쿼트 스냅샷 남기기' 설정은 src/lib/squatPhotos.ts 에 있다)
 } as const;
 
 export interface SquatLocalState {

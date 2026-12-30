@@ -1,7 +1,9 @@
-// 부모 스쿼트 응원 포인트 — 10개당 10P · 하루 최대 100P(100개) — v2.0.3
+// 부모 스쿼트 응원 포인트 — 10개당 10P · 하루 최대 100P(100개) — v2.0.4
 // · 부모님이 스쿼트를 하면 앱 응원 포인트를 준다: min(100, Math.floor(reps / 10) * 10)
 // · 자녀 용돈 정산(현금)과 섞이지 않는 별도의 '앱 응원 포인트'다 — 현금 아님, 지급 대상 금액에 미합산.
 // · 기록은 부모 기기 localStorage에만 저장한다.
+// · v2.0.4: 부모 하단 탭의 '미션용'(/parent/mission)으로 옮겼다. 자녀와 같은 스쿼트 자세 판독기
+//   레이아웃을 쓰되 부모 미션은 사진을 찍거나 저장하지 않는다.
 // 이 파일의 순수 로직은 단위 테스트(tests/parentSquatPoints.test.ts)로 검증한다.
 
 export const PARENT_SQUAT_STORAGE_KEY = 'study-allowance-parent-squat-points-v1';
@@ -38,13 +40,19 @@ export const PARENT_SQUAT_POINTS_COPY = {
   badge: '앱 응원 포인트 · 현금 아님',
   title: '부모 스쿼트 응원 포인트',
   rule: '10개당 10P · 하루 최대 100P (100개)',
-  progressLabel: '오늘 기록',
+  progressLabel: '오늘 진행도',
   totalLabel: '누적 포인트',
+  todayLabel: '오늘 모은 응원 포인트',
   addLabel: '+10개 기록',
+  addOneLabel: '+1개 기록',
   minusLabel: '-10개',
-  resetLabel: '오늘 초기화',
+  resetLabel: '초기화',
   capReached: '오늘 포인트 적립 완료 · 100/100P',
+  capNote: '10개 단위로만 적립돼요(10개 미만 미적립)',
+  capLeftNote: '10개마다 10P',
   honestNote: '자녀 용돈 정산과 별도의 앱 응원 포인트예요.',
+  photoNote: '부모 미션은 사진을 찍거나 저장하지 않아요',
+  localNote: '부모 기기 로컬 기록 · 현금 지급 아님',
 } as const;
 
 function toSafeReps(value: unknown): number {

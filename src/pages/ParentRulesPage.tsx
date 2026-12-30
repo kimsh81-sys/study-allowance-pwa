@@ -9,6 +9,7 @@ import {
 import { AdSlot } from '../components/AdSlot';
 import { PrivacySheet } from '../components/PrivacySheet';
 import { RuleHistoryList } from '../components/RuleHistoryList';
+import { SquatSnapshotSettingCard } from '../components/SquatSnapshotSettingCard';
 import { formatKoreanDateTime, formatWon } from '../lib/format';
 import { PRIVACY_COPY, SNAPSHOT_RETENTION_DAYS } from '../lib/privacyCopy';
 import type { PayoutCycle } from '../types/v18';
@@ -271,6 +272,9 @@ export function ParentRulesPage() {
           {dirty ? '변경 사항 저장' : '저장됨'}
         </button>
       </form>
+
+      {/* v2.0.4 — 스쿼트 스냅샷 남기기: 부모가 ON/OFF·하루 1장/2장을 정하고, 자녀 스냅샷은 여기서만 본다 */}
+      <SquatSnapshotSettingCard />
 
       <section className="card card-pad">
         <h2 className="section-title">규칙 변경</h2>
