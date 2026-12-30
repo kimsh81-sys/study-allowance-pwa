@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useAppState } from '../data/mockStore';
 import { GongbuyongAvatar } from '../components/GongbuyongMascot';
+import { PRIVACY_COPY } from '../lib/privacyCopy';
 
 const CHILD_MY_MENU = [
   { to: '/child/records', label: '내 기록', desc: '공부 기록 · 화면 인증', icon: '📒' },
@@ -49,6 +50,12 @@ export function ChildMyPage() {
             </li>
           ))}
         </ul>
+      </section>
+      <section className="card card-pad space-y-1.5" data-testid="child-my-privacy">
+        <h2 className="section-title">카메라 개인정보 안내</h2>
+        <p className="text-[11px] leading-relaxed text-subink">{PRIVACY_COPY.childMySummary}</p>
+        <p className="text-[11px] leading-relaxed text-subink">{PRIVACY_COPY.childMySummary2}</p>
+        <p className="text-[11px] leading-relaxed text-muted">{PRIVACY_COPY.snapshotConsentNote}</p>
       </section>
     </div>
   );

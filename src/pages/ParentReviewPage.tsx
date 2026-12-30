@@ -13,6 +13,7 @@ import { TransferHelperCard } from '../components/TransferHelperCard';
 import { computeBalance, getTimerPreset } from '../lib/points';
 import { formatFocusMetrics } from '../lib/focusPose';
 import { formatDuration, formatKoreanDateTime, formatWon } from '../lib/format';
+import { PRIVACY_COPY } from '../lib/privacyCopy';
 import type { PayoutBucket, StudySession } from '../types/v18';
 
 function pendingNetOf(ledger: { session_id: string | null; bucket: string; amount: number }[], sessionId: string): number {
@@ -222,6 +223,7 @@ export function ParentReviewPage() {
         <div className="mt-3">
           <BalanceThreeTier variant="compact" confirmed={balance.confirmed} pending={balance.pending} />
         </div>
+        <p className="mt-2 text-[11px] leading-relaxed text-muted">{PRIVACY_COPY.aggregateShort}</p>
 
         <div className="mt-3 rounded-2xl bg-okay-soft/60 px-4 py-3.5">
           <div className="text-[11px] font-semibold text-okay-dark">보낼 금액</div>
@@ -242,6 +244,9 @@ export function ParentReviewPage() {
           <h2 className="section-title">확인 필요</h2>
           <span className="num text-[11px] text-muted">{reviewSessions.length}건</span>
         </div>
+        <p className="px-1 text-[11px] leading-relaxed text-muted" data-testid="parent-pending-note">
+          {PRIVACY_COPY.parentPendingNote}
+        </p>
         {reviewSessions.length === 0 ? (
           <div className="card card-pad text-center text-xs text-muted">확인할 세션이 없어요</div>
         ) : (

@@ -1,7 +1,8 @@
 // 공부용 시작·온보딩 UI 문구/상태 — v1.8.2 사용자 확정 원칙 유지
 // · 짧고 담백한 문구(문구 과다 금지)
-// · 과장·허위 표시 위험 문구(금융감독원, 정부 보증, 수수료 무료, 원천 차단, 자동 충전 …) 전면 제외
+// · 과장·허위 표시 위험 문구(금감원, 정부 보증, 수수료 무료, 원천 차단, 국내 저장, 자동 충전 …) 전면 제외
 // · 이의제기(dispute) 관련 UI/문구 없음
+// · 개인정보·자동판정 문구는 src/lib/privacyCopy.ts 에서 관리한다
 // 이 파일의 상수는 단위 테스트(tests/onboarding.test.ts)로 검증한다.
 
 import type { Role } from '../types/v18';
@@ -73,6 +74,7 @@ export function getOnboardingCards(role: Role): OnboardingCard[] {
 
 /** 과장·허위 표시 위험이 있어 쓰지 않는 문구 (v1.8.2 확정 원칙) */
 export const FORBIDDEN_CLAIMS: string[] = [
+  '금감원',
   '금융감독원',
   '정부 보증',
   '수수료 무료',
@@ -80,6 +82,7 @@ export const FORBIDDEN_CLAIMS: string[] = [
   '환급',
   '스마트폰 원천 차단',
   '원천 차단',
+  '국내 저장',
   '자동 충전',
   '이의제기',
   '이의 신청',

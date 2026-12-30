@@ -10,6 +10,7 @@ import {
   type FocusPoseVerdict,
   type Pose,
 } from '../lib/focusPose';
+import { PRIVACY_COPY } from '../lib/privacyCopy';
 
 const MEDIAPIPE_VERSION = '0.10.14';
 const VISION_BUNDLE_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/vision_bundle.mjs`;
@@ -354,7 +355,7 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onM
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <h2 className="section-title">화면 인증</h2>
-          <p className="mt-0.5 text-[11px] text-muted">고개 방향만 봐요 · 영상은 저장하지 않아요</p>
+          <p className="mt-0.5 text-[11px] text-muted">{PRIVACY_COPY.cameraSubtitle}</p>
         </div>
         <button
           type="button"
@@ -398,6 +399,10 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onM
               )}
             </div>
           </div>
+
+          <p className="mt-1.5 text-[11px] text-muted" data-testid="camera-privacy-note">
+            {PRIVACY_COPY.cameraOnDeviceLine}
+          </p>
 
           {aiState === 'error' && (
             <p className="mt-2 text-[11px] text-warn-dark">
@@ -456,11 +461,17 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onM
           )}
         </>
       ) : (
-        <p className="mt-2 rounded-xl bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-subink">
-          켜 두고 공부한 만큼 화면 인증으로 인정돼요. 꺼 두고 타이머만 써도 돼요.
-          <br />
-          기본은 <b>아래(책)·옆 = 순공</b>, <b>정면 = 경고</b>이고 인강 모드면 정면도 OK예요.
-        </p>
+        <div className="mt-2 rounded-xl bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-subink" data-testid="camera-off-guide">
+          <p>
+            켜 두고 공부한 만큼 화면 인증으로 인정돼요. 꺼 두고 타이머만 써도 돼요.
+            <br />
+            기본은 <b>아래(책)·옆 = 순공</b>, <b>정면 = 경고</b>이고 인강 모드면 정면도 OK예요.
+          </p>
+          <p className="mt-1.5 text-muted">{PRIVACY_COPY.cameraOffDeviceLine}</p>
+          <p className="text-muted">{PRIVACY_COPY.cameraOffMicLine}</p>
+          <p className="text-muted">{PRIVACY_COPY.cameraOffSnapshotLine}</p>
+          <p className="text-muted">{PRIVACY_COPY.cameraOffPendingLine}</p>
+        </div>
       )}
     </section>
   );

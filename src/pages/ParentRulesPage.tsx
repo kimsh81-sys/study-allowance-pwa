@@ -9,6 +9,7 @@ import {
 import { AdSlot } from '../components/AdSlot';
 import { RuleHistoryList } from '../components/RuleHistoryList';
 import { formatKoreanDateTime, formatWon } from '../lib/format';
+import { PRIVACY_COPY, SNAPSHOT_RETENTION_DAYS } from '../lib/privacyCopy';
 import type { PayoutCycle } from '../types/v18';
 
 function Toggle({
@@ -59,7 +60,6 @@ export function ParentRulesPage() {
   const [payoutCycle, setPayoutCycle] = useState<PayoutCycle>(rules.payout_cycle);
   const [lectureEnabled, setLectureEnabled] = useState(rules.lecture_mode_enabled);
   const [snapshotEnabled, setSnapshotEnabled] = useState(rules.optional_snapshot_enabled);
-  const [retentionDays, setRetentionDays] = useState(rules.proof_retention_days);
   const [saveMsg, setSaveMsg] = useState<{ tone: 'ok' | 'err'; text: string } | null>(null);
 
   const [newPin, setNewPin] = useState('');
@@ -74,7 +74,6 @@ export function ParentRulesPage() {
     setPayoutCycle(rules.payout_cycle);
     setLectureEnabled(rules.lecture_mode_enabled);
     setSnapshotEnabled(rules.optional_snapshot_enabled);
-    setRetentionDays(rules.proof_retention_days);
   }, [rules.updated_at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const dirty =
@@ -83,8 +82,7 @@ export function ParentRulesPage() {
     monthlyCap !== rules.monthly_cap ||
     payoutCycle !== rules.payout_cycle ||
     lectureEnabled !== rules.lecture_mode_enabled ||
-    snapshotEnabled !== rules.optional_snapshot_enabled ||
-    retentionDays !== rules.proof_retention_days;
+    snapshotEnabled !== rules.optional_snapshot_enabled;
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
@@ -97,7 +95,8 @@ export function ParentRulesPage() {
           payout_cycle: payoutCycle,
           lecture_mode_enabled: lectureEnabled,
           optional_snapshot_enabled: snapshotEnabled,
-          proof_retention_days: Math.round(retentionDays),
+          proof_retention_days: SNAPSHOT_RETENTION_DAYS,
+          snapshot_retention_days: SNAPSHOT_RETENTION_DAYS,
         },
         parent?.display_name ?? '부모님',
         new Date(),
@@ -241,8 +240,10 @@ export function ParentRulesPage() {
 
           <div className="flex items-center justify-between gap-3">
             <div>
-              <div className="text-sm font-bold text-ink">저화질 스냅샷</div>
-              <div className="text-[11px] text-muted">순공 60분당 최대 3장 · 7일 후 삭제</div>
+              <div className="text-sm font-bold text-ink">저화질 스냅샷 (선택 동의)</div>
+              <div className="text-[11px] text-muted">
+                웹캠 판정과 별도 · 순공 60분당 최대 3장 · {PRIVACY_COPY.snapshotRetentionShort}
+              </div>
             </div>
             <Toggle
               checked={snapshotEnabled}
@@ -253,21 +254,8 @@ export function ParentRulesPage() {
           </div>
 
           <div className="flex items-center justify-between gap-3">
-            <label className="text-sm font-bold text-ink" htmlFor="retention-days">
-              증거 보관
-            </label>
-            <div className="flex items-center gap-2">
-              <input
-                id="retention-days"
-                type="number"
-                min={1}
-                max={90}
-                className="input num !w-20 !py-2 text-center"
-                value={retentionDays}
-                onChange={(e) => setRetentionDays(Math.max(1, Math.min(90, Number(e.target.value) || 1)))}
-              />
-              <span className="text-xs text-muted">일</span>
-            </div>
+            <span className="text-sm font-bold text-ink">스냅샷·기록 보관</span>
+            <span className="num shrink-0 whitespace-nowrap text-[11px] font-semibold text-okay-dark">{PRIVACY_COPY.snapshotRetentionShort}</span>
           </div>
         </div>
 
@@ -295,8 +283,10 @@ export function ParentRulesPage() {
         </div>
       </section>
 
-      <section className="card card-pad space-y-2">
+      <section className="card card-pad space-y-2" data-testid="parent-consent-section">
         <h2 className="section-title">동의</h2>
+
+        <p className="text-[11px] leading-relaxed text-muted">{PRIVACY_COPY.consentSplitNote}</p>
 
         <label className="flex cursor-pointer items-center gap-2 rounded-xl bg-slate-50 px-3 py-3">
           <input
@@ -319,7 +309,26 @@ export function ParentRulesPage() {
             data-testid="consent-child-notice"
           />
           <span className="text-xs font-semibold text-ink">자녀 본인 동의</span>
+          <span className="ml-auto text-[11px] text-muted">쉬운 설명 고지</span>
         </label>
+
+        <div className="rounded-xl bg-slate-50 px-3 py-2.5" data-testid="consent-webcam-info">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-ink">{PRIVACY_COPY.webcamConsentTitle}</span>
+            <span className="shrink-0 text-[11px] text-muted">카메라 켤 때만</span>
+          </div>
+          <p className="mt-1 text-[11px] leading-relaxed text-muted">{PRIVACY_COPY.webcamConsentDesc}</p>
+        </div>
+
+        <div className="rounded-xl bg-slate-50 px-3 py-2.5" data-testid="consent-snapshot-info">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-ink">{PRIVACY_COPY.snapshotConsentTitle}</span>
+            <span className="shrink-0 text-[11px] font-semibold text-okay-dark">
+              {rules.optional_snapshot_enabled ? '켜짐' : '꺼짐'}
+            </span>
+          </div>
+          <p className="mt-1 text-[11px] leading-relaxed text-muted">{PRIVACY_COPY.snapshotConsentDesc}</p>
+        </div>
 
         <div className="flex items-center justify-between gap-2 rounded-xl bg-slate-50 px-3 py-3 text-xs">
           <span className="font-semibold text-ink">수집 중단</span>
@@ -327,6 +336,8 @@ export function ParentRulesPage() {
             {state.childCollectionPaused ? '자녀가 중단함' : '켜짐'}
           </span>
         </div>
+
+        <p className="text-[11px] leading-relaxed text-muted">{PRIVACY_COPY.aggregateLogNotice}</p>
       </section>
 
       <section className="card card-pad space-y-3">
@@ -338,7 +349,7 @@ export function ParentRulesPage() {
           용돈 송금액에서 차감 없음
         </div>
         <AdSlot placement="parent-rules" />
-        <p className="text-[11px] text-muted">자녀 화면은 학습 문맥 광고만 · 개인 추적 없음</p>
+        <p className="text-[11px] text-muted">{PRIVACY_COPY.parentAdNote}</p>
       </section>
 
       <section className="card card-pad space-y-3">

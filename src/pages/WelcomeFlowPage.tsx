@@ -15,6 +15,7 @@ import {
   type AppLanguage,
   type SocialProvider,
 } from '../lib/onboarding';
+import { PRIVACY_COPY } from '../lib/privacyCopy';
 import type { Role } from '../types/v18';
 
 type Stage = 'splash' | 'login' | 'role' | 'onboarding';
@@ -376,6 +377,16 @@ export function WelcomeFlowPage() {
             </div>
             <h1 className="mt-6 text-[22px] font-extrabold leading-snug tracking-tight text-ink">{currentCard.title}</h1>
             <p className="mt-2 max-w-[17rem] text-sm leading-relaxed text-subink">{currentCard.body}</p>
+            {currentCard.id === 'child-3' && (
+              <p className="mt-2 max-w-[17rem] text-[11px] leading-relaxed text-muted" data-testid="onboarding-privacy-note">
+                {PRIVACY_COPY.onboardingChildNote}
+              </p>
+            )}
+            {currentCard.id === 'parent-4' && (
+              <p className="mt-2 max-w-[17rem] text-[11px] leading-relaxed text-muted" data-testid="onboarding-privacy-note">
+                {PRIVACY_COPY.onboardingParentNote}
+              </p>
+            )}
           </div>
         </div>
 
