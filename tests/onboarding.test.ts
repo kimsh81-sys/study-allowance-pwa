@@ -101,15 +101,16 @@ describe('공부용 온보딩 문구 (v1.8.2 교정안)', () => {
   });
 });
 
-describe('하단 내비게이션 — 자녀(홈 · 공부용 · 미션용 · 마이) / 부모(정산서 · 규칙 · 미션용 · 영수증 · 설정)', () => {
-  it('자녀 4탭: 홈 · 공부용 · 미션용 · 마이 — 미션용은 실제 라우트로 이동한다', () => {
-    expect(CHILD_BOTTOM_NAV.map((i) => i.label)).toEqual(['홈', '공부용', '미션용', '마이']);
+describe('하단 내비게이션 — 자녀(공부용 · 미션용 · 마이) / 부모(정산서 · 규칙 · 미션용 · 영수증 · 설정)', () => {
+  it('자녀 3탭: 공부용 · 미션용 · 마이 — 홈 탭은 제거됐고 각 탭이 실제 라우트로 이동한다', () => {
+    expect(CHILD_BOTTOM_NAV.map((i) => i.label)).toEqual(['공부용', '미션용', '마이']);
     expect(CHILD_BOTTOM_NAV.map((i) => i.href)).toEqual([
-      '/child',
       '/child/study',
       '/child/mission',
       '/child/my',
     ]);
+    expect(CHILD_BOTTOM_NAV.some((i) => (i.key as string) === 'home')).toBe(false);
+    expect(CHILD_BOTTOM_NAV.some((i) => i.label === '홈')).toBe(false);
     expect(getBottomNavItems('child')).toEqual(CHILD_BOTTOM_NAV);
   });
 
@@ -125,15 +126,16 @@ describe('하단 내비게이션 — 자녀(홈 · 공부용 · 미션용 · 마
     expect(getBottomNavItems('parent')).toEqual(PARENT_BOTTOM_NAV);
   });
 
-  it('기존 라우트가 탭 활성 상태로 이어진다 (자녀: 기록·용돈 → 마이, 미션 → 미션용)', () => {
+  it('기존 라우트가 탭 활성 상태로 이어진다 (자녀: /child → 공부용, 기록·용돈 → 마이, 미션 → 미션용)', () => {
     const childNav = (key: string) => CHILD_BOTTOM_NAV.find((i) => i.key === key)!;
-    expect(isBottomNavActive(childNav('home'), '/child', 'child')).toBe(true);
     expect(isBottomNavActive(childNav('study'), '/child/study', 'child')).toBe(true);
+    expect(isBottomNavActive(childNav('study'), '/child', 'child')).toBe(true);
     expect(isBottomNavActive(childNav('mission'), '/child/mission', 'child')).toBe(true);
     expect(isBottomNavActive(childNav('my'), '/child/my', 'child')).toBe(true);
     expect(isBottomNavActive(childNav('my'), '/child/records', 'child')).toBe(true);
     expect(isBottomNavActive(childNav('my'), '/child/wallet', 'child')).toBe(true);
     expect(isBottomNavActive(childNav('mission'), '/child', 'child')).toBe(false);
+    expect(isBottomNavActive(childNav('study'), '/child/mission', 'child')).toBe(false);
   });
 
   it('기존 라우트가 탭 활성 상태로 이어진다 (부모: 정산서 · 규칙 · 미션용 · 영수증 · 설정)', () => {

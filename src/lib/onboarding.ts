@@ -273,9 +273,9 @@ export function hasCompletedOnboarding(storage?: KeyValueStorage | null): boolea
 }
 
 // ---------------------------------------------------------------------------
-// 하단 내비게이션 — 자녀: 홈 · 공부용 · 미션용 · 마이 / 부모: 정산서 · 규칙 · 미션용 · 영수증 · 설정
+// 하단 내비게이션 — 자녀: 공부용 · 미션용 · 마이 (v2.0.7 홈 탭 제거) / 부모: 정산서 · 규칙 · 미션용 · 영수증 · 설정
 // ---------------------------------------------------------------------------
-export type BottomNavKey = 'home' | 'study' | 'mission' | 'my' | 'settlement' | 'rules' | 'ledger' | 'settings';
+export type BottomNavKey = 'study' | 'mission' | 'my' | 'settlement' | 'rules' | 'ledger' | 'settings';
 
 export interface BottomNavItem {
   key: BottomNavKey;
@@ -284,7 +284,6 @@ export interface BottomNavItem {
 }
 
 export const CHILD_BOTTOM_NAV: BottomNavItem[] = [
-  { key: 'home', label: '홈', href: '/child' },
   { key: 'study', label: '공부용', href: '/child/study' },
   { key: 'mission', label: '미션용', href: '/child/mission' },
   { key: 'my', label: '마이', href: '/child/my' },
@@ -319,9 +318,22 @@ export function isBottomNavActive(item: BottomNavItem, pathname: string, role: R
     if (item.key === 'settings') return path === '/parent/my';
     return false;
   }
-  if (item.key === 'home') return path === '/child';
-  if (item.key === 'study') return path === '/child/study';
+  // v2.0.7 — 홈 탭 제거: /child 는 /child/study 로 이어지므로 공부용 탭이 활성 상태다
+  if (item.key === 'study') return path === '/child/study' || path === '/child';
   if (item.key === 'mission') return path === '/child/mission';
   if (item.key === 'my') return path === '/child/my' || path === '/child/records' || path === '/child/wallet';
   return false;
+}
+
+/** 자녀 헤더 제목 — 공부용 `공부하면 용돈줌` / 미션용 `미션하면 용돈줌` / 마이 `마이` */
+export function getChildHeaderTitle(pathname: string): string {
+  if (pathname.startsWith('/child/mission')) return '미션하면 용돈줌';
+  if (
+    pathname.startsWith('/child/my') ||
+    pathname.startsWith('/child/records') ||
+    pathname.startsWith('/child/wallet')
+  ) {
+    return '마이';
+  }
+  return '공부하면 용돈줌';
 }

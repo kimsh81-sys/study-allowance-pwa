@@ -2,13 +2,15 @@ import { useState, type ReactNode } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useAppState, verifyParentPin } from '../data/mockStore';
 import { getPayoutBuckets } from '../data/mockStore';
+import { getChildHeaderTitle } from '../lib/onboarding';
 import { calcStudyStreak } from '../lib/insights';
 import { AdSlot } from './AdSlot';
 import { BottomNav } from './BottomNav';
 import { DinoSilhouette, GongbuyongMascot } from './GongbuyongMascot';
 
 /**
- * 자녀 레이아웃 — 하단 탭: 홈 · 공부용 · 미션용 · 마이
+ * 자녀 레이아웃 — 하단 탭: 공부용 · 미션용 · 마이 (v2.0.7 홈 탭 제거)
+ * 헤더 제목은 탭 이름 대신 풀네임을 보여 준다 — 공부용 `공부하면 용돈줌`, 미션용 `미션하면 용돈줌`.
  * 헤더의 아기 공룡은 얼굴만 있던 원형 아바타 대신 전신 PNG(머리·몸통·꼬리)를 그대로 보여 준다.
  * 공부 탭(/child/study)에는 광고 없음, 기록·용돈 화면에는 학습 문맥 광고(추적 없음)만 배치된다.
  */
@@ -17,13 +19,13 @@ export function ChildLayout() {
   const location = useLocation();
   const child = state.members.find((m) => m.role === 'child');
   const streak = calcStudyStreak(state.sessions, new Date());
-  const sectionTitle = location.pathname.startsWith('/child/mission') ? '미션하면 용돈줌' : '공부용';
+  const sectionTitle = getChildHeaderTitle(location.pathname);
 
   return (
     <div className="min-h-[100dvh] bg-canvas">
       <header className="sticky top-0 z-20 border-b border-line/70 bg-canvas/90 backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-5 py-2.5">
-          <Link to="/child" className="flex min-w-0 items-center gap-2.5" aria-label="홈으로">
+          <Link to="/child/study" className="flex min-w-0 items-center gap-2.5" aria-label="공부용으로">
             <DinoSilhouette />
             <div className="min-w-0 leading-tight">
               <div className="truncate text-[17px] font-extrabold tracking-[-0.03em] text-ink">{sectionTitle}</div>

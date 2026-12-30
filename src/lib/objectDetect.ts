@@ -12,6 +12,8 @@
 //     타이머를 자동 일시정지한다. 단일 프레임은 무시한다.
 // 이 파일의 로직은 단위 테스트(tests/objectDetect.test.ts)로 검증한다.
 
+import { silenceTfliteInfoLogs } from './mediapipeNoise';
+
 export const OBJECT_DETECT_INTERVAL_MS = 1000;
 export const DISTRACTION_MIN_SCORE = 0.5;
 export const DISTRACTION_CONSECUTIVE_FRAMES = 2;
@@ -187,6 +189,7 @@ export function mapMpDetections(detections: MpDetectionLike[]): DetectedObject[]
 }
 
 async function createMediaPipeObjectDetector(): Promise<ObjectDetectorProvider> {
+  silenceTfliteInfoLogs();
   const vision = (await import(/* @vite-ignore */ VISION_BUNDLE_URL)) as unknown as VisionModuleLike;
   const fileset = await vision.FilesetResolver.forVisionTasks(WASM_URL);
   let lastErr: unknown = null;

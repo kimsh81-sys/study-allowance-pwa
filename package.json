@@ -1,7 +1,7 @@
 {
   "name": "study-allowance-pwa",
   "private": true,
-  "version": "2.0.6",
+  "version": "2.0.7",
   "description": "공부하면 용돈줌 v1.8 Phase 1 단일 웹 PWA (부모·자녀 공용 웹앱)",
   "type": "module",
   "scripts": {

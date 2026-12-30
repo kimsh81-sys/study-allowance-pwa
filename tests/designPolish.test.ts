@@ -60,11 +60,25 @@ describe('v2.0.6 디자인 다듬기 — 화면별 계약', () => {
     expect(start).toContain('bg-mint-pale');
   });
 
-  it('자녀 홈(/child)은 이번 PR에서 여백·주간 막대를 건드리지 않는다 (그림자 토큰만 전역 적용)', () => {
-    const home = read('src/pages/ChildHomePage.tsx');
-    expect(home).toContain('min-h-[calc(100dvh-10rem)]');
-    expect(home).toContain('mt-auto pt-8');
-    expect(home).not.toContain('목표선');
+  it('v2.0.7 공부용 첫 화면: 용돈 누계 → 과목 칩 → 타이머/공부 시작 순서이고 주간 막대·촬영 안내는 아래로 내렸다', () => {
+    const study = read('src/pages/ChildStudyPage.tsx');
+    const earned = study.indexOf('data-testid="study-earned-card"');
+    const subject = study.indexOf('data-testid="subject-picker"');
+    const timerCard = study.indexOf('data-testid="study-timer-card"');
+    const startBtn = study.indexOf('data-testid="start-study"');
+    const week = study.indexOf('data-testid="study-week-card"');
+    const guide = study.indexOf('data-testid="home-study-guide"');
+    expect(earned).toBeGreaterThan(-1);
+    expect(subject).toBeGreaterThan(earned);
+    expect(timerCard).toBeGreaterThan(subject);
+    expect(startBtn).toBeGreaterThan(timerCard);
+    expect(week).toBeGreaterThan(startBtn);
+    expect(guide).toBeGreaterThan(week);
+    // 홈 탭 제거 — /child 는 /child/study 로 이어진다
+    expect(read('src/App.tsx')).not.toContain('ChildHomePage');
+    expect(read('src/App.tsx')).toContain('<Navigate to="/child/study" replace />');
+    expect(read('src/components/RoleLayout.tsx')).toContain('getChildHeaderTitle');
+    expect(study).not.toContain('목표선');
   });
 });
 
@@ -72,12 +86,13 @@ describe('v2.0.6 법무·보관 안내 문구 — 메인 UI에서 제거, 원문
   const MAIN_SCREENS = [
     'src/pages/WelcomeFlowPage.tsx',
     'src/pages/StartPage.tsx',
-    'src/pages/ChildHomePage.tsx',
     'src/pages/ChildMissionPage.tsx',
     'src/pages/ChildStudyPage.tsx',
     'src/pages/ChildRecordsPage.tsx',
     'src/pages/ChildMyPage.tsx',
-    'src/components/FocusCameraPanel.tsx',
+    'src/components/StudyFocusCamera.tsx',
+    'src/components/StudySessionView.tsx',
+    'src/components/SquatNudge.tsx',
     'src/pages/ParentReviewPage.tsx',
   ];
 
