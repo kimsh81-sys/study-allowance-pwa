@@ -1,15 +1,15 @@
 {
   "name": "공부하면 용돈줌",
   "short_name": "용돈줌",
-  "description": "공부한 만큼 포인트가 자동 적립되고, 부모님이 직접 송금하는 가족 학습 기록 PWA",
+  "description": "책상 앞 집중 시간만 쌓아서 용돈으로 돌려받는 가족 학습 기록",
   "lang": "ko",
   "dir": "ltr",
   "start_url": "./start",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "theme_color": "#45B5A6",
-  "background_color": "#FAF7F2",
+  "theme_color": "#0D9488",
+  "background_color": "#FFFFFF",
   "categories": ["education", "productivity", "finance"],
   "icons": [
     {
