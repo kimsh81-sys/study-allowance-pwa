@@ -81,6 +81,59 @@ export const PRIVACY_COPY = {
     '웹캠 영상·랜드마크는 기기 안에서만 판정 후 폐기 · 마이크 미요청 · 스냅샷은 선택(촬영 후 7일 자동 삭제)',
 } as const;
 
+/**
+ * Muse 법률 검토 후속 3건(#lfz4ds) — 아직 확정되지 않은 값의 자리표시자 초안
+ * · 집계 로그 보유 기간 · Supabase 저장 리전/국외 이전 · 열람·삭제·동의 철회 접수 채널
+ * · 확정 전까지는 화면에 확정 고지로 노출하지 않는다(collectPrivacyCopy에 포함하지 않음).
+ * · 값을 단정하지 않도록 [확정 전 초안] / "출시 전 확정 예정" 표시만 둔다.
+ */
+export const PRIVACY_DRAFT_MARKER = '[확정 전 초안]';
+export const PRIVACY_DRAFT_PENDING_STATUS = '출시 전 확정 예정';
+
+export const PRIVACY_FOLLOWUP_DRAFT = [
+  {
+    key: 'aggregate-log-retention',
+    topic: '집계 로그 보유 기간',
+    confirmed: false,
+    text: `${PRIVACY_DRAFT_MARKER} 집계 로그 보유 기간은 ${PRIVACY_DRAFT_PENDING_STATUS}이에요. 확정되면 이 안내에 반영하고, 보유 기간이 지난 집계 로그는 자동으로 삭제해요.`,
+  },
+  {
+    key: 'supabase-region-transfer',
+    topic: '데이터 저장 리전 · 국외 이전 안내',
+    confirmed: false,
+    text: `${PRIVACY_DRAFT_MARKER} 서비스 데이터 저장 리전과 국외 이전 여부·이전 국가는 ${PRIVACY_DRAFT_PENDING_STATUS}이에요.`,
+  },
+  {
+    key: 'rights-request-channel',
+    topic: '열람·삭제·동의 철회 요청 경로',
+    confirmed: false,
+    text: `${PRIVACY_DRAFT_MARKER} 열람·삭제·동의 철회 요청 접수 채널은 ${PRIVACY_DRAFT_PENDING_STATUS}이에요.`,
+  },
+] as const;
+
+export const PRIVACY_DRAFT_SECTION = {
+  title: '개인정보 안내 준비 중 (초안)',
+  intro: `${PRIVACY_DRAFT_MARKER} 아래 항목은 법률 검토 후속 사항으로, 세부 값은 ${PRIVACY_DRAFT_PENDING_STATUS}이에요.`,
+} as const;
+
+/** 초안 안내를 실제 화면에 노출할지 — 확정 전 기본 숨김 (VITE_SHOW_PRIVACY_DRAFT=true 일 때만) */
+export function shouldShowPrivacyDraft(envValue?: string): boolean {
+  return envValue === 'true';
+}
+
+export const SHOW_PRIVACY_FOLLOWUP_DRAFT = shouldShowPrivacyDraft(import.meta.env.VITE_SHOW_PRIVACY_DRAFT);
+
+/** 초안 문구 전부 (금지 문구·미확정 값 단정 검사용) */
+export function collectDraftPrivacyCopy(): string[] {
+  return [
+    PRIVACY_DRAFT_MARKER,
+    PRIVACY_DRAFT_PENDING_STATUS,
+    PRIVACY_DRAFT_SECTION.title,
+    PRIVACY_DRAFT_SECTION.intro,
+    ...PRIVACY_FOLLOWUP_DRAFT.flatMap((d) => [d.topic, d.text]),
+  ];
+}
+
 /** 화면에 실제로 쓰는 개인정보 안내 문구 전부 (테스트·금지 문구 검사용) */
 export function collectPrivacyCopy(): string[] {
   return [

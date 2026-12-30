@@ -2,8 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   AGGREGATE_LOG_FIELDS,
   PRIVACY_COPY,
+  PRIVACY_DRAFT_MARKER,
+  PRIVACY_DRAFT_PENDING_STATUS,
+  PRIVACY_DRAFT_SECTION,
+  PRIVACY_FOLLOWUP_DRAFT,
+  SHOW_PRIVACY_FOLLOWUP_DRAFT,
   SNAPSHOT_RETENTION_DAYS,
+  collectDraftPrivacyCopy,
   collectPrivacyCopy,
+  shouldShowPrivacyDraft,
 } from '../src/lib/privacyCopy';
 import { FORBIDDEN_CLAIMS, containsForbiddenClaim } from '../src/lib/onboarding';
 import { getAppState } from '../src/data/mockStore';
@@ -97,5 +104,84 @@ describe('아동 웹캠 개인정보·자동판정 문구 정렬 (Muse #rilm16·
       expect(text, text).not.toMatch(/금감원|정부\s*보증|원천\s*차단|국내\s*저장|이의\s*(제기|신청)/);
     }
     expect(PRIVACY_COPY.parentAdNote).toMatch(/타기팅 안 함/);
+  });
+});
+
+describe('Muse 후속 3건 초안(#lfz4ds) — 미확정 값을 사실처럼 단정하지 않는다', () => {
+  it('보유 기간·저장 리전/국외 이전·열람/삭제/철회 요청 경로 3건 초안이 있다', () => {
+    expect(PRIVACY_FOLLOWUP_DRAFT).toHaveLength(3);
+    expect(PRIVACY_FOLLOWUP_DRAFT.map((d) => d.key)).toEqual([
+      'aggregate-log-retention',
+      'supabase-region-transfer',
+      'rights-request-channel',
+    ]);
+    for (const draft of PRIVACY_FOLLOWUP_DRAFT) {
+      expect(draft.confirmed).toBe(false);
+      expect(draft.text.startsWith(PRIVACY_DRAFT_MARKER)).toBe(true);
+      expect(draft.text).toContain(PRIVACY_DRAFT_PENDING_STATUS);
+    }
+  });
+
+  it('초안 어디에도 확정되지 않은 숫자·기간을 단정하지 않는다', () => {
+    for (const text of collectDraftPrivacyCopy()) {
+      // 구체적인 일수·개월·기간 숫자를 쓰지 않는다
+      expect(text, text).not.toMatch(/\d/);
+      expect(text, text).not.toMatch(/영구|무기한|평생/);
+      // "N일 보관합니다"처럼 기간을 확정해 안내하지 않는다
+      expect(text, text).not.toMatch(/기간[은는]?\s*\d/);
+    }
+  });
+
+  it('초안이 국외 이전 국가·저장 리전을 사실처럼 적지 않는다', () => {
+    for (const text of collectDraftPrivacyCopy()) {
+      expect(text, text).not.toMatch(/국내\s*저장/);
+      expect(text, text).not.toMatch(
+        /한국|서울|일본|도쿄|미국|버지니아|싱가포르|아일랜드|ap-northeast|us-east|ap-southeast/i,
+      );
+      // 국외 이전 여부 자체를 단정하지 않고 "여부·국가는 확정 예정"으로만 적는다
+      expect(text, text).not.toMatch(/국외로\s*(이전|전송)(합니다|해요|돼요|된다)/);
+    }
+    const transfer = PRIVACY_FOLLOWUP_DRAFT.find((d) => d.key === 'supabase-region-transfer')!;
+    expect(transfer.text).toMatch(/국외 이전 여부/);
+    expect(transfer.text).toContain(PRIVACY_DRAFT_PENDING_STATUS);
+  });
+
+  it('초안이 허위 이메일·주소·링크·버튼 같은 접수 채널을 만들지 않는다', () => {
+    for (const text of collectDraftPrivacyCopy()) {
+      expect(text, text).not.toMatch(/@|https?:\/\/|www\./);
+      expect(text, text).not.toMatch(/이메일|메일|전화|카카오|폼|버튼|링크|QR/i);
+    }
+    const channel = PRIVACY_FOLLOWUP_DRAFT.find((d) => d.key === 'rights-request-channel')!;
+    expect(channel.text).toContain('접수 채널');
+    expect(channel.text).toContain(PRIVACY_DRAFT_PENDING_STATUS);
+    expect(channel.topic).toMatch(/열람.*삭제.*동의 철회/);
+  });
+
+  it('초안은 금지 문구와 충돌하지 않는다', () => {
+    for (const text of collectDraftPrivacyCopy()) {
+      expect(containsForbiddenClaim(text), text).toBe(false);
+      expect(text, text).not.toMatch(/금감원|정부\s*보증|원천\s*차단|국내\s*저장|이의\s*(제기|신청)/);
+    }
+  });
+
+  it('확정 전에는 초안을 실제 개인정보 고지(collectPrivacyCopy)에 섞지 않고 화면에도 기본 숨김이다', () => {
+    const live = collectPrivacyCopy();
+    const drafts = collectDraftPrivacyCopy();
+    const liveJoined = live.join('\n');
+    for (const draft of PRIVACY_FOLLOWUP_DRAFT) {
+      expect(live).not.toContain(draft.text);
+      expect(liveJoined).not.toContain(draft.topic);
+    }
+    expect(liveJoined).not.toContain(PRIVACY_DRAFT_MARKER);
+    expect(liveJoined).not.toContain(PRIVACY_DRAFT_SECTION.title);
+    expect(liveJoined).not.toContain(PRIVACY_DRAFT_PENDING_STATUS);
+    expect(drafts.length).toBeGreaterThan(0);
+
+    // 노출 플래그는 명시적으로 켤 때만 true (기본 숨김)
+    expect(shouldShowPrivacyDraft(undefined)).toBe(false);
+    expect(shouldShowPrivacyDraft('')).toBe(false);
+    expect(shouldShowPrivacyDraft('false')).toBe(false);
+    expect(shouldShowPrivacyDraft('true')).toBe(true);
+    expect(SHOW_PRIVACY_FOLLOWUP_DRAFT).toBe(false);
   });
 });

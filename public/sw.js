@@ -1,6 +1,7 @@
 // 공부하면 용돈줌 v1.8 — 최소 오프라인 셸 서비스 워커
 // 프로덕션 빌드에서만 등록됩니다 (src/main.tsx 참고).
-const CACHE = 'study-allowance-shell-v1.8.3';
+// 캐시 이름을 올리면(예: v1.8.3 → v1.8.4) activate에서 이전 셸 캐시가 모두 삭제됩니다.
+const CACHE = 'study-allowance-shell-v1.8.4';
 const BASE_URL = new URL('./', self.registration.scope);
 const INDEX_URL = new URL('index.html', BASE_URL).href;
 const CORE = [
@@ -22,6 +23,7 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
+    // 현재 CACHE가 아닌 이전 셸 캐시(v1.8.3 등)는 모두 삭제한다
     caches
       .keys()
       .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))

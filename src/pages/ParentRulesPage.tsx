@@ -9,7 +9,13 @@ import {
 import { AdSlot } from '../components/AdSlot';
 import { RuleHistoryList } from '../components/RuleHistoryList';
 import { formatKoreanDateTime, formatWon } from '../lib/format';
-import { PRIVACY_COPY, SNAPSHOT_RETENTION_DAYS } from '../lib/privacyCopy';
+import {
+  PRIVACY_COPY,
+  PRIVACY_DRAFT_SECTION,
+  PRIVACY_FOLLOWUP_DRAFT,
+  SHOW_PRIVACY_FOLLOWUP_DRAFT,
+  SNAPSHOT_RETENTION_DAYS,
+} from '../lib/privacyCopy';
 import type { PayoutCycle } from '../types/v18';
 
 function Toggle({
@@ -339,6 +345,25 @@ export function ParentRulesPage() {
 
         <p className="text-[11px] leading-relaxed text-muted">{PRIVACY_COPY.aggregateLogNotice}</p>
       </section>
+
+      {/* Muse 후속 3건 초안 — 확정 전에는 기본 숨김(VITE_SHOW_PRIVACY_DRAFT=true일 때만 노출) */}
+      {SHOW_PRIVACY_FOLLOWUP_DRAFT && (
+        <section className="card card-pad space-y-2" data-testid="privacy-followup-draft">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="section-title">{PRIVACY_DRAFT_SECTION.title}</h2>
+            <span className="chip shrink-0 bg-slate-100 text-subink">확정 전 초안</span>
+          </div>
+          <p className="text-[11px] leading-relaxed text-muted">{PRIVACY_DRAFT_SECTION.intro}</p>
+          <ul className="space-y-1.5">
+            {PRIVACY_FOLLOWUP_DRAFT.map((d) => (
+              <li key={d.key} className="rounded-xl bg-slate-50 px-3 py-2">
+                <div className="text-xs font-semibold text-ink">{d.topic}</div>
+                <p className="mt-0.5 text-[11px] leading-relaxed text-muted">{d.text}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="card card-pad space-y-3">
         <div className="flex items-center justify-between gap-2">
