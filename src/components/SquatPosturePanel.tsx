@@ -7,11 +7,12 @@ import { useSquatPoseCamera } from '../lib/useSquatPoseCamera';
  * 스쿼트 자세 판독기 패널 — 자녀 `미션용`(/child/mission)과 부모 `미션용`(/parent/mission)이
  * 같은 컴포넌트를 쓴다 (v2.0.5).
  *
- * · 카메라 OFF: `카메라 켜고 스쿼트 시작` 버튼 + 한 줄 안내(`폰을 세워두고 전신이 보이게 서세요`)
+ * · 카메라 OFF: 가운데 큼직한 `운동 시작` 메인 버튼 하나 + 한 줄 구도 안내(`폰을 세워두고 전신이 보이게 서세요`)
  * · 카메라 ON: 실시간 미러 영상 + 가벼운 상태 배지(서 있음 / 앉음! 올라오세요 / 전신이 보이게 /
  *   무릎 {angle}° / +1) + `카메라 끄기`. 온디바이스 PoseLandmarker가 다운→스탠딩 전환을 세어 +1 한다.
  * · 수동 기록은 접힌 `수동 기록` 안에만 둔다(+1개 / +10개 / 되돌리기 / 초기화).
  * · 이 패널은 사진·영상·랜드마크를 저장하거나 외부로 보내지 않는다.
+ * · v2.0.6: 카메라 버튼을 화면 가운데 큼직한 단일 메인 CTA(`운동 시작`)로 승격, 상태·수동 기록은 그 아래에 정돈.
  */
 export interface SquatPosturePanelProps {
   /** data-testid 접두어: 자녀 'squat' · 부모 'parent-squat' */
@@ -88,12 +89,12 @@ export function SquatPosturePanel({
 
       {/* 한 줄 구도 안내 */}
       <p
-        className="mt-3 flex items-center gap-2 text-[14px] font-bold leading-snug text-ink"
+        className="mt-3 flex items-center gap-2.5 text-[15px] font-bold leading-snug text-ink"
         data-testid={t('posture-cue')}
       >
         <span
           aria-hidden="true"
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-mint-soft text-[13px] font-bold text-mint-dark"
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-mint-soft text-[15px] font-bold text-mint-dark"
         >
           ↑
         </span>
@@ -103,7 +104,7 @@ export function SquatPosturePanel({
       {camera.status === 'on' ? (
         <div className="mt-3">
           <div
-            className="relative h-[300px] w-full overflow-hidden rounded-2xl bg-slate-950"
+            className="relative h-[320px] w-full overflow-hidden rounded-2xl bg-slate-950"
             data-testid={t('camera-stage')}
           >
             <video
@@ -160,22 +161,31 @@ export function SquatPosturePanel({
             type="button"
             onClick={camera.stop}
             data-testid={t('camera-stop')}
-            className="mt-3 min-h-[48px] w-full rounded-2xl border border-line bg-white px-4 text-[14px] font-bold text-subink transition hover:bg-slate-50 active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
+            className="mt-3 min-h-[52px] w-full rounded-2xl border border-line bg-white px-4 text-[15px] font-bold text-subink transition hover:bg-slate-50 active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
           >
             {EXERCISE_COPY.cameraStop}
           </button>
         </div>
       ) : (
-        <div className="mt-3">
+        <div className="mt-4">
+          {/* 가운데 큼직한 단일 메인 CTA — 누르면 카메라가 켜지고 스쿼트 횟수를 센다 */}
           <button
             type="button"
             onClick={camera.start}
             disabled={camera.status === 'starting'}
             data-testid={t('camera-start')}
-            className={`min-h-[56px] w-full rounded-2xl px-4 text-[16px] font-extrabold transition active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${
+            className={`flex min-h-[72px] w-full items-center justify-center gap-3 rounded-[22px] px-5 text-[20px] font-extrabold tracking-[-0.01em] transition active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${
               camera.status === 'starting' ? 'bg-slate-100 text-muted' : 'cta-emerald shadow-mint'
             }`}
           >
+            {camera.status !== 'starting' && (
+              <span
+                aria-hidden="true"
+                className="flex h-10 w-10 items-center justify-center rounded-full bg-white/15 pl-0.5 text-[15px] leading-none"
+              >
+                ▶
+              </span>
+            )}
             {EXERCISE_COPY.cameraStart}
           </button>
           {camera.error && (

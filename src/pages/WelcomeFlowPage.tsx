@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { enterRole } from '../data/mockStore';
 import { dataBackend, supabase } from '../lib/supabaseClient';
 import { GongbuyongMascot } from '../components/GongbuyongMascot';
-import { PrivacySheet } from '../components/PrivacySheet';
 import { RoleAvatar } from '../components/RoleAvatar';
 import {
   LANGUAGE_OPTIONS,
@@ -16,7 +15,6 @@ import {
   type AppLanguage,
   type SocialProvider,
 } from '../lib/onboarding';
-import { PRIVACY_COPY } from '../lib/privacyCopy';
 import type { Role } from '../types/v18';
 
 type Stage = 'splash' | 'login' | 'role' | 'onboarding';
@@ -39,35 +37,55 @@ function CheckIcon({ className }: { className?: string }) {
   );
 }
 
+/** 간편 로그인 브랜드 마크 — v2.0.6: 밋밋한 동일 흰 버튼 대신 각 서비스의 색 포인트를 살린다 */
 function ProviderMark({ id }: { id: SocialProvider['id'] }) {
   if (id === 'google') {
     return (
-      <span className="provider-mark flex h-6 w-6 items-center justify-center rounded-full bg-white text-[14px] font-black leading-none text-[#4285F4]">
-        G
+      <span className="provider-mark flex h-8 w-8 items-center justify-center rounded-full bg-white">
+        <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+          <path
+            fill="#FFC107"
+            d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z"
+          />
+          <path
+            fill="#FF3D00"
+            d="m6.306 14.691 6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z"
+          />
+          <path
+            fill="#4CAF50"
+            d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238A11.91 11.91 0 0 1 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z"
+          />
+          <path
+            fill="#1976D2"
+            d="M43.611 20.083H42V20H24v8h11.303a12.04 12.04 0 0 1-4.087 5.571l.003-.002 6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z"
+          />
+        </svg>
       </span>
     );
   }
   if (id === 'naver') {
     return (
-      <span className="provider-mark flex h-6 w-6 items-center justify-center rounded-md bg-white text-[14px] font-black leading-none text-[#03C75A]">
+      <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#03C75A] text-[16px] font-black leading-none text-white">
         N
       </span>
     );
   }
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-      <path
-        d="M12 4.2C7 4.2 3 7.3 3 11.2c0 2.5 1.6 4.7 4.1 6L6 20l3.7-2.1c.75.18 1.52.27 2.3.27 5 0 9-3.1 9-7.17S17 4.2 12 4.2z"
-        fill="#3C1E1E"
-      />
-    </svg>
+    <span className="flex h-8 w-8 items-center justify-center">
+      <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+        <path
+          d="M12 4.2C7 4.2 3 7.3 3 11.2c0 2.5 1.6 4.7 4.1 6L6 20l3.7-2.1c.75.18 1.52.27 2.3.27 5 0 9-3.1 9-7.17S17 4.2 12 4.2z"
+          fill="#191600"
+        />
+      </svg>
+    </span>
   );
 }
 
 const PROVIDER_CLASS: Record<SocialProvider['id'], string> = {
-  google: 'border-line bg-white text-ink hover:bg-slate-50',
-  naver: 'border-line bg-white text-ink hover:bg-slate-50',
-  kakao: 'border-line bg-white text-ink hover:bg-slate-50',
+  google: 'border-line bg-white text-ink shadow-[0_1px_2px_rgba(17,24,21,0.06)] hover:bg-slate-50',
+  naver: 'border-[#03C75A]/35 bg-white text-ink shadow-[0_1px_2px_rgba(17,24,21,0.06)] hover:bg-slate-50',
+  kakao: 'border-transparent bg-[#FEE500] text-[#191600] shadow-[0_1px_2px_rgba(17,24,21,0.08)] hover:brightness-[0.97]',
 };
 
 /**
@@ -80,7 +98,6 @@ export function WelcomeFlowPage() {
   const [role, setRole] = useState<Role | null>(null);
   const [cardIndex, setCardIndex] = useState(0);
   const [language, setLanguage] = useState<AppLanguage>('ko');
-  const [privacyOpen, setPrivacyOpen] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
   // 스플래시 자동 전환 (탭하면 바로 넘어감)
@@ -154,7 +171,11 @@ export function WelcomeFlowPage() {
       <div className="min-h-[100dvh] bg-canvas" data-testid="splash">
         <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-6 pb-8 pt-14">
           <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <GongbuyongMascot variant="reading" className="h-60 w-60 sm:h-72 sm:w-72" labelled />
+            <div className="relative flex h-72 w-72 items-center justify-center sm:h-80 sm:w-80">
+              <span aria-hidden="true" className="absolute inset-2 rounded-full bg-mint-pale" />
+              <span aria-hidden="true" className="absolute inset-8 rounded-full bg-mint-soft/80 blur-3xl" />
+              <GongbuyongMascot variant="reading" className="relative h-64 w-64 sm:h-72 sm:w-72" labelled />
+            </div>
             <p className="mt-8 text-[15px] font-bold tracking-[-0.01em] text-mint-dark">공부하면 용돈줌</p>
             <h1 className="hero-title mt-3 text-[32px]">
               집중한 만큼,
@@ -204,26 +225,30 @@ export function WelcomeFlowPage() {
           </div>
 
           <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <GongbuyongMascot variant="reading" className="h-32 w-32" labelled />
-            <h1 className="hero-title mt-6">
+            <div className="relative flex h-[200px] w-[200px] items-center justify-center">
+              <span aria-hidden="true" className="absolute inset-0 rounded-full bg-mint-pale" />
+              <span aria-hidden="true" className="absolute inset-5 rounded-full bg-mint-soft blur-2xl" />
+              <GongbuyongMascot variant="reading" className="relative h-[172px] w-[172px]" labelled />
+            </div>
+            <p className="mt-5 inline-flex items-center rounded-full bg-mint-soft px-3.5 py-1.5 text-[13px] font-bold leading-none text-mint-dark">
+              공부하면 용돈줌
+            </p>
+            <h1 className="hero-title mt-3">
               집중한 만큼,
               <br />
               바로 용돈으로
             </h1>
-            <p className="mt-4 text-[15px] font-medium leading-relaxed text-muted">
-              책상 앞 집중 시간만 자동으로 쌓여요.
-            </p>
           </div>
 
-          <div className="w-full pt-8">
-            <p className="mb-4 text-center text-[15px] font-bold text-ink">간편하게 시작하기</p>
+          <div className="w-full pt-6">
+            <p className="mb-3.5 text-center text-[15px] font-bold text-ink">간편하게 시작하기</p>
             <div className="space-y-3">
               {SOCIAL_PROVIDERS.map((provider) => (
                 <button
                   key={provider.id}
                   type="button"
                   onClick={() => void handleProvider(provider)}
-                  className={`flex min-h-[56px] w-full items-center justify-center gap-3 rounded-2xl border px-5 py-3.5 text-[16px] font-bold transition active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${PROVIDER_CLASS[provider.id]}`}
+                  className={`flex min-h-[60px] w-full items-center justify-center gap-3 rounded-[20px] border px-5 py-3.5 text-[17px] font-bold transition active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${PROVIDER_CLASS[provider.id]}`}
                   data-testid={`social-${provider.id}`}
                 >
                   <ProviderMark id={provider.id} />
@@ -232,7 +257,7 @@ export function WelcomeFlowPage() {
               ))}
             </div>
 
-            <p className="mt-5 text-center">
+            <p className="mt-4 text-center">
               <Link
                 to="/start/account"
                 className="inline-block px-4 py-2 text-[14px] font-semibold text-subink underline decoration-slate-300 underline-offset-4 hover:text-ink"
@@ -244,14 +269,8 @@ export function WelcomeFlowPage() {
             {dataBackend === 'mock' && (
               <p className="mt-1 text-center text-[13px] font-medium text-muted">체험 모드에서는 바로 역할 선택으로 이어져요</p>
             )}
-            <div className="mt-4 text-center">
-              <button type="button" className="privacy-link" onClick={() => setPrivacyOpen(true)} data-testid="privacy-summary-button">
-                {PRIVACY_COPY.summaryLine}
-              </button>
-            </div>
           </div>
         </div>
-        <PrivacySheet open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
       </div>
     );
   }
@@ -331,12 +350,6 @@ export function WelcomeFlowPage() {
   if (!currentCard) return null;
 
   const isLast = cardIndex === cards.length - 1;
-  const privacyNote =
-    currentCard.id === 'child-3'
-      ? PRIVACY_COPY.onboardingChildNote
-      : currentCard.id === 'parent-4'
-        ? PRIVACY_COPY.onboardingParentNote
-        : null;
 
   return (
     <div className="min-h-[100dvh] bg-canvas">
@@ -387,16 +400,6 @@ export function WelcomeFlowPage() {
               {currentCard.title}
             </h1>
             <p className="mt-3 max-w-[18rem] text-[15px] font-medium leading-relaxed text-muted">{currentCard.body}</p>
-            {privacyNote && (
-              <button
-                type="button"
-                onClick={() => setPrivacyOpen(true)}
-                className="mt-4 max-w-[18rem] text-[13px] font-medium leading-relaxed text-muted underline decoration-slate-300 underline-offset-4"
-                data-testid="onboarding-privacy-note"
-              >
-                {privacyNote}
-              </button>
-            )}
           </div>
         </div>
 
@@ -421,7 +424,6 @@ export function WelcomeFlowPage() {
           {isLast ? '시작하기' : '다음'}
         </button>
       </div>
-      <PrivacySheet open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </div>
   );
 }

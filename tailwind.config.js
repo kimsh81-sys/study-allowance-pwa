@@ -72,7 +72,13 @@ export default {
       },
       boxShadow: {
         card: '0 1px 2px rgba(17, 24, 21, 0.04), 0 10px 28px rgba(17, 24, 21, 0.06)',
-        mint: '0 8px 18px rgba(11, 107, 80, 0.18)',
+        // v2.0.6 디자인 다듬기 — 에메랄드 버튼/선택 칩 아래 번지던 컬러 그림자(0 8px 18px rgba(11,107,80,0.18))를
+        // 아주 얇은 중립 그림자로 교체. 클래스 이름(shadow-mint)은 기존 사용처와 호환되게 유지한다.
+        mint: '0 1px 2px rgba(17, 24, 21, 0.08)',
+      },
+      // shadow-mint 의 색도 에메랄드(mint) 대신 중립 잉크색으로 — 1px 얇은 중립 그림자
+      boxShadowColor: {
+        mint: 'rgba(17, 24, 21, 0.08)',
       },
       borderRadius: {
         xl2: '1.25rem',

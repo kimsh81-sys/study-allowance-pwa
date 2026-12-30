@@ -10,7 +10,6 @@ import {
   type FocusPoseVerdict,
   type Pose,
 } from '../lib/focusPose';
-import { PRIVACY_COPY } from '../lib/privacyCopy';
 import { STUDY_GUIDE_COPY } from '../lib/studyGuide';
 import {
   OBJECT_DETECT_INTERVAL_MS,
@@ -24,7 +23,6 @@ import {
   type ObjectDetectorProvider,
   type ObjectStatus,
 } from '../lib/objectDetect';
-import { PrivacySheet } from './PrivacySheet';
 import { StudyGuideSheet } from './StudyGuideSheet';
 
 const MEDIAPIPE_VERSION = '0.10.14';
@@ -138,7 +136,6 @@ export function FocusCameraPanel({
   const [calibration, setCalibration] = useState<Pose | null>(null);
   const [warnCount, setWarnCount] = useState(0);
   const [awayCount, setAwayCount] = useState(0);
-  const [privacyOpen, setPrivacyOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [objectStatus, setObjectStatus] = useState<ObjectStatus>(null);
 
@@ -506,7 +503,6 @@ export function FocusCameraPanel({
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="section-title">화면 인증</h2>
-          <p className="mt-1 text-[13px] font-medium text-muted">{PRIVACY_COPY.cameraSubtitle}</p>
         </div>
         <button
           type="button"
@@ -551,14 +547,6 @@ export function FocusCameraPanel({
             </div>
           </div>
 
-          <button
-            type="button"
-            className="privacy-link -ml-4 mt-1 text-left"
-            onClick={() => setPrivacyOpen(true)}
-            data-testid="camera-privacy-note"
-          >
-            {PRIVACY_COPY.summaryLine}
-          </button>
           <button
             type="button"
             className="privacy-link -ml-4 mt-0.5 text-left !text-mint-dark"
@@ -648,13 +636,9 @@ export function FocusCameraPanel({
           <p className="mt-1 text-[13px] font-medium leading-relaxed text-muted">
             기본은 아래(책)·옆 = 순공, 정면 = 경고예요. PC 인강 모드면 정면도 OK예요.
           </p>
-          <button type="button" className="privacy-link -ml-4 mt-1.5" onClick={() => setPrivacyOpen(true)}>
-            {PRIVACY_COPY.summaryLine}
-          </button>
         </div>
       )}
 
-      <PrivacySheet open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
       <StudyGuideSheet open={guideOpen} onClose={() => setGuideOpen(false)} />
     </section>
   );
