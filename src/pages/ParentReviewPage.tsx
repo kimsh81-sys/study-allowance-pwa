@@ -7,7 +7,7 @@ import {
   useAppState,
 } from '../data/mockStore';
 import { ConfidenceBadge } from '../components/ConfidenceBadge';
-import { GongbuyongMascot } from '../components/GongbuyongMascot';
+import { GongbuyongMascot, DinoSilhouette } from '../components/GongbuyongMascot';
 import { TransferHelperCard } from '../components/TransferHelperCard';
 import { computeBalance, getTimerPreset } from '../lib/points';
 import { formatFocusMetrics } from '../lib/focusPose';
@@ -232,19 +232,33 @@ export function ParentReviewPage() {
           <h1 className="hero-title text-[30px]">이번 주 정산서</h1>
           <div className="flex shrink-0 items-center gap-2 pt-0.5">
             <span className="text-[14px] font-semibold text-muted">{weekLabel}</span>
-            <GongbuyongMascot variant="trophy" className="h-12 w-12" labelled />
+            <span className="flex items-center gap-1.5">
+              <DinoSilhouette className="h-6 w-6 text-[#0B6B50] dark:text-[#34D399]" />
+              <span className="text-[14px] font-extrabold tracking-[-0.02em] text-ink">공부용</span>
+            </span>
           </div>
         </div>
 
-        <p className="mt-6 text-[15px] font-semibold text-muted">{child?.display_name ?? '자녀'} · 승인 대기 금액</p>
-        <div className="mt-1.5 flex items-baseline gap-1.5">
-          <span
-            className="num text-[54px] font-extrabold leading-none tracking-[-0.045em] text-ink"
-            data-testid="settlement-total"
-          >
-            {formatNumber(settlement.totalAmount)}
-          </span>
-          <span className="text-[27px] font-extrabold tracking-[-0.02em] text-ink">원</span>
+        <div className="mt-6 flex items-end justify-between gap-2">
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-semibold text-muted">{child?.display_name ?? '자녀'} · 승인 대기 금액</p>
+            <div className="mt-1.5 flex items-baseline gap-1.5">
+              <span
+                className="num text-[54px] font-extrabold leading-none tracking-[-0.045em] text-ink"
+                data-testid="settlement-total"
+              >
+                {formatNumber(settlement.totalAmount)}
+              </span>
+              <span className="text-[27px] font-extrabold tracking-[-0.02em] text-ink">원</span>
+            </div>
+          </div>
+          {/* 승인 대기 금액 우측 — ~78px 체크리스트(장부) 든 전신 아기 공룡 */}
+          <GongbuyongMascot
+            variant="goal"
+            className="-mr-0.5 h-[78px] w-[78px] shrink-0"
+            testId="settlement-dino"
+            labelled
+          />
         </div>
         <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] font-semibold text-subink">
           <span>

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useAppState } from '../data/mockStore';
 import { RoleAvatar } from '../components/RoleAvatar';
+import { APP_VERSION } from '../lib/version';
 
 const PARENT_MY_MENU = [
   { to: '/parent/rules', label: '규칙', desc: '시급 · 주·월 상한 · 지급 주기', icon: '⚙️' },
@@ -50,6 +51,10 @@ export function ParentMyPage() {
       </section>
 
       <p className="text-center text-[13px] font-medium text-muted">부모 화면은 PIN 재인증으로 보호돼요.</p>
+
+      <p className="pb-1 text-center text-[12px] font-medium text-muted" data-testid="app-version">
+        {APP_VERSION}
+      </p>
     </div>
   );
 }

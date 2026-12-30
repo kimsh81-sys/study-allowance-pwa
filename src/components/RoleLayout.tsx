@@ -5,7 +5,7 @@ import { getPayoutBuckets } from '../data/mockStore';
 import { calcStudyStreak } from '../lib/insights';
 import { AdSlot } from './AdSlot';
 import { BottomNav } from './BottomNav';
-import { GongbuyongMascot } from './GongbuyongMascot';
+import { DinoSilhouette, GongbuyongMascot } from './GongbuyongMascot';
 
 /**
  * 자녀 레이아웃 — 하단 탭: 홈 · 공부용 · 미션용 · 마이
@@ -24,7 +24,7 @@ export function ChildLayout() {
       <header className="sticky top-0 z-20 border-b border-line/70 bg-canvas/90 backdrop-blur">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-5 py-2.5">
           <Link to="/child" className="flex min-w-0 items-center gap-2.5" aria-label="홈으로">
-            <GongbuyongMascot variant="reading" className="h-12 w-12 shrink-0" labelled />
+            <DinoSilhouette />
             <div className="min-w-0 leading-tight">
               <div className="truncate text-[17px] font-extrabold tracking-[-0.03em] text-ink">{sectionTitle}</div>
               <div className="mt-0.5 truncate text-[12px] font-medium text-muted">
@@ -81,7 +81,7 @@ export function ParentLayout() {
       <header className="sticky top-0 z-20 border-b border-line/70 bg-canvas/90 backdrop-blur">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-5 py-2.5">
           <Link to="/parent/payouts" className="flex min-w-0 items-center gap-2.5">
-            <GongbuyongMascot variant="piggy" className="h-12 w-12 shrink-0" labelled />
+            <DinoSilhouette />
             <div className="min-w-0 leading-tight">
               <div className="truncate text-[17px] font-extrabold tracking-[-0.03em] text-ink">공부하면 용돈줌</div>
               <div className="mt-0.5 truncate text-[12px] font-medium text-muted">

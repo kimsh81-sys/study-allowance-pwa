@@ -4,6 +4,7 @@ import { useAppState } from '../data/mockStore';
 import { GongbuyongMascot } from '../components/GongbuyongMascot';
 import { PrivacySheet } from '../components/PrivacySheet';
 import { PRIVACY_COPY } from '../lib/privacyCopy';
+import { APP_VERSION } from '../lib/version';
 
 const CHILD_MY_MENU = [
   { to: '/child/records', label: '내 기록', desc: '공부 기록 · 화면 인증', icon: '📒' },
@@ -69,6 +70,10 @@ export function ChildMyPage() {
       </section>
 
       <PrivacySheet open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
+
+      <p className="pb-1 text-center text-[12px] font-medium text-muted" data-testid="app-version">
+        {APP_VERSION}
+      </p>
     </div>
   );
 }

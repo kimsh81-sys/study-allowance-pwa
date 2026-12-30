@@ -1,14 +1,16 @@
-// 공부하면 용돈줌 v1.8 — 최소 오프라인 셸 서비스 워커
+// 공부하면 용돈줌 v2.0.1 — 최소 오프라인 셸 서비스 워커
 // 프로덕션 빌드에서만 등록됩니다 (src/main.tsx 참고).
-const CACHE = 'study-allowance-shell-v2.0.0';
+const CACHE = 'study-allowance-shell-v2.0.1';
 const BASE_URL = new URL('./', self.registration.scope);
 const INDEX_URL = new URL('index.html', BASE_URL).href;
 const CORE = [
   BASE_URL.href,
   INDEX_URL,
   new URL('manifest.webmanifest', BASE_URL).href,
+  new URL('favicon.ico', BASE_URL).href,
   new URL('icons/icon-192.png', BASE_URL).href,
   new URL('icons/icon-512.png', BASE_URL).href,
+  new URL('mascot/dino-mark.png', BASE_URL).href,
 ];
 
 self.addEventListener('install', (event) => {

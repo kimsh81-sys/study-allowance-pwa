@@ -1,6 +1,8 @@
-// 운동용(스쿼트) 로컬 기록 · 보상 계산 — 로컬 MVP 순수 로직
-// · 기본 예시: 스쿼트 10개당 100원 (부모님이 금액 변경 가능 — 영구 약속 아님)
-// · 달리기 없음 — 운동용은 스쿼트만 다룬다
+// 미션용(스쿼트) 로컬 기록 · 보상 계산 — v2.0.1
+// · 10개 단위 적립: Math.floor(reps / 10) * rewardPer10 (10개 미만은 이월 없이 미적립)
+// · 하루 상한 기본 100개 (수정 가능) — 상한까지의 10개 세트만 적립한다
+// · 기본 예시: 10개당 100원 (부모님이 금액 변경 가능 — 영구 약속 아님)
+// · 달리기 없음 — 미션용은 스쿼트만 다룬다
 // · 실제 지급은 부모 확인 후 수동 송금 (앱이 자동으로 돈을 보내지 않는다)
 
 export const SQUAT_REPS_PER_REWARD = 10;
@@ -8,6 +10,14 @@ export const SQUAT_REPS_PER_REWARD = 10;
 export const DEFAULT_SQUAT_REWARD_PER_10 = 100;
 export const SQUAT_REWARD_OPTIONS = [50, 100, 200, 500] as const;
 export const SQUAT_MAX_REWARD_PER_10 = 10000;
+
+/** 하루 상한 기본값 — 100개 (사용자가 화면에서 바꿀 수 있다) */
+export const DEFAULT_DAILY_CAP_REPS = 100;
+export const SQUAT_CAP_OPTIONS = [50, 100, 150, 200] as const;
+export const SQUAT_CAP_STEP = 10;
+export const SQUAT_MIN_DAILY_CAP_REPS = 10;
+export const SQUAT_MAX_DAILY_CAP_REPS = 1000;
+
 export const EXERCISE_LOCAL_STORAGE_KEY = 'study-allowance-v2-squat-local';
 
 export const EXERCISE_COPY = {
@@ -20,14 +30,26 @@ export const EXERCISE_COPY = {
   rewardSource: '부모 용돈에서 지급',
   choreTitle: '심부름',
   choreNote: '집안일 · 생활 미션 준비 중',
+  // v2.0.1 — 10개 단위 적립 · 하루 상한 · 수동 연습 기록 안내
+  unitNote: '10개 단위로만 적립돼요(10개 미만 미적립)',
+  capLead: '하루 상한',
+  capNote: '10개 단위로 적용돼요 (최소 10개)',
+  capReached: '오늘은 여기까지',
+  capReachedNote: '하루 상한을 채웠어요. 더 세어도 연습 기록만 남고 적립은 늘지 않아요.',
+  manualLead: '직접 눌러 세는 로컬 연습 기록이에요',
+  manualNote: '카메라 자동 인식은 아직 준비 중이에요',
+  maxDailyLabel: '하루 최대',
 } as const;
 
 export interface SquatLocalState {
   /** YYYY-MM-DD (로컬) — 날짜가 바뀌면 오늘 횟수는 0부터 다시 센다 */
   dateKey: string;
+  /** 오늘 누적 횟수 (상한을 넘어가도 연습 기록은 계속 쌓인다) */
   reps: number;
   /** 10개당 보상 금액(원) */
   rewardPer10: number;
+  /** 하루 상한 개수 (10개 단위, 최소 10 ~ 최대 1000) */
+  dailyCapReps: number;
 }
 
 function toSafeReps(value: unknown): number {
@@ -42,33 +64,89 @@ function toSafeReward(value: unknown, fallback = DEFAULT_SQUAT_REWARD_PER_10): n
   return Math.min(SQUAT_MAX_REWARD_PER_10, Math.floor(n));
 }
 
-/** 완료한 횟수에서 보상 계산: Math.floor(reps / 10) * rewardPer10 */
+/** 하루 상한 정규화 — 10개 단위로 내림, 최소 10 ~ 최대 1000, 값이 없으면 기본 100 */
+export function normalizeDailyCap(value: unknown, fallback = DEFAULT_DAILY_CAP_REPS): number {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return fallback;
+  const stepped = Math.floor(n / SQUAT_CAP_STEP) * SQUAT_CAP_STEP;
+  return Math.min(SQUAT_MAX_DAILY_CAP_REPS, Math.max(SQUAT_MIN_DAILY_CAP_REPS, stepped));
+}
+
+/** 완료한 횟수에서 보상 계산: Math.floor(reps / 10) * rewardPer10 (10개 미만은 미적립) */
 export function calcSquatReward(reps: number, rewardPer10: number = DEFAULT_SQUAT_REWARD_PER_10): number {
   const safeReps = toSafeReps(reps);
   const rate = toSafeReward(rewardPer10, 0);
   return Math.floor(safeReps / SQUAT_REPS_PER_REWARD) * rate;
 }
 
+/** 하루 최대 금액: Math.floor(capReps / 10) * rewardPer10 */
+export function calcMaxDailyReward(
+  capReps: number = DEFAULT_DAILY_CAP_REPS,
+  rewardPer10: number = DEFAULT_SQUAT_REWARD_PER_10,
+): number {
+  const cap = normalizeDailyCap(capReps);
+  const rate = toSafeReward(rewardPer10, 0);
+  return Math.floor(cap / SQUAT_REPS_PER_REWARD) * rate;
+}
+
+/** 세션을 나눠 세더라도 오늘 누적에 합산한다 (날짜가 같으면 기존 누적 + 이번 세션) */
+export function accumulateDailyReps(todayReps: number, sessionReps: number): number {
+  return toSafeReps(todayReps) + toSafeReps(sessionReps);
+}
+
 export interface SquatSummary {
+  /** 오늘 누적 횟수 (연습 포함) */
   reps: number;
+  /** 하루 상한 개수 */
+  capReps: number;
+  /** 하루 상한까지 반영된 오늘 적립액 */
   earned: number;
-  /** 10개 단위로 채운 세트 수 */
+  /** 하루 최대 금액 (상한까지 다 채웠을 때) */
+  maxDailyReward: number;
+  /** 10개 단위로 인정된 세트 수 (상한까지) */
   doneSets: number;
   /** 다음 세트까지 남은 개수 (방금 세트를 채웠으면 10) */
   repsToNext: number;
-  /** 다음 100원(세트)까지 채울 비율 0~1 */
+  /** 다음 세트 진행률 0~1 */
   setProgress: number;
+  /** 하루 상한 도달 여부 */
+  capReached: boolean;
+  /** 상한까지 남은 개수 (도달하면 0) */
+  repsToCap: number;
+  /** 상한 대비 진행률 0~1 */
+  capProgress: number;
+  /** 상한을 넘겨 연습으로만 기록된 횟수 */
+  extraReps: number;
 }
 
-export function summarizeSquat(reps: number, rewardPer10: number = DEFAULT_SQUAT_REWARD_PER_10): SquatSummary {
+/**
+ * 오늘 요약 — 하루 누적 횟수에서 상한까지의 10개 세트만 적립한다.
+ * 상한 도달 후 추가 세션(+30개 등)은 reps만 늘고 earned는 늘지 않는다.
+ */
+export function summarizeSquat(
+  reps: number,
+  rewardPer10: number = DEFAULT_SQUAT_REWARD_PER_10,
+  capReps: number = DEFAULT_DAILY_CAP_REPS,
+): SquatSummary {
   const safeReps = toSafeReps(reps);
+  const rate = toSafeReward(rewardPer10, 0);
+  const cap = normalizeDailyCap(capReps);
+  const capSets = Math.floor(cap / SQUAT_REPS_PER_REWARD);
+  const countedSets = Math.min(Math.floor(safeReps / SQUAT_REPS_PER_REWARD), capSets);
   const remainder = safeReps % SQUAT_REPS_PER_REWARD;
+  const maxDailyReward = capSets * rate;
   return {
     reps: safeReps,
-    earned: calcSquatReward(safeReps, rewardPer10),
-    doneSets: Math.floor(safeReps / SQUAT_REPS_PER_REWARD),
+    capReps: cap,
+    earned: countedSets * rate,
+    maxDailyReward,
+    doneSets: countedSets,
     repsToNext: SQUAT_REPS_PER_REWARD - remainder,
     setProgress: remainder / SQUAT_REPS_PER_REWARD,
+    capReached: safeReps >= cap,
+    repsToCap: Math.max(0, cap - safeReps),
+    capProgress: cap > 0 ? Math.min(1, safeReps / cap) : 0,
+    extraReps: Math.max(0, safeReps - cap),
   };
 }
 
@@ -81,20 +159,46 @@ export function setSquatRewardPer10(state: SquatLocalState, rewardPer10: number)
   return { ...state, rewardPer10: toSafeReward(rewardPer10, state.rewardPer10) };
 }
 
-/** localStorage 문자열 해석 — 날짜가 다르면 횟수만 0으로 새로 시작하고 금액 설정은 유지한다 */
+export function setSquatDailyCap(state: SquatLocalState, capReps: number): SquatLocalState {
+  return { ...state, dailyCapReps: normalizeDailyCap(capReps, state.dailyCapReps) };
+}
+
+/**
+ * 세션 하나를 오늘 누적에 합산한다 (로컬 날짜 기준).
+ * — 날짜가 바뀌었으면 오늘 횟수는 0에서 새로 시작하고 금액·상한 설정은 유지한다.
+ */
+export function addSquatSession(state: SquatLocalState, todayKey: string, sessionReps: number): SquatLocalState {
+  const base: SquatLocalState =
+    state.dateKey === todayKey ? state : { ...state, dateKey: todayKey, reps: 0 };
+  return { ...base, reps: accumulateDailyReps(base.reps, sessionReps) };
+}
+
+/** localStorage 문자열 해석 — 날짜가 다르면 횟수만 0으로 새로 시작하고 금액·상한 설정은 유지한다 */
 export function parseSquatLocalState(
   raw: string | null,
   todayKey: string,
   defaultReward: number = DEFAULT_SQUAT_REWARD_PER_10,
+  defaultCap: number = DEFAULT_DAILY_CAP_REPS,
 ): SquatLocalState {
-  const base: SquatLocalState = { dateKey: todayKey, reps: 0, rewardPer10: toSafeReward(defaultReward) };
+  const base: SquatLocalState = {
+    dateKey: todayKey,
+    reps: 0,
+    rewardPer10: toSafeReward(defaultReward),
+    dailyCapReps: normalizeDailyCap(defaultCap),
+  };
   if (!raw) return base;
   try {
     const parsed = JSON.parse(raw) as Partial<SquatLocalState> | null;
     if (!parsed || typeof parsed !== 'object') return base;
     const reward = toSafeReward(parsed.rewardPer10, base.rewardPer10);
+    const cap = normalizeDailyCap(parsed.dailyCapReps, base.dailyCapReps);
     const sameDay = parsed.dateKey === todayKey;
-    return { dateKey: todayKey, reps: sameDay ? toSafeReps(parsed.reps) : 0, rewardPer10: reward };
+    return {
+      dateKey: todayKey,
+      reps: sameDay ? toSafeReps(parsed.reps) : 0,
+      rewardPer10: reward,
+      dailyCapReps: cap,
+    };
   } catch {
     return base;
   }

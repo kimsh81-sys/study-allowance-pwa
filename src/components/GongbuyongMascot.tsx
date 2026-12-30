@@ -29,17 +29,45 @@ interface MascotProps {
   className?: string;
   /** 장식용이면 false(기본) — 스크린리더는 이름을 읽지 않는다 */
   labelled?: boolean;
+  /** 검증용 data-testid */
+  testId?: string;
 }
 
 /** 민트색 아기 공룡 `공부용` — 3배 해상도 PNG 마스코트 (전신) */
-export function GongbuyongMascot({ variant = 'reading', className, labelled = false }: MascotProps) {
+export function GongbuyongMascot({ variant = 'reading', className, labelled = false, testId }: MascotProps) {
   return (
     <img
       src={mascotUrl(MASCOT_FILE[variant] ?? MASCOT_FILE.reading)}
       alt={labelled ? '공부용 아기 공룡 마스코트' : ''}
       aria-hidden={labelled ? undefined : true}
       draggable={false}
+      data-testid={testId}
       className={`gb-mascot-img select-none ${className ?? ''}`}
+    />
+  );
+}
+
+/**
+ * 헤더 공룡 실루엣 심볼 (v2.0.1) — public/mascot/dino-mark.png 의 알파를 마스크로 쓰고
+ * 색은 currentColor(기본 딥 포레스트 에메랄드 #0B6B50)로 칠한다. 다크에서는 text 색을 바꾸면 된다.
+ */
+export function DinoSilhouette({ className }: { className?: string }) {
+  const url = mascotUrl('dino-mark.png');
+  return (
+    <span
+      aria-hidden="true"
+      data-testid="dino-silhouette"
+      className={`inline-block shrink-0 bg-current ${className ?? 'h-7 w-7 text-[#0B6B50] dark:text-[#34D399]'}`}
+      style={{
+        WebkitMaskImage: `url(${url})`,
+        maskImage: `url(${url})`,
+        WebkitMaskRepeat: 'no-repeat',
+        maskRepeat: 'no-repeat',
+        WebkitMaskSize: 'contain',
+        maskSize: 'contain',
+        WebkitMaskPosition: 'center',
+        maskPosition: 'center',
+      }}
     />
   );
 }

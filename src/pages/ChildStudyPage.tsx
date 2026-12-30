@@ -16,6 +16,7 @@ import {
 } from '../data/mockStore';
 import { BalanceThreeTier } from '../components/BalanceThreeTier';
 import { FocusCameraPanel } from '../components/FocusCameraPanel';
+import { GongbuyongMascot } from '../components/GongbuyongMascot';
 import { SessionCard } from '../components/SessionCard';
 import { calcCapUsage, calcSessionAmount, computeBalance, getTimerPreset, TIMER_PRESETS } from '../lib/points';
 import { formatClock, formatDuration, formatHmsClock, formatWon } from '../lib/format';
@@ -293,14 +294,21 @@ export function ChildStudyPage() {
                   style={{ filter: `drop-shadow(0 0 10px ${ringColor}59)` }}
                 />
               </svg>
-              <div className="relative text-center">
+              <div className="relative flex flex-col items-center text-center">
+                {/* 공룡 페이스메이커 — 원형 링 안쪽, 타이머 숫자 바로 위 ~60px 책 든 전신 공룡 (저휘도·다크 블렌딩) */}
+                <GongbuyongMascot
+                  variant="reading"
+                  className="mb-2 h-[60px] w-[60px] opacity-95 [filter:brightness(0.84)_saturate(0.9)_drop-shadow(0_0_14px_rgba(52,211,153,0.32))]"
+                  testId="focus-dino"
+                  labelled
+                />
                 <div
-                  className="num text-[46px] font-extrabold leading-none tracking-[-0.03em] text-[#F2F5F3]"
+                  className="num text-[44px] font-extrabold leading-none tracking-[-0.03em] text-[#F2F5F3]"
                   data-testid="timer-clock"
                 >
                   {formatHmsClock(displaySec)}
                 </div>
-                <p className="mt-3 text-[13px] font-semibold text-[#7E938A]">
+                <p className="mt-2.5 text-[13px] font-semibold text-[#7E938A]">
                   {isBreak ? '쉬는 시간이에요' : timer.running ? '집중 시간이 흐르고 있어요' : '잠깐 쉬는 중이에요'}
                 </p>
               </div>

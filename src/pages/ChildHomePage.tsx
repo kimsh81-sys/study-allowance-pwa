@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppState } from '../data/mockStore';
 import { AdSlot } from '../components/AdSlot';
+import { GongbuyongMascot } from '../components/GongbuyongMascot';
 import { PrivacySheet } from '../components/PrivacySheet';
 import { computeBalance } from '../lib/points';
 import { PRIVACY_COPY } from '../lib/privacyCopy';
@@ -51,33 +52,48 @@ export function ChildHomePage() {
     <div className="space-y-6">
       {/* 첫 화면 — 오늘 쌓인 용돈 히어로 */}
       <div className="flex min-h-[calc(100dvh-10rem)] flex-col">
-        <section>
-          <p className="text-[15px] font-semibold text-muted">오늘 쌓인 용돈</p>
-          <div className="mt-1.5 flex items-baseline gap-1.5">
-            <span
-              className="num text-[56px] font-extrabold leading-none tracking-[-0.045em] text-ink"
-              data-testid="today-earned"
-            >
-              {formatNumber(today.earned)}
-            </span>
-            <span className="text-[28px] font-extrabold tracking-[-0.02em] text-ink">원</span>
+        <section className="flex items-start justify-between gap-1" data-testid="home-hero">
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-semibold text-muted">오늘 쌓인 용돈</p>
+            <div className="mt-1.5 flex items-baseline gap-1.5">
+              <span
+                className="num text-[52px] font-extrabold leading-none tracking-[-0.045em] text-ink"
+                data-testid="today-earned"
+              >
+                {formatNumber(today.earned)}
+              </span>
+              <span className="text-[26px] font-extrabold tracking-[-0.02em] text-ink">원</span>
+            </div>
+            <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold text-subink">
+              <span>
+                순공 <span className="num font-bold text-ink">{today.seconds > 0 ? formatDuration(today.seconds) : '0분'}</span>
+              </span>
+              {today.pending > 0 && (
+                <>
+                  <span aria-hidden="true" className="text-slate-300">
+                    ·
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-warn-dark" data-testid="today-pending">
+                    <span aria-hidden="true" className="h-2 w-2 rounded-full bg-warn" />
+                    확인 대기 <span className="num">+{formatWon(today.pending)}</span>
+                  </span>
+                </>
+              )}
+            </p>
           </div>
-          <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] font-semibold text-subink">
-            <span>
-              순공 <span className="num font-bold text-ink">{today.seconds > 0 ? formatDuration(today.seconds) : '0분'}</span>
-            </span>
-            {today.pending > 0 && (
-              <>
-                <span aria-hidden="true" className="text-slate-300">
-                  ·
-                </span>
-                <span className="inline-flex items-center gap-1.5 font-semibold text-warn-dark" data-testid="today-pending">
-                  <span aria-hidden="true" className="h-2 w-2 rounded-full bg-warn" />
-                  확인 대기 <span className="num">+{formatWon(today.pending)}</span>
-                </span>
-              </>
-            )}
-          </p>
+          {/* 우측 오픈 배치 — ~118px 전신 아기 공룡 (카드에 갇히지 않고 canvas 위에 자연스럽게) */}
+          <div className="relative shrink-0">
+            <span
+              aria-hidden="true"
+              className="absolute inset-2 rounded-full bg-mint-soft/70 blur-xl"
+            />
+            <GongbuyongMascot
+              variant="avatar"
+              className="relative -mr-1 h-[118px] w-[118px]"
+              testId="child-home-dino"
+              labelled
+            />
+          </div>
         </section>
 
         {/* 이번 주 (월~일) */}
