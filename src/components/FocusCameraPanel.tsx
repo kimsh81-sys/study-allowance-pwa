@@ -88,7 +88,7 @@ export interface FocusCameraPanelProps {
    */
   variant?: 'full' | 'floating';
   /**
-   * 딴짓 물체(휴대폰·리모컨/게임기·TV·공)가 연속 감지돼 자동 일시정지가 필요할 때 호출된다.
+   * 딴짓 물체(휴대폰·리모컨·TV·공)가 연속 감지돼 자동 일시정지가 필요할 때 호출된다.
    * 집중 중(focusRunning)일 때만 호출된다.
    */
   onDistraction?: (info: DistractionTrigger) => void;
@@ -641,9 +641,6 @@ export function FocusCameraPanel({
         <div className="mt-4 rounded-2xl bg-slate-50 px-4 py-4" data-testid="camera-off-guide">
           <p className="text-[14px] font-bold leading-relaxed text-ink" data-testid="camera-guide-framing">
             {STUDY_GUIDE_COPY.framingLine}
-          </p>
-          <p className="mt-1 text-[13px] font-semibold leading-relaxed text-subink" data-testid="camera-guide-stop">
-            {STUDY_GUIDE_COPY.stopLine}
           </p>
           <p className="mt-2.5 text-[13px] font-medium leading-relaxed text-muted">
             켜 두고 공부한 만큼 화면 인증으로 인정돼요. 꺼 두고 타이머만 써도 돼요.

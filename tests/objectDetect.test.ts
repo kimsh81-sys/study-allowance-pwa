@@ -91,16 +91,21 @@ describe('v2.0.2 evaluateObjectFrame — 학습 물체 표시·딴짓 연속 감
     expect(third.shouldPause).toBe(false);
   });
 
-  it('remote(리모컨·게임기)도 연속 감지 시 자동 일시정지를 트리거한다', () => {
+  it('remote(리모컨)도 연속 감지 시 자동 일시정지를 트리거한다', () => {
     const tracker = createDistractionTracker();
     evaluateObjectFrame(tracker, [{ label: 'remote', score: 0.64 }]);
     const res = evaluateObjectFrame(tracker, [{ label: 'remote', score: 0.72 }]);
     expect(res.shouldPause).toBe(true);
     expect(res.trigger?.label).toBe('remote');
-    expect(res.trigger?.labelKo).toBe('리모컨·게임기');
+    expect(res.trigger?.labelKo).toBe('리모컨');
     expect(formatDistractionBanner(res.trigger!.labelKo)).toBe(
-      '리모컨·게임기이(가) 감지돼 잠깐 멈췄어요. 책·노트만 두고 다시 이어가요!',
+      '리모컨이(가) 감지돼 잠깐 멈췄어요. 책·노트만 두고 다시 이어가요!',
     );
+  });
+
+  it('화면에 보이는 딴짓 물체 이름에는 기타·조이스틱·게임기가 없다', () => {
+    const visible = DISTRACTION_OBJECT_LABELS.flatMap((label) => [labelKo(label), formatDistractionBanner(labelKo(label))]).join('\n');
+    expect(visible).not.toMatch(/기타|조이스틱|게임기/);
   });
 
   it('중간에 딴짓 물체가 사라진 프레임이 끼면 연속 카운트가 초기화된다', () => {

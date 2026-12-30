@@ -153,7 +153,7 @@ export function ChildHomePage() {
           </div>
         </section>
 
-        {/* 카메라 촬영 안내 — 공부 시작 전 짧은 두 줄 (책·노트 구도 · 중단 기준) */}
+        {/* 카메라 촬영 안내 — 공부 시작 전 책·노트 촬영 구도 한 줄 */}
         <section
           className="mt-7 rounded-2xl border border-line bg-white px-4 py-3.5"
           aria-label={STUDY_GUIDE_COPY.title}
@@ -162,9 +162,6 @@ export function ChildHomePage() {
           <p className="text-[13px] font-bold text-mint-dark">{STUDY_GUIDE_COPY.title}</p>
           <p className="mt-1.5 text-[13px] font-semibold leading-relaxed text-ink" data-testid="home-guide-framing">
             {STUDY_GUIDE_COPY.framingLine}
-          </p>
-          <p className="mt-1 text-[13px] font-medium leading-relaxed text-subink" data-testid="home-guide-stop">
-            {STUDY_GUIDE_COPY.stopLine}
           </p>
         </section>
 

@@ -28,7 +28,7 @@ export const FUTURE_CUSTOM_OBJECT_LABELS = ['guitar', 'joystick', 'game controll
 export const OBJECT_LABEL_KO: Record<string, string> = {
   book: '책·노트',
   'cell phone': '휴대폰',
-  remote: '리모컨·게임기',
+  remote: '리모컨',
   tv: 'TV',
   'sports ball': '공',
   guitar: '기타',

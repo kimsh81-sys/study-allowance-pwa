@@ -3,12 +3,12 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { APP_VERSION } from '../src/lib/version';
 
-describe('v2.0.2 버전 표기 · 서비스워커 캐시 · 아이콘/파비콘', () => {
-  it('앱 버전은 v2.0.2 이고 서비스워커 캐시도 study-allowance-shell-v2.0.2 로 범프됐다', () => {
-    expect(APP_VERSION).toBe('v2.0.2');
+describe('v2.0.3 버전 표기 · 서비스워커 캐시 · 아이콘/파비콘', () => {
+  it('앱 버전은 v2.0.3 이고 서비스워커 캐시도 study-allowance-shell-v2.0.3 으로 범프됐다', () => {
+    expect(APP_VERSION).toBe('v2.0.3');
     const sw = readFileSync('public/sw.js', 'utf8');
-    expect(sw).toContain("study-allowance-shell-v2.0.2");
-    expect(sw).not.toContain('study-allowance-shell-v2.0.1');
+    expect(sw).toContain("study-allowance-shell-v2.0.3");
+    expect(sw).not.toContain('study-allowance-shell-v2.0.2');
     expect(sw).toContain("new URL('favicon.ico', BASE_URL)");
   });
 

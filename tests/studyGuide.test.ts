@@ -2,15 +2,21 @@ import { describe, expect, it } from 'vitest';
 import { collectStudyGuideCopy, STUDY_GUIDE_COPY } from '../src/lib/studyGuide';
 import { FORBIDDEN_CLAIMS, containsForbiddenClaim } from '../src/lib/onboarding';
 
-describe('v2.0.2 공부 카메라 촬영 안내 문구', () => {
-  it('책·노트 촬영 구도 안내와 기타·조이스틱 중단 기준 문구가 들어 있다', () => {
+describe('v2.0.3 공부 카메라 촬영 안내 문구 — 책·노트 구도만 남긴다', () => {
+  it('책·노트 촬영 구도 안내가 들어 있다', () => {
     const all = collectStudyGuideCopy().join('\n');
     expect(all).toContain('책');
     expect(all).toContain('노트');
-    expect(all).toContain('기타');
-    expect(all).toContain('조이스틱');
     expect(STUDY_GUIDE_COPY.framingLine).toBe('책이나 노트가 화면에 함께 보이게 놓아 주세요');
-    expect(STUDY_GUIDE_COPY.stopLine).toBe('기타를 매거나 조이스틱·게임기를 들고 있으면 바로 꺼야 해요');
+    expect(STUDY_GUIDE_COPY.framingDetail).toContain('책');
+    expect(STUDY_GUIDE_COPY.framingDetail).toContain('노트');
+  });
+
+  it('UI 문구에 기타·조이스틱·게임기 언급이 없다', () => {
+    const all = collectStudyGuideCopy().join('\n');
+    expect(all).not.toMatch(/기타|조이스틱|게임기/);
+    expect(Object.keys(STUDY_GUIDE_COPY)).not.toContain('stopLine');
+    expect(Object.keys(STUDY_GUIDE_COPY)).not.toContain('stopTitle');
   });
 
   it('과장·허위 금지 문구가 없다', () => {

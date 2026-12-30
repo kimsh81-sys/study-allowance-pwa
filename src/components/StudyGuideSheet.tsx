@@ -2,8 +2,8 @@ import { useEffect } from 'react';
 import { STUDY_GUIDE_COPY } from '../lib/studyGuide';
 
 /**
- * 카메라 촬영 안내 시트 — 촬영 구도(책·노트)와 공부 인정 중단 기준(기타·조이스틱)을
- * 짧게 담는다. 라이트 화면과 옵시디언 다크 타이머 양쪽에서 같은 내용을 쓴다.
+ * 카메라 촬영 안내 시트 — 촬영 구도(책·노트)만 짧게 담는다.
+ * 라이트 화면과 옵시디언 다크 타이머 양쪽에서 같은 내용을 쓴다.
  */
 export function StudyGuideSheet({
   open,
@@ -85,21 +85,6 @@ export function StudyGuideSheet({
             </p>
             <p className={`mt-1.5 text-[13px] font-medium leading-relaxed ${dark ? 'text-[#93A69D]' : 'text-subink'}`}>
               {STUDY_GUIDE_COPY.framingDetail}
-            </p>
-          </section>
-
-          <section
-            className={`rounded-2xl px-4 py-4 ${dark ? 'bg-[#241B0E]' : 'bg-warn-soft'}`}
-            data-testid="study-guide-stop"
-          >
-            <h3 className={`text-[13px] font-bold ${dark ? 'text-[#E8B45C]' : 'text-warn-dark'}`}>
-              {STUDY_GUIDE_COPY.stopTitle}
-            </h3>
-            <p
-              className={`mt-1.5 text-[16px] font-bold leading-relaxed ${dark ? 'text-[#F2F5F3]' : 'text-ink'}`}
-              data-testid="study-guide-stop-line"
-            >
-              {STUDY_GUIDE_COPY.stopLine}
             </p>
           </section>
         </div>
