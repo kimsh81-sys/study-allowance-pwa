@@ -162,6 +162,32 @@ study-allowance-pwa/
    - 이벤트 로그 `phase1_metrics_events` (invite_created/redeemed, session_completed, proof_submitted, review_approved/deducted, cap_reached, payout_marked_sent)
    - 뷰 `phase1_weekly_metrics` (가족 × 주), `phase1_kpi_summary` (지표 3종 요약)
 
+### 화면 인증 지속성 집계 — confirmed / pending 재계산용 payload
+
+250ms 샘플 루프가 세션 동안 숫자만 세고, 종료 시 두 비율로만 `confirmed` / `pending` 을 가른다(자녀에게 추가 확인·입력 없음, 미달은 차감·반려가 아니라 확인 대기).
+
+- 기본 임계값 (`src/lib/focusPose.ts`): `MIN_COVERAGE_RATIO = 0.50`, `MIN_FOCUS_RATIO = 0.70`, `MIN_FOCUS_SAMPLES = 4`
+- `coverageRatio = sampledMs / focusDurationMs` — 집중 시간 중 카메라가 실제 얼굴 샘플을 잡은 비율
+- `focusRatio = focusSamples / totalSamples` — 얼굴 없음·경고도 분모에 포함
+- `evaluateFocusVerification(agg, thresholds?)` → `{ verified, bucket: 'confirmed' | 'pending', reason, coverageRatio, focusRatio }`
+- 사유 문구 예: `화면 인증 82% · 커버리지 76%` / `화면 인증 커버리지 부족 (12%)` / `화면 인증 순공 비율 낮음 (45%)` / `화면 인증 샘플 부족 (3개)`
+
+Supabase 후속 마이그레이션에서 종료 RPC가 클라이언트의 `p_confidence_level` 을 그대로 믿지 않고 같은 카운터로 버킷을 다시 계산하도록 아래 필드를 받으면 된다.
+
+| `FocusAggregation` 필드 | 제안 컬럼 | 의미 |
+|---|---|---|
+| `totalSamples` | `focus_total_samples` | 집중 중 판정 루프 전체 샘플 수 (얼굴 없음 포함) |
+| `focusSamples` | `focus_focus_samples` | 순공 판정 샘플 수 |
+| `noFaceSamples` | `focus_no_face_samples` | 얼굴 없음 샘플 수 |
+| `warningSamples` | `focus_warning_samples` | 경고 판정 샘플 수 |
+| `awayCount` | `focus_away_count` | 앱 이탈(`visibilitychange` hidden) 횟수 |
+| `sampledMs` | `focus_sampled_ms` | 카메라 얼굴 샘플 누적 시간(ms) |
+| `focusDurationMs` | `focus_duration_ms` | 집중 phase 순공 시간(ms) |
+| `coverageRatio` | `coverage_ratio` | `sampledMs / focusDurationMs` (0~1) |
+| `focusRatio` | `focus_ratio` | `focusSamples / totalSamples` (0~1) |
+
+종료 시 세션에 `focus_metrics`(위 객체 전체)가 남고, `session_completed` 이벤트 payload에도 `focus_ratio`·`coverage_ratio`·`total_samples`·`focus_samples`·`no_face_samples` 가 기록된다. 영상·랜드마크는 저장·전송하지 않는다.
+
 ---
 
 ## 5. Phase 1 검증 지표 3종

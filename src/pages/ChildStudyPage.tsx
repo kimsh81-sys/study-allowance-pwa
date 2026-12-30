@@ -19,6 +19,7 @@ import { FocusCameraPanel } from '../components/FocusCameraPanel';
 import { SessionCard } from '../components/SessionCard';
 import { calcCapUsage, computeBalance, getTimerPreset, TIMER_PRESETS } from '../lib/points';
 import { formatClock, formatDuration, formatWon } from '../lib/format';
+import { evaluateFocusVerification, makeFocusAggregation, type FocusAggregation } from '../lib/focusPose';
 import type { TimerMode } from '../types/v18';
 
 /** /child/study — 공부 탭 (광고 없음) */
@@ -32,8 +33,8 @@ export function ChildStudyPage() {
   const [screenShare, setScreenShare] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  /** 이번 세션에서 웹캠·AI가 순공을 확인했는지 — 끝나면 화면 인증만으로 자동 적립 */
-  const screenVerifiedRef = useRef(false);
+  /** 이번 세션의 화면 인증 집계 — 250ms 샘플 루프의 숫자 카운터만 쌓는다 (영상 저장 없음) */
+  const focusMetricsRef = useRef<FocusAggregation>(makeFocusAggregation());
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -53,7 +54,7 @@ export function ChildStudyPage() {
   }, [state.timer]);
 
   useEffect(() => {
-    if (!state.timer) screenVerifiedRef.current = false;
+    if (!state.timer) focusMetricsRef.current = makeFocusAggregation();
   }, [state.timer]);
 
   useEffect(() => {
@@ -95,6 +96,10 @@ export function ChildStudyPage() {
     return Math.max(0, Math.min(1, seg / planned));
   })();
 
+  const screenMetricsReset = () => {
+    focusMetricsRef.current = makeFocusAggregation();
+  };
+
   const handleStart = () => {
     if (!rules.lecture_mode_enabled && lectureOn) {
       setLectureOn(false);
@@ -110,7 +115,7 @@ export function ChildStudyPage() {
       },
       Date.now(),
     );
-    screenVerifiedRef.current = false;
+    screenMetricsReset();
     setNow(Date.now());
   };
 
@@ -157,15 +162,19 @@ export function ChildStudyPage() {
     if (!next) stopShare();
   };
 
-  /** '공부 끝내기' — 확인 모달·사진·요약 없이 즉시 종료 + 자동 적립 (화면 인증이면 바로 확정) */
+  /** '공부 끝내기' — 확인 모달·사진·요약 없이 즉시 종료 + 자동 적립.
+   * 클라이언트 불리언 하나가 아니라 화면 인증 집계 숫자(focusMetrics)로 confirmed / pending 을 가른다. */
   const handleFinish = () => {
     const now = Date.now();
     try {
-      finishSessionNow({ screenVerified: screenVerifiedRef.current }, now);
+      const focusDurationMs = timer ? getFocusElapsedMs(timer, now) : 0;
+      const focusMetrics = makeFocusAggregation({ ...focusMetricsRef.current, focusDurationMs });
+      const verification = evaluateFocusVerification(focusMetrics);
+      finishSessionNow({ screenVerified: verification.verified, focusMetrics }, now);
     } catch {
       // 이미 종료된 세션
     }
-    screenVerifiedRef.current = false;
+    screenMetricsReset();
     setNow(now);
   };
 
@@ -425,13 +434,13 @@ export function ChildStudyPage() {
         )}
       </section>
 
-      {/* 화면 인증 — 웹캠 고개 방향 판정 (선택, 타이머는 그대로 동작) */}
+      {/* 화면 인증 — 웹캠 고개 방향 판정 (선택, 타이머는 그대로 동작). 숫자 집계만 받는다 */}
       <FocusCameraPanel
         lectureMode={lectureModeActive}
         focusRunning={!!timer && timer.phase === 'focus' && timer.running}
         sessionActive={!!timer}
-        onScreenVerified={() => {
-          screenVerifiedRef.current = true;
+        onMetricsChange={(agg) => {
+          focusMetricsRef.current = agg;
         }}
       />
     </div>
