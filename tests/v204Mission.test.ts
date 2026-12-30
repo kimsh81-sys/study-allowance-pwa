@@ -35,6 +35,11 @@ const SQUAT_SNAPSHOT_TOKENS = [
   'squat-photo',
 ];
 
+// 레거시 정리: 구버전 기기에 남은 레거시 스쿼트 스냅샷 localStorage 키 2개만 선별 삭제하는
+// 부팅 마이그레이션 모듈은 토큰 검사에서 예외로 둔다. 이 모듈에는 삭제할 키 리터럴 외에
+// 활성 스쿼트 스냅샷 기능 코드가 없어야 하며, 아래 테스트로 따로 고정한다.
+const LEGACY_PURGE_FILE = 'src/lib/purgeLegacySquatSnapshots.ts';
+
 describe('v2.0.5 스쿼트 스냅샷 완전 제거', () => {
   it('squatPhotos 모듈 · 스냅샷 설정 카드 · 그 테스트 파일이 삭제됐다', () => {
     expect(existsSync('src/lib/squatPhotos.ts')).toBe(false);
@@ -42,16 +47,34 @@ describe('v2.0.5 스쿼트 스냅샷 완전 제거', () => {
     expect(existsSync('tests/squatPhotos.test.ts')).toBe(false);
   });
 
-  it('소스 전체에 squatPhotos · 스쿼트 스냅샷 · 스쿼트 사진 참조가 0건이다', () => {
-    const files = sourceFiles('src');
+  it('소스 전체에 squatPhotos · 스쿼트 스냅샷 · 스쿼트 사진 참조가 0건이다 (레거시 키 삭제 모듈 제외)', () => {
+    const files = sourceFiles('src').filter((f) => f !== LEGACY_PURGE_FILE);
     const hits: string[] = [];
     for (const f of files) {
-      const text = read(f);
+      // main.tsx는 부팅 시 레거시 키 삭제 함수를 import·호출하는 두 줄만 예외로 뺀다
+      const text =
+        f === 'src/main.tsx'
+          ? read(f)
+              .split('\n')
+              .filter((line) => !line.includes('purgeLegacySquatSnapshots'))
+              .join('\n')
+          : read(f);
       for (const token of SQUAT_SNAPSHOT_TOKENS) {
         if (text.includes(token)) hits.push(`${f}: ${token}`);
       }
     }
     expect(hits).toEqual([]);
+  });
+
+  it('레거시 키 삭제 모듈은 삭제 대상 키 리터럴 2개만 참조하고 활성 스쿼트 스냅샷 기능 코드가 없다', () => {
+    const purge = read(LEGACY_PURGE_FILE);
+    const purgeCode = stripComments(purge);
+    expect(purgeCode).toContain('study_allowance_squat_photos_v1');
+    expect(purgeCode).toContain('study_allowance_squat_photo_settings_v1');
+    expect(purgeCode).not.toContain('localStorage.clear');
+    expect(purgeCode).not.toContain('getUserMedia');
+    expect(purgeCode).not.toContain('toDataURL');
+    expect(purgeCode).not.toContain('squatPhotos');
   });
 
   it('부모 규칙: 스쿼트 스냅샷 카드/문구 0건, 공부용 저화질 스냅샷 토글은 유지', () => {
