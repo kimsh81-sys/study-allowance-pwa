@@ -65,9 +65,9 @@ function ProviderMark({ id }: { id: SocialProvider['id'] }) {
 }
 
 const PROVIDER_CLASS: Record<SocialProvider['id'], string> = {
-  google: 'bg-[#4285F4] text-white hover:bg-[#3B79DE]',
-  naver: 'bg-[#03C75A] text-white hover:bg-[#02B351]',
-  kakao: 'bg-[#FEE500] text-[#3C1E1E] hover:bg-[#F5DC00]',
+  google: 'border-line bg-white text-ink hover:bg-slate-50',
+  naver: 'border-line bg-white text-ink hover:bg-slate-50',
+  kakao: 'border-line bg-white text-ink hover:bg-slate-50',
 };
 
 /**
@@ -225,7 +225,7 @@ export function WelcomeFlowPage() {
                   key={provider.id}
                   type="button"
                   onClick={() => void handleProvider(provider)}
-                  className={`flex min-h-[56px] w-full items-center justify-center gap-3 rounded-2xl px-5 py-3.5 text-[16px] font-bold transition active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${PROVIDER_CLASS[provider.id]}`}
+                  className={`flex min-h-[56px] w-full items-center justify-center gap-3 rounded-2xl border px-5 py-3.5 text-[16px] font-bold transition active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${PROVIDER_CLASS[provider.id]}`}
                   data-testid={`social-${provider.id}`}
                 >
                   <ProviderMark id={provider.id} />
