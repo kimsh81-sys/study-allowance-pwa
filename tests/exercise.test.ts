@@ -7,6 +7,12 @@ import {
   SQUAT_REPS_PER_REWARD,
   SQUAT_REWARD_OPTIONS,
   accumulateDailyReps,
+  formatSquatMaxDaily,
+  formatSquatProgress,
+  formatSquatRewardRateLabel,
+  formatSquatRewardSubline,
+  formatSquatUnitNote,
+  isZeroSquatReward,
   addSquatSession,
   calcMaxDailyReward,
   calcSquatReward,
@@ -23,7 +29,7 @@ describe('미션용(스쿼트) 보상 계산 — 10개 단위 적립 (10개 미�
   it('9개=0원, 10개=100원, 23개=200원 — 10개 미만은 이월하지 않고 미적립', () => {
     expect(SQUAT_REPS_PER_REWARD).toBe(10);
     expect(DEFAULT_SQUAT_REWARD_PER_10).toBe(100);
-    expect(SQUAT_REWARD_OPTIONS).toEqual([50, 100, 200, 500]);
+    expect(SQUAT_REWARD_OPTIONS).toEqual([0, 50, 100, 200, 500]);
     expect(calcSquatReward(0)).toBe(0);
     expect(calcSquatReward(9)).toBe(0);
     expect(calcSquatReward(10)).toBe(100);
@@ -59,7 +65,9 @@ describe('미션용(스쿼트) 보상 계산 — 10개 단위 적립 (10개 미�
     expect(stepSquatReps(base, 10).reps).toBe(10);
     expect(stepSquatReps({ ...base, reps: 3 }, -10).reps).toBe(0);
     expect(setSquatRewardPer10(base, 500)).toMatchObject({ rewardPer10: 500 });
-    expect(setSquatRewardPer10(base, 0)).toMatchObject({ rewardPer10: 100 });
+    // v2.0.3 — 0원(기록만) 옵션 허용, 음수는 기존 값 유지
+    expect(setSquatRewardPer10(base, 0)).toMatchObject({ rewardPer10: 0 });
+    expect(setSquatRewardPer10(base, -100)).toMatchObject({ rewardPer10: 100 });
     expect(setSquatRewardPer10(base, 999999).rewardPer10).toBe(10000);
   });
 });
@@ -212,5 +220,54 @@ describe('미션용 문구 (v2.0.1): 풀네임 · 세워두기 안내 · 10개 �
     expect(FORBIDDEN_CLAIMS).toContain('이의제기');
     expect(containsForbiddenClaim(copy)).toBe(false);
     expect(copy).not.toMatch(/금감원|정부\s*보증|원천\s*차단|국내\s*저장|자동\s*이체|자동\s*충전|지갑/);
+  });
+});
+
+describe('v2.0.3 미션용 0원(기록만) 옵션 — 계산·표시·하루 상한', () => {
+  it('10개당 보상이 0원이면 횟수를 세어도 적립은 0원이고 하루 상한은 그대로 동작한다', () => {
+    expect(calcSquatReward(10, 0)).toBe(0);
+    expect(calcSquatReward(100, 0)).toBe(0);
+    expect(calcMaxDailyReward(100, 0)).toBe(0);
+    expect(summarizeSquat(100, 0, 100)).toMatchObject({
+      reps: 100,
+      earned: 0,
+      maxDailyReward: 0,
+      capReached: true,
+      repsToCap: 0,
+      doneSets: 10,
+    });
+    expect(summarizeSquat(130, 0, 100)).toMatchObject({ earned: 0, capReached: true, extraReps: 30 });
+    expect(summarizeSquat(50, 0, 100)).toMatchObject({ earned: 0, maxDailyReward: 0, capReached: false, repsToCap: 50 });
+    // 금액이 0원이어도 상한을 200개로 바꾸면 하루 최대 200개
+    expect(summarizeSquat(200, 0, 200)).toMatchObject({ earned: 0, capReached: true, capReps: 200 });
+  });
+
+  it('로컬 상태 해석에서도 0원 설정이 유지된다', () => {
+    const raw = JSON.stringify({ dateKey: '2026-12-30', reps: 40, rewardPer10: 0, dailyCapReps: 150 });
+    expect(parseSquatLocalState(raw, '2026-12-30')).toEqual({
+      dateKey: '2026-12-30',
+      reps: 40,
+      rewardPer10: 0,
+      dailyCapReps: 150,
+    });
+    expect(parseSquatLocalState(raw, '2026-12-31').rewardPer10).toBe(0);
+  });
+
+  it('0원일 때 표시 문구가 자연스럽게 분기된다', () => {
+    const zero = summarizeSquat(30, 0, 100);
+    expect(isZeroSquatReward(0)).toBe(true);
+    expect(isZeroSquatReward(100)).toBe(false);
+    expect(formatSquatRewardSubline(0)).toBe('용돈 없음 · 건강 기록만');
+    expect(formatSquatUnitNote(0)).toBe('기록만 쌓여요');
+    expect(formatSquatProgress(zero, 0)).toBe('30/100개 · 기록만');
+    expect(formatSquatMaxDaily(zero, 0)).toBe('하루 최대 100개 · 용돈 0원 (기록만)');
+    expect(formatSquatRewardRateLabel(0, 100)).toBe('용돈 없음 · 하루 100개');
+    // 100원일 때 기존 표시는 그대로 유지된다
+    const paid = summarizeSquat(30, 100, 100);
+    expect(formatSquatRewardSubline(100)).toBe('10개마다 100원 · 부모 용돈에서 지급');
+    expect(formatSquatUnitNote(100)).toBe('10개 단위로만 적립돼요(10개 미만 미적립)');
+    expect(formatSquatProgress(paid, 100)).toBe('30/100개 · 300/1,000원');
+    expect(formatSquatMaxDaily(paid, 100)).toBe('하루 최대 1,000원');
+    expect(formatSquatRewardRateLabel(100, 100)).toBe('10개당 100원 · 하루 100개');
   });
 });

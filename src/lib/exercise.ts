@@ -1,14 +1,16 @@
-// 미션용(스쿼트) 로컬 기록 · 보상 계산 — v2.0.1
+// 미션용(스쿼트) 로컬 기록 · 보상 계산 — v2.0.3
 // · 10개 단위 적립: Math.floor(reps / 10) * rewardPer10 (10개 미만은 이월 없이 미적립)
 // · 하루 상한 기본 100개 (수정 가능) — 상한까지의 10개 세트만 적립한다
 // · 기본 예시: 10개당 100원 (부모님이 금액 변경 가능 — 영구 약속 아님)
 // · 달리기 없음 — 미션용은 스쿼트만 다룬다
 // · 실제 지급은 부모 확인 후 수동 송금 (앱이 자동으로 돈을 보내지 않는다)
 
+import { formatNumber, formatWon } from './format';
+
 export const SQUAT_REPS_PER_REWARD = 10;
 /** 기본 예시 금액 — 예시값이며 화면에서 바꿀 수 있다 */
 export const DEFAULT_SQUAT_REWARD_PER_10 = 100;
-export const SQUAT_REWARD_OPTIONS = [50, 100, 200, 500] as const;
+export const SQUAT_REWARD_OPTIONS = [0, 50, 100, 200, 500] as const;
 export const SQUAT_MAX_REWARD_PER_10 = 10000;
 
 /** 하루 상한 기본값 — 100개 (사용자가 화면에서 바꿀 수 있다) */
@@ -39,6 +41,17 @@ export const EXERCISE_COPY = {
   manualLead: '직접 눌러 세는 로컬 연습 기록이에요',
   manualNote: '카메라 자동 인식은 아직 준비 중이에요',
   maxDailyLabel: '하루 최대',
+  // v2.0.3 — 0원(기록만) 옵션 · 스쿼트 인증 사진 저장
+  zeroRewardLine: '용돈 없음 · 건강 기록만',
+  zeroUnitNote: '기록만 쌓여요',
+  photoTitle: '스쿼트 인증 사진 저장',
+  photoConsent: '사진 저장 선택 동의',
+  photoConsentOn: '켜짐 · 사진 저장',
+  photoConsentOff: '꺼짐 · 저장 안 함',
+  photoOffNote: '사진 저장을 끄면 오늘 사진을 저장하지 않아요',
+  photoCapture: '사진 찍어 저장',
+  photoSaving: '사진 저장 중…',
+  photoPrivacyNote: '기기 안에만 저장 · 외부로 보내지 않아요 · 마이크·영상 저장 없음',
 } as const;
 
 export interface SquatLocalState {
@@ -60,7 +73,7 @@ function toSafeReps(value: unknown): number {
 
 function toSafeReward(value: unknown, fallback = DEFAULT_SQUAT_REWARD_PER_10): number {
   const n = Number(value);
-  if (!Number.isFinite(n) || n <= 0) return fallback;
+  if (!Number.isFinite(n) || n < 0) return fallback;
   return Math.min(SQUAT_MAX_REWARD_PER_10, Math.floor(n));
 }
 
@@ -202,4 +215,41 @@ export function parseSquatLocalState(
   } catch {
     return base;
   }
+}
+
+/** 0원(기록만) 옵션인지 — 10개당 보상이 0원이면 용돈 적립 없이 기록만 한다 */
+export function isZeroSquatReward(rewardPer10: number): boolean {
+  return toSafeReward(rewardPer10, 0) === 0;
+}
+
+/** 오늘 쌓은 용돈 아래 보조 문구 — 0원이면 '용돈 없음 · 건강 기록만' */
+export function formatSquatRewardSubline(rewardPer10: number): string {
+  return isZeroSquatReward(rewardPer10)
+    ? EXERCISE_COPY.zeroRewardLine
+    : `10개마다 ${formatWon(rewardPer10)} · ${EXERCISE_COPY.rewardSource}`;
+}
+
+/** 10개 단위 안내 — 0원이면 '기록만 쌓여요' */
+export function formatSquatUnitNote(rewardPer10: number): string {
+  return isZeroSquatReward(rewardPer10) ? EXERCISE_COPY.zeroUnitNote : EXERCISE_COPY.unitNote;
+}
+
+/** 오늘 진행도 — 0원이면 '{reps}/{cap}개 · 기록만', 아니면 '{reps}/{cap}개 · {earned}/{max}원' */
+export function formatSquatProgress(summary: SquatSummary, rewardPer10: number): string {
+  if (isZeroSquatReward(rewardPer10)) return `${summary.reps}/${summary.capReps}개 · 기록만`;
+  return `${summary.reps}/${summary.capReps}개 · ${formatNumber(summary.earned)}/${formatNumber(summary.maxDailyReward)}원`;
+}
+
+/** 하루 최대 표시 — 0원이면 '하루 최대 {cap}개 · 용돈 0원 (기록만)' */
+export function formatSquatMaxDaily(summary: SquatSummary, rewardPer10: number): string {
+  return isZeroSquatReward(rewardPer10)
+    ? `하루 최대 ${summary.capReps}개 · 용돈 0원 (기록만)`
+    : `하루 최대 ${formatWon(summary.maxDailyReward)}`;
+}
+
+/** 보상 기준 카드 우측 요약 — 0원이면 '용돈 없음 · 하루 {cap}개' */
+export function formatSquatRewardRateLabel(rewardPer10: number, capReps: number): string {
+  return isZeroSquatReward(rewardPer10)
+    ? `용돈 없음 · 하루 ${capReps}개`
+    : `10개당 ${formatWon(rewardPer10)} · 하루 ${capReps}개`;
 }

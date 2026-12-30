@@ -11,6 +11,12 @@ import {
   SQUAT_MAX_REWARD_PER_10,
   SQUAT_MIN_DAILY_CAP_REPS,
   SQUAT_REWARD_OPTIONS,
+  formatSquatMaxDaily,
+  formatSquatProgress,
+  formatSquatRewardRateLabel,
+  formatSquatRewardSubline,
+  formatSquatUnitNote,
+  isZeroSquatReward,
   normalizeDailyCap,
   parseSquatLocalState,
   setSquatDailyCap,
@@ -19,6 +25,26 @@ import {
   summarizeSquat,
   type SquatLocalState,
 } from '../lib/exercise';
+import {
+  SQUAT_PHOTO_MAX_PER_DAY_OPTIONS,
+  SQUAT_PHOTO_SETTINGS_KEY,
+  SQUAT_PHOTO_STORAGE_KEY,
+  addSquatPhoto,
+  captureSquatPhotoDataUrl,
+  loadSquatPhotoSettings,
+  loadSquatPhotos,
+  parseSquatPhotoSettings,
+  parseSquatPhotos,
+  pruneExpiredSquatPhotos,
+  removeSquatPhoto,
+  saveSquatPhotoSettings,
+  saveSquatPhotos,
+  squatPhotoCompleteLine,
+  squatPhotoPolicyLine,
+  todaySquatPhotos,
+  type SquatPhoto,
+  type SquatPhotoSettings,
+} from '../lib/squatPhotos';
 
 function readLocal(todayKey: string): SquatLocalState {
   try {
@@ -37,15 +63,27 @@ function readLocal(todayKey: string): SquatLocalState {
 }
 
 /**
- * /child/mission — 미션용 (`미션하면 용돈줌`) v2.0.1
+ * /child/mission — 미션용 (`미션하면 용돈줌`) v2.0.3
  * · 스쿼트 10개 단위 적립 (10개 미만 미적립): Math.floor(reps/10) × 10개당 금액
  * · 하루 상한 기본 100개 (수정 가능) — 하루 누적은 자녀 기기 로컬 날짜(YYYY-MM-DD) 기준으로
  *   localStorage에 저장되고, 세션을 나눠 해도 같은 날이면 합산된다.
  * · 상한 도달 시 "오늘은 여기까지" — 추가로 세어도 연습 기록만 남고 적립은 늘지 않는다.
- * · 보상은 10개당 금액(기본 예시 100원, 변경 가능) — 실제 지급은 부모 확인 후 수동 송금.
+ * · 보상은 10개당 금액(기본 예시 100원, 변경 가능 · 0원이면 기록만) — 실제 지급은 부모 확인 후 수동 송금.
+ * · 스쿼트 인증 사진은 별도 선택 동의(기본 켜짐)일 때만 하루 1~2장 기기 내에 저장하고 7일 후 자동 삭제한다.
  */
+function localStore(): Storage | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
 export function ChildMissionPage() {
   const [state, setState] = useState<SquatLocalState>(() => readLocal(toDateKey(new Date())));
+  const [photoSettings, setPhotoSettings] = useState<SquatPhotoSettings>(() => loadSquatPhotoSettings(localStore()));
+  const [photos, setPhotos] = useState<SquatPhoto[]>(() => loadSquatPhotos(localStore(), Date.now()));
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [rewardDraft, setRewardDraft] = useState<string>(() => String(readLocal(toDateKey(new Date())).rewardPer10));
   const [capDraft, setCapDraft] = useState<string>(() => String(readLocal(toDateKey(new Date())).dailyCapReps));
 
@@ -60,9 +98,26 @@ export function ChildMissionPage() {
     }
   }, [state]);
 
+  // 사진 설정·사진 목록을 기기(localStorage)에 저장 — 로드 시 만료된 사진은 정리된다
+  useEffect(() => {
+    saveSquatPhotoSettings(localStore(), photoSettings);
+  }, [photoSettings]);
+
+  useEffect(() => {
+    saveSquatPhotos(localStore(), photos);
+  }, [photos]);
+
   // 다른 탭에서 기록해도 같은 하루 누적을 공유한다
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
+      if (e.key === SQUAT_PHOTO_STORAGE_KEY) {
+        setPhotos(parseSquatPhotos(e.newValue, Date.now()));
+        return;
+      }
+      if (e.key === SQUAT_PHOTO_SETTINGS_KEY) {
+        setPhotoSettings(parseSquatPhotoSettings(e.newValue));
+        return;
+      }
       if (e.key !== EXERCISE_LOCAL_STORAGE_KEY) return;
       const key = toDateKey(new Date());
       const next = parseSquatLocalState(e.newValue, key);
@@ -79,12 +134,34 @@ export function ChildMissionPage() {
     const syncToday = () => {
       const key = toDateKey(new Date());
       setState((prev) => (prev.dateKey === key ? prev : parseSquatLocalState(null, key, prev.rewardPer10, prev.dailyCapReps)));
+      setPhotos((prev) => pruneExpiredSquatPhotos(prev, Date.now()));
     };
     document.addEventListener('visibilitychange', syncToday);
     return () => document.removeEventListener('visibilitychange', syncToday);
   }, []);
 
   const summary = summarizeSquat(state.reps, state.rewardPer10, state.dailyCapReps);
+  const todayKey = toDateKey(new Date());
+  const todayPhotoList = todaySquatPhotos(photos, todayKey);
+  const photoCount = todayPhotoList.length;
+  const photoAtLimit = photoCount >= photoSettings.maxPerDay;
+  const photoCompleteCount = Math.min(photoCount, photoSettings.maxPerDay);
+
+  const handleCapturePhoto = async () => {
+    if (!photoSettings.enabled || photoAtLimit || photoBusy) return;
+    setPhotoBusy(true);
+    try {
+      const now = Date.now();
+      const key = toDateKey(new Date(now));
+      const dataUrl = await captureSquatPhotoDataUrl(key, now);
+      if (!dataUrl) return;
+      setPhotos((prev) => addSquatPhoto(prev, { dateKey: key, dataUrl, now }, photoSettings.maxPerDay).photos);
+    } finally {
+      setPhotoBusy(false);
+    }
+  };
+
+  const handleDeletePhoto = (id: string) => setPhotos((prev) => removeSquatPhoto(prev, id));
 
   /** 최신 저장값(다른 탭 기록 포함)을 기준으로 오늘 상태를 갱신한다 */
   const applyToday = (fn: (base: SquatLocalState) => SquatLocalState) => {
@@ -119,7 +196,7 @@ export function ChildMissionPage() {
   const handleRewardDraft = (raw: string) => {
     setRewardDraft(raw);
     const n = Number(raw);
-    if (raw.trim() !== '' && Number.isFinite(n) && n > 0) {
+    if (raw.trim() !== '' && Number.isFinite(n) && n >= 0) {
       applyToday((prev) => setSquatRewardPer10(prev, Math.min(SQUAT_MAX_REWARD_PER_10, Math.round(n))));
     }
   };
@@ -173,17 +250,25 @@ export function ChildMissionPage() {
           </span>
           <span className="text-[26px] font-extrabold tracking-[-0.02em] text-ink">원</span>
         </div>
-        <p className="mt-3 text-[14px] font-semibold text-subink">
-          <span className="num">10개마다 {formatWon(state.rewardPer10)}</span> · {EXERCISE_COPY.rewardSource}
+        <p className="mt-3 text-[14px] font-semibold text-subink" data-testid="squat-reward-subline">
+          {formatSquatRewardSubline(state.rewardPer10)}
         </p>
         <p className="mt-1 text-[13px] font-medium text-muted" data-testid="squat-unit-note">
-          {EXERCISE_COPY.unitNote}
+          {formatSquatUnitNote(state.rewardPer10)}
         </p>
         <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-mint-soft px-3.5 py-1.5 text-[13px] font-bold text-mint-dark">
-          <span>{EXERCISE_COPY.maxDailyLabel}</span>
-          <span className="num text-[15px]" data-testid="squat-max-daily">
-            {formatWon(summary.maxDailyReward)}
-          </span>
+          {isZeroSquatReward(state.rewardPer10) ? (
+            <span className="num text-[15px]" data-testid="squat-max-daily">
+              {formatSquatMaxDaily(summary, state.rewardPer10)}
+            </span>
+          ) : (
+            <>
+              <span>{EXERCISE_COPY.maxDailyLabel}</span>
+              <span className="num text-[15px]" data-testid="squat-max-daily">
+                {formatWon(summary.maxDailyReward)}
+              </span>
+            </>
+          )}
         </p>
       </section>
 
@@ -192,7 +277,7 @@ export function ChildMissionPage() {
         <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
           <h2 className="section-title">오늘 진행도</h2>
           <span className="num text-[14px] font-extrabold text-ink" data-testid="squat-progress">
-            {summary.reps}/{summary.capReps}개 · {formatNumber(summary.earned)}/{formatNumber(summary.maxDailyReward)}원
+            {formatSquatProgress(summary, state.rewardPer10)}
           </span>
         </div>
         <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-100">
@@ -205,9 +290,15 @@ export function ChildMissionPage() {
           <div className="mt-3.5 rounded-2xl bg-warn-soft px-4 py-3" data-testid="squat-cap-reached">
             <p className="text-[15px] font-extrabold text-warn-dark">{EXERCISE_COPY.capReached}</p>
             <p className="mt-1 text-[13px] font-medium leading-relaxed text-subink">
-              {EXERCISE_COPY.capReachedNote}
+              {isZeroSquatReward(state.rewardPer10)
+                ? '하루 상한을 채웠어요. 더 세어도 연습 기록만 남아요.'
+                : EXERCISE_COPY.capReachedNote}
             </p>
           </div>
+        ) : isZeroSquatReward(state.rewardPer10) ? (
+          <p className="mt-3 text-[13px] font-medium text-muted">
+            하루 상한까지 <span className="num font-bold text-subink">{summary.repsToCap}개</span> 남았어요 · 기록만 쌓여요
+          </p>
         ) : (
           <p className="mt-3 text-[13px] font-medium text-muted">
             하루 상한까지 <span className="num font-bold text-subink">{summary.repsToCap}개</span> 남았어요 · 다음{' '}
@@ -287,17 +378,134 @@ export function ChildMissionPage() {
         </div>
       </section>
 
+      {/* 스쿼트 인증 사진 저장 — 선택 동의 · 하루 1~2장 · 기기 내 저장 · 7일 자동 삭제 */}
+      <section className="card card-pad" data-testid="squat-photo-card">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="section-title">{EXERCISE_COPY.photoTitle}</h2>
+            <p className="mt-1 text-[12px] font-semibold text-mint-dark" data-testid="squat-photo-consent-state">
+              선택 동의 · {photoSettings.enabled ? EXERCISE_COPY.photoConsentOn : EXERCISE_COPY.photoConsentOff}
+            </p>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={photoSettings.enabled}
+            aria-label={EXERCISE_COPY.photoConsent}
+            onClick={() => setPhotoSettings((prev) => ({ ...prev, enabled: !prev.enabled }))}
+            data-testid="squat-photo-toggle"
+            className={`relative h-[30px] w-[52px] shrink-0 rounded-full transition ${
+              photoSettings.enabled ? 'bg-[#0B6B50]' : 'bg-slate-200'
+            }`}
+          >
+            <span
+              aria-hidden="true"
+              className={`absolute top-[3px] h-6 w-6 rounded-full bg-white shadow transition-all ${
+                photoSettings.enabled ? 'left-[25px]' : 'left-[3px]'
+              }`}
+            />
+          </button>
+        </div>
+
+        <div className="mt-3.5 flex items-center justify-between gap-2">
+          <span className="text-[13px] font-semibold text-subink">하루 저장 매수</span>
+          <div className="flex items-center gap-1.5" role="group" aria-label="하루 저장 매수">
+            {SQUAT_PHOTO_MAX_PER_DAY_OPTIONS.map((opt) => {
+              const active = photoSettings.maxPerDay === opt;
+              return (
+                <button
+                  key={opt}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setPhotoSettings((prev) => ({ ...prev, maxPerDay: opt }))}
+                  data-testid={`squat-photo-max-${opt}`}
+                  className={`num min-h-[40px] min-w-[64px] rounded-full border px-3 text-[13px] font-bold transition ${
+                    active
+                      ? 'pill-active border-transparent shadow-mint'
+                      : 'border-line bg-white text-subink hover:bg-slate-50'
+                  }`}
+                >
+                  {opt}장
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <p className="mt-2.5 text-[12px] font-medium leading-relaxed text-muted" data-testid="squat-photo-policy">
+          {squatPhotoPolicyLine(photoSettings.maxPerDay)}
+        </p>
+
+        {photoSettings.enabled ? (
+          <>
+            <button
+              type="button"
+              onClick={handleCapturePhoto}
+              disabled={photoAtLimit || photoBusy}
+              data-testid="squat-photo-capture"
+              className={`mt-3.5 flex min-h-[48px] w-full items-center justify-center rounded-2xl px-4 text-[14px] font-bold transition ${
+                photoAtLimit || photoBusy
+                  ? 'bg-slate-100 text-muted'
+                  : 'cta-emerald shadow-mint active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50'
+              }`}
+            >
+              {photoBusy ? EXERCISE_COPY.photoSaving : EXERCISE_COPY.photoCapture}
+            </button>
+            {photoAtLimit && (
+              <p
+                className="mt-2 rounded-2xl bg-mint-soft px-3.5 py-2.5 text-center text-[13px] font-bold text-mint-dark"
+                data-testid="squat-photo-complete"
+              >
+                {squatPhotoCompleteLine(photoCompleteCount, photoSettings.maxPerDay)}
+              </p>
+            )}
+          </>
+        ) : (
+          <p
+            className="mt-3.5 rounded-2xl bg-slate-50 px-4 py-3 text-[13px] font-medium text-muted"
+            data-testid="squat-photo-off-note"
+          >
+            {EXERCISE_COPY.photoOffNote}
+          </p>
+        )}
+
+        {todayPhotoList.length > 0 && (
+          <ul className="mt-3 grid grid-cols-2 gap-2.5" data-testid="squat-photo-list">
+            {todayPhotoList.map((photo) => (
+              <li
+                key={photo.id}
+                className="relative overflow-hidden rounded-2xl border border-line bg-slate-50"
+                data-testid="squat-photo-item"
+              >
+                <img src={photo.dataUrl} alt="스쿼트 인증 사진" className="aspect-[4/5] w-full object-cover" />
+                <button
+                  type="button"
+                  onClick={() => handleDeletePhoto(photo.id)}
+                  aria-label="사진 삭제"
+                  data-testid="squat-photo-delete"
+                  className="absolute right-1.5 top-1.5 flex h-8 w-8 items-center justify-center rounded-full bg-ink/70 text-[15px] font-bold text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
+                >
+                  ×
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <p className="mt-3 text-[12px] font-medium leading-relaxed text-muted">{EXERCISE_COPY.photoPrivacyNote}</p>
+      </section>
+
       {/* 보상 기준 · 하루 상한 — 바꾸는 즉시 하루 최대 금액이 실시간으로 바뀐다 */}
       <section className="card card-pad">
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="section-title">보상 기준</h2>
-          <span className="num text-[13px] font-semibold text-muted">
-            10개당 {formatWon(state.rewardPer10)} · 하루 {state.dailyCapReps}개
+          <span className="num text-[13px] font-semibold text-muted" data-testid="squat-reward-rate">
+            {formatSquatRewardRateLabel(state.rewardPer10, state.dailyCapReps)}
           </span>
         </div>
         <p className="mt-1.5 text-[13px] font-medium text-muted">{EXERCISE_COPY.ruleLead}</p>
 
-        <div className="mt-4 grid grid-cols-4 gap-2" role="group" aria-label="10개당 보상 금액">
+        <div className="mt-4 grid grid-cols-5 gap-1.5" role="group" aria-label="10개당 보상 금액">
           {SQUAT_REWARD_OPTIONS.map((opt) => {
             const active = state.rewardPer10 === opt;
             return (
@@ -307,13 +515,22 @@ export function ChildMissionPage() {
                 aria-pressed={active}
                 onClick={() => chooseReward(opt)}
                 data-testid={`reward-${opt}`}
-                className={`num min-h-[48px] rounded-full border px-2 text-[14px] font-bold transition ${
+                className={`num min-h-[52px] rounded-full border px-1 text-[13px] font-bold transition ${
+                  opt === 0 ? 'flex flex-col items-center justify-center leading-tight' : ''
+                } ${
                   active
                     ? 'pill-active border-transparent shadow-mint'
                     : 'border-line bg-white text-subink hover:bg-slate-50'
                 }`}
               >
-                {opt}원
+                {opt === 0 ? (
+                  <>
+                    <span>0원</span>
+                    <span className="mt-0.5 text-[10px] font-semibold opacity-75">기록만</span>
+                  </>
+                ) : (
+                  `${opt}원`
+                )}
               </button>
             );
           })}
@@ -328,7 +545,7 @@ export function ChildMissionPage() {
               id="squat-reward"
               type="number"
               inputMode="numeric"
-              min={10}
+              min={0}
               max={SQUAT_MAX_REWARD_PER_10}
               step={10}
               value={rewardDraft}
@@ -406,6 +623,9 @@ export function ChildMissionPage() {
             <span className="num text-[24px] font-extrabold leading-none tracking-[-0.02em] text-mint-dark">
               {formatWon(summary.maxDailyReward)}
             </span>
+            {isZeroSquatReward(state.rewardPer10) && (
+              <span className="text-[12px] font-semibold text-muted">(기록만)</span>
+            )}
           </p>
         </div>
       </section>
