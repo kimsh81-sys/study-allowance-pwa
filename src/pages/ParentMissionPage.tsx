@@ -25,12 +25,10 @@ function localStore(): Storage | null {
 }
 
 /**
- * /parent/mission — 부모 `미션용` (v2.0.4)
- * · 자녀 `미션용`(/child/mission)과 같은 스쿼트 자세 판독기 패널(SquatPosturePanel) 레이아웃을 쓴다.
+ * /parent/mission — 부모 `미션용` (v2.0.5)
+ * · 자녀 `미션용`(/child/mission)과 같은 스쿼트 자세 판독기 패널(SquatPosturePanel)을 쓴다.
  * · 보상 규칙: 10개당 10P · 하루 최대 100P(100개) — 앱 응원 포인트(현금 아님).
  *   자녀 용돈 정산과 별도의 포인트이며 부모 기기 localStorage에만 저장한다.
- * · 부모 미션은 사진을 절대 찍거나 저장하지 않는다 — 스냅샷 저장 호출·썸네일·토글 없음.
- *   (스쿼트 스냅샷 설정과 자녀 스냅샷 미리보기는 부모 `규칙` 화면에서만 다룬다.)
  */
 export function ParentMissionPage() {
   const [state, setState] = useState<ParentSquatState>(() =>
@@ -143,7 +141,7 @@ export function ParentMissionPage() {
         </div>
       </section>
 
-      {/* 스쿼트 자세 판독기 — 자녀 미션용과 같은 패널, 부모는 사진을 찍거나 저장하지 않는다 */}
+      {/* 스쿼트 자세 판독기 — 자녀 미션용과 같은 패널 */}
       <SquatPosturePanel
         prefix="parent-squat"
         reps={summary.reps}
@@ -168,15 +166,6 @@ export function ParentMissionPage() {
         onReset={reset}
       />
 
-      <div className="space-y-1 px-2 pb-1 text-center">
-        <p className="text-[12px] font-medium leading-relaxed text-muted" data-testid="parent-squat-no-photo-note">
-          {copy.photoNote}
-        </p>
-        <p className="text-[12px] font-medium leading-relaxed text-muted" data-testid="parent-squat-honest-note">
-          {copy.honestNote}
-        </p>
-        <p className="text-[12px] font-medium leading-relaxed text-muted">{copy.localNote}</p>
-      </div>
     </div>
   );
 }

@@ -2,11 +2,6 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error -- @types/node 미설치(번들 의존성 없음). 테스트 런타임(vitest/node)에는 Node 내장 모듈이 있다
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { EXERCISE_COPY } from '../src/lib/exercise';
-import {
-  DEFAULT_SQUAT_PHOTO_MAX_PER_DAY,
-  SQUAT_PHOTO_MAX_PER_DAY_OPTIONS,
-  SQUAT_SNAPSHOT_COPY,
-} from '../src/lib/squatPhotos';
 import { PARENT_SQUAT_POINTS_COPY } from '../src/lib/parentSquatPoints';
 
 const read = (path: string): string => readFileSync(path, 'utf8');
@@ -24,49 +19,84 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-describe('v2.0.4 자녀 미션용 — 사진 설정/저장 카드 전면 제거 · 조용한 스냅샷만', () => {
-  const child = read('src/pages/ChildMissionPage.tsx');
+const SQUAT_SNAPSHOT_TOKENS = [
+  'squatPhotos',
+  'SquatPhoto',
+  'SquatSnapshot',
+  'squat_photos',
+  'squat_photo',
+  'shouldAutoCaptureSquatSnapshot',
+  'captureSquatPhotoDataUrl',
+  'addSquatPhoto',
+  'saveSquatPhotos',
+  'loadSquatPhotos',
+  '스쿼트 스냅샷',
+  'squat-snapshot',
+  'squat-photo',
+];
 
-  it('자녀 화면에 사진 카드·선택 동의 토글·1장/2장 선택·찍어 저장 버튼·썸네일/삭제 UI가 없다', () => {
+describe('v2.0.5 스쿼트 스냅샷 완전 제거', () => {
+  it('squatPhotos 모듈 · 스냅샷 설정 카드 · 그 테스트 파일이 삭제됐다', () => {
+    expect(existsSync('src/lib/squatPhotos.ts')).toBe(false);
+    expect(existsSync('src/components/SquatSnapshotSettingCard.tsx')).toBe(false);
+    expect(existsSync('tests/squatPhotos.test.ts')).toBe(false);
+  });
+
+  it('소스 전체에 squatPhotos · 스쿼트 스냅샷 · 스쿼트 사진 참조가 0건이다', () => {
+    const files = sourceFiles('src');
+    const hits: string[] = [];
+    for (const f of files) {
+      const text = read(f);
+      for (const token of SQUAT_SNAPSHOT_TOKENS) {
+        if (text.includes(token)) hits.push(`${f}: ${token}`);
+      }
+    }
+    expect(hits).toEqual([]);
+  });
+
+  it('부모 규칙: 스쿼트 스냅샷 카드/문구 0건, 공부용 저화질 스냅샷 토글은 유지', () => {
+    const rules = read('src/pages/ParentRulesPage.tsx');
+    expect(rules).not.toContain('SquatSnapshotSettingCard');
+    expect(rules).not.toContain('스쿼트 스냅샷');
+    expect(rules).not.toContain('squat-snapshot');
+    // 기존 공부 랜덤 스냅샷 설정은 그대로
+    expect(rules).toContain('testId="rule-snapshot-toggle"');
+    expect(rules).toContain('저화질 스냅샷');
+    expect(rules).toContain('저화질 스냅샷 (선택 동의)');
+  });
+
+  it('자녀 미션용: 스냅샷 자동 저장 로직 제거 · 사진 설정/저장 UI 0건 · 화면 문구에 사진/스냅샷 없음', () => {
+    const child = read('src/pages/ChildMissionPage.tsx');
     for (const banned of [
+      ...SQUAT_SNAPSHOT_TOKENS,
       'squat-photo-card',
       'squat-photo-toggle',
-      'squat-photo-max-',
       'squat-photo-capture',
       'squat-photo-list',
-      'squat-photo-item',
       'squat-photo-delete',
-      'squat-photo-policy',
-      'squat-photo-complete',
-      'squat-photo-consent-state',
-      'squat-photo-off-note',
       '스쿼트 인증 사진 저장',
       '사진 찍어 저장',
       '선택 동의',
       '하루 저장 매수',
-      'photoSettings',
-      'setPhotoSettings',
-      'handleCapturePhoto',
-      'handleDeletePhoto',
+      'captureSquatPhotoDataUrl',
+      'addSquatPhoto',
+      'saveSquatPhotos',
+      'shouldAutoCaptureSquatSnapshot',
     ]) {
       expect(child, `자녀 미션용에 남으면 안 되는 것: ${banned}`).not.toContain(banned);
     }
     expect(child).not.toContain('<img');
     expect(child).not.toContain('type="file"');
     expect(child).not.toContain('role="switch"');
+    const visible = stripComments(child);
+    expect(visible).not.toContain('스냅샷');
+    expect(visible).not.toContain('사진');
+    expect(visible).not.toContain('로컬 기록');
+    expect(visible).not.toContain('카메라 자동 인식은 아직');
   });
 
-  it('부모 설정이 ON일 때만 자녀 스쿼트 세트에서 조용히 스냅샷을 남긴다 (버튼·안내 없음)', () => {
-    expect(child).toContain('shouldAutoCaptureSquatSnapshot');
-    expect(child).toContain('captureSquatPhotoDataUrl');
-    expect(child).toContain('addSquatPhoto');
-    expect(child).toContain('saveSquatPhotos');
-    expect(child).toContain('loadSquatPhotoSettings');
-    // 안내 문구로 스냅샷을 알리지 않는다 — 자녀에게는 보이는 문구 자체가 없다
-    expect(stripComments(child)).not.toContain('스냅샷');
-  });
-
-  it('기존 자녀 기능은 그대로다: 0원(기록만) 옵션 · 하루 상한 · 직접 입력 · 심부름 준비 중 · 공유 자세 판독기', () => {
+  it('자녀 미션용의 v2.0.4 기능은 그대로다: 0원(기록만) · 하루 상한 · 직접 입력 · 심부름 준비 중 · 공유 자세 판독기', () => {
+    const child = read('src/pages/ChildMissionPage.tsx');
     expect(child).toContain('SquatPosturePanel');
     expect(child).toContain('data-testid="squat-progress-card"');
     expect(child).toContain('data-testid="squat-earned"');
@@ -79,21 +109,12 @@ describe('v2.0.4 자녀 미션용 — 사진 설정/저장 카드 전면 제거 
     expect(child).toContain('기록만');
     expect(child).toContain('formatSquatMaxDaily');
     expect(child).toContain('isZeroSquatReward');
-  });
-
-  it('EXERCISE_COPY 에서 스쿼트 인증 사진 문구가 사라졌다', () => {
-    const copy = EXERCISE_COPY as Record<string, string>;
-    expect(copy.photoTitle).toBeUndefined();
-    expect(copy.photoConsent).toBeUndefined();
-    expect(copy.photoCapture).toBeUndefined();
-    expect(copy.photoPrivacyNote).toBeUndefined();
-    expect(Object.values(copy).join('\n')).not.toContain('인증 사진');
-    expect(Object.values(copy).join('\n')).not.toContain('사진 찍어 저장');
+    expect(child).toContain('EXERCISE_COPY.localNote');
   });
 });
 
-describe('v2.0.4 부모 미션용 (/parent/mission) — 10개당 10P · 하루 최대 100P · 사진 미저장', () => {
-  it('부모 미션용 화면이 생겼고 라우트 · 부모 5탭에 연결됐다', () => {
+describe('v2.0.5 부모 미션용 (/parent/mission) — 10개당 10P · 하루 최대 100P · 사진 미저장', () => {
+  it('라우트 · 부모 5탭에 연결돼 있다', () => {
     expect(existsSync('src/pages/ParentMissionPage.tsx')).toBe(true);
     const app = read('src/App.tsx');
     expect(app).toContain("import { ParentMissionPage } from './pages/ParentMissionPage'");
@@ -109,30 +130,18 @@ describe('v2.0.4 부모 미션용 (/parent/mission) — 10개당 10P · 하루 �
     expect(parent).toContain('GongbuyongMascot');
     expect(parent).toContain('오늘의 미션');
     expect(parent).toContain('스쿼트');
-    // 자세 판독기 안내 박스는 공유 패널이 EXERCISE_COPY.setupCue 로 그린다
-    const panel = read('src/components/SquatPosturePanel.tsx');
-    expect(panel).toContain('EXERCISE_COPY.setupCue');
-    expect(panel).toContain('aria-label="스쿼트 자세 판독기"');
-    expect(panel).toContain('data-testid={t(\'posture-panel\')}');
-    // 패널 스스로는 사진을 찍거나 저장하지 않는다
-    expect(panel).not.toContain('squatPhotos');
-    expect(panel).not.toContain('getUserMedia');
-    expect(panel).not.toContain('<img');
   });
 
-  it('부모 보상 규칙: 10개당 10P · 하루 최대 100P (100개) · 앱 응원 포인트(현금 아님) · +1/+10/-10/초기화', () => {
+  it('부모 보상 규칙: 10개당 10P · 하루 최대 100P (100개) · 짧은 응원 포인트 배지 · +1/+10/-10/초기화', () => {
     expect(PARENT_SQUAT_POINTS_COPY.rule).toBe('10개당 10P · 하루 최대 100P (100개)');
-    expect(PARENT_SQUAT_POINTS_COPY.badge).toBe('앱 응원 포인트 · 현금 아님');
-    expect(PARENT_SQUAT_POINTS_COPY.honestNote).toBe('자녀 용돈 정산과 별도의 앱 응원 포인트예요.');
+    expect(PARENT_SQUAT_POINTS_COPY.badge).toBe('응원 포인트');
     expect(PARENT_SQUAT_POINTS_COPY.addOneLabel).toBe('+1개 기록');
     expect(PARENT_SQUAT_POINTS_COPY.addLabel).toBe('+10개 기록');
     expect(PARENT_SQUAT_POINTS_COPY.minusLabel).toBe('-10개');
     expect(PARENT_SQUAT_POINTS_COPY.resetLabel).toBe('초기화');
     expect(PARENT_SQUAT_POINTS_COPY.capReached).toBe('오늘 포인트 적립 완료 · 100/100P');
-    expect(PARENT_SQUAT_POINTS_COPY.photoNote).toContain('사진을 찍거나 저장하지 않');
     expect(parent).toContain('copy.rule');
     expect(parent).toContain('copy.badge');
-    expect(parent).toContain('copy.honestNote');
     expect(parent).toContain('parentSquatProgressLine(summary)');
     expect(parent).toContain('copy.totalLabel');
     expect(parent).toContain('copy.capReached');
@@ -148,15 +157,9 @@ describe('v2.0.4 부모 미션용 (/parent/mission) — 10개당 10P · 하루 �
     expect(parent).toContain('addTenDisabled={atCap}');
   });
 
-  it('부모 미션은 사진을 절대 찍거나 저장하지 않는다 (스냅샷 호출·썸네일·토글 없음)', () => {
+  it('부모 미션은 사진을 찍거나 저장하지 않고, 사족 문구도 없다', () => {
     for (const banned of [
-      'squatPhotos',
-      'captureSquatPhotoDataUrl',
-      'addSquatPhoto',
-      'saveSquatPhotos',
-      'loadSquatPhotos',
-      'squat-photo',
-      'squat-snapshot',
+      ...SQUAT_SNAPSHOT_TOKENS,
       'getUserMedia',
       'type="file"',
       'role="switch"',
@@ -166,62 +169,102 @@ describe('v2.0.4 부모 미션용 (/parent/mission) — 10개당 10P · 하루 �
       expect(parent, `부모 미션용에 있으면 안 되는 것: ${banned}`).not.toContain(banned);
     }
     expect(parent).not.toContain('<img');
-    // 사진을 찍지 않는다는 짧은 한 줄만 남긴다
-    expect(parent).toContain('photoNote');
+    const visible = stripComments(parent);
+    for (const banned of ['사진', '현금 아님', '로컬 기록', '별도의 앱 응원', '준비 중']) {
+      expect(visible, `부모 미션용 화면 문구에 남으면 안 되는 것: ${banned}`).not.toContain(banned);
+    }
   });
 });
 
-describe('v2.0.4 부모 규칙 — 스쿼트 스냅샷 남기기 설정(ON/OFF · 1장/2장 · 7일 자동 삭제)', () => {
-  const card = read('src/components/SquatSnapshotSettingCard.tsx');
+describe('v2.0.5 공유 자세 판독기 패널 (SquatPosturePanel) — 온디바이스 카메라 + 접힌 수동 기록', () => {
+  const panel = read('src/components/SquatPosturePanel.tsx');
 
-  it('ON/OFF 토글 · 하루 1장/2장(기본 2장) · 7일 자동 삭제 안내 · 자녀 스쿼트 전용 표시', () => {
-    expect(SQUAT_SNAPSHOT_COPY.title).toBe('스쿼트 스냅샷 남기기');
-    expect(SQUAT_SNAPSHOT_COPY.note).toBe('기기 내 저장 · 촬영 후 7일 자동 삭제 · 마이크·영상 저장 없음');
-    expect(SQUAT_SNAPSHOT_COPY.scopeNote).toBe('자녀 스쿼트에만 적용 · 부모 미션은 사진 안 찍음');
-    expect(SQUAT_PHOTO_MAX_PER_DAY_OPTIONS).toEqual([1, 2]);
-    expect(DEFAULT_SQUAT_PHOTO_MAX_PER_DAY).toBe(2);
-
-    expect(card).toContain('role="switch"');
-    expect(card).toContain('aria-checked={settings.enabled}');
-    expect(card).toContain('data-testid="squat-snapshot-toggle"');
-    expect(card).toContain('SQUAT_PHOTO_MAX_PER_DAY_OPTIONS.map');
-    expect(card).toContain('data-testid={`squat-snapshot-max-${opt}`}');
-    expect(card).toContain('{opt}장');
-    expect(card).toContain('copy.note');
-    expect(card).toContain('copy.scopeNote');
-    expect(card).toContain('copy.on');
-    expect(card).toContain('copy.off');
-    expect(card).toContain('saveSquatPhotoSettings');
-    expect(card).not.toContain('captureSquatPhotoDataUrl');
-    expect(card).not.toContain('getUserMedia');
+  it('카메라 OFF: 카메라 켜고 스쿼트 시작 버튼 · 한 줄 구도 안내 · 사족 문구 없음', () => {
+    expect(panel).toContain('EXERCISE_COPY.setupCue');
+    expect(panel).toContain('EXERCISE_COPY.cameraStart');
+    expect(panel).toContain('EXERCISE_COPY.cameraStop');
+    expect(panel).toContain('EXERCISE_COPY.manualToggle');
+    expect(panel).toContain("t('camera-start')");
+    expect(panel).toContain("t('camera-stop')");
+    expect(panel).toContain('aria-label="스쿼트 자세 판독기"');
+    expect(panel).toContain("t('posture-panel')");
+    const visible = stripComments(panel);
+    for (const banned of [
+      '기기 안에서만',
+      '사진·영상 저장',
+      '사진',
+      '영상 저장',
+      '직접 눌러 세는',
+      '카메라 자동 인식은 아직',
+      '준비 중',
+      '현금 아님',
+    ]) {
+      expect(visible, `패널 문구에 남으면 안 되는 것: ${banned}`).not.toContain(banned);
+    }
   });
 
-  it('저장된 자녀 스쿼트 스냅샷 오늘 1~2장 미리보기와 개별 삭제는 부모 규칙 카드에서만 한다', () => {
-    expect(card).toContain('todaySquatPhotos');
-    expect(card).toContain('data-testid="child-squat-snapshot-list"');
-    expect(card).toContain('data-testid="child-squat-snapshot-item"');
-    expect(card).toContain('data-testid="child-squat-snapshot-delete"');
-    expect(card).toContain('removeSquatPhoto');
-    const rules = read('src/pages/ParentRulesPage.tsx');
-    expect(rules).toContain("import { SquatSnapshotSettingCard } from '../components/SquatSnapshotSettingCard'");
-    expect(rules).toContain('<SquatSnapshotSettingCard />');
-    // 기존 공부 랜덤 스냅샷 설정은 그대로다
-    expect(rules).toContain('testId="rule-snapshot-toggle"');
-    expect(rules).toContain('저화질 스냅샷');
+  it('카메라 ON: 미러 비디오(playsInline muted autoPlay) + 스켈레톤 캔버스 + 상태/각도/카운트 배지 + 카메라 끄기', () => {
+    expect(panel).toContain('useSquatPoseCamera');
+    expect(panel).toContain("t('camera-video')");
+    expect(panel).toContain('playsInline');
+    expect(panel).toContain('muted');
+    expect(panel).toContain('autoPlay');
+    expect(panel).toContain('scale-x-[-1]');
+    expect(panel).toContain('<canvas');
+    expect(panel).toContain("t('pose-status')");
+    expect(panel).toContain("t('pose-angle')");
+    expect(panel).toContain("t('pose-count')");
+    expect(panel).toContain("t('camera-error')");
+    expect(panel).toContain('SQUAT_POSE_COPY.count');
+    expect(panel).toContain('camera.countTick');
+  });
+
+  it('수동 기록은 접힌 details 안의 +1개 / +10개 (+되돌리기 / 초기화) 뿐이다', () => {
+    expect(panel).toContain('<details');
+    expect(panel).toContain('<summary');
+    expect(panel).toContain("t('manual-toggle')");
+    expect(panel).toContain("t('plus-1')");
+    expect(panel).toContain("t('plus-10')");
+    expect(panel).toContain("t('minus')");
+    expect(panel).toContain("t('reset')");
+    expect(panel).toContain("t('posture-reps')");
+    expect(panel).toContain('recordedLabel');
+  });
+
+  it('패널은 사진·스냅샷·localStorage 저장이 없다', () => {
+    expect(panel).not.toContain('squatPhotos');
+    expect(panel).not.toContain('<img');
+    expect(panel).not.toContain('getUserMedia');
+    expect(panel).not.toContain('localStorage');
+    expect(panel).not.toContain('toDataURL');
   });
 });
 
-describe('v2.0.4 부모 정산서 — 부모 스쿼트 응원 포인트 카드 이전', () => {
-  it('정산서에서 ParentSquatPointsCard 를 제거했고 컴포넌트 파일도 없다', () => {
-    const review = read('src/pages/ParentReviewPage.tsx');
-    expect(review).not.toContain('ParentSquatPointsCard');
-    expect(review).not.toContain('parent-squat');
-    expect(review).not.toContain('부모 스쿼트 응원 포인트');
-    expect(existsSync('src/components/ParentSquatPointsCard.tsx')).toBe(false);
+describe('v2.0.5 스쿼트 카메라 훅 (useSquatPoseCamera)', () => {
+  const hook = read('src/lib/useSquatPoseCamera.ts');
+
+  it(' getUserMedia(audio:false) → PoseLandmarker 판독 → 카운트 시 onCount 호출, 저장·전송 없음', () => {
+    expect(hook).toContain('getUserMedia');
+    expect(hook).toContain('audio: false');
+    expect(hook).toContain('loadSquatPoseLandmarker');
+    expect(hook).toContain('evaluateSquatFrame');
+    expect(hook).toContain('onCountRef.current()');
+    expect(hook).toContain('getTracks().forEach((t) => t.stop())');
+    // 판독 결과를 저장하거나 외부로 보내지 않는다
+    expect(hook).not.toContain('localStorage');
+    expect(hook).not.toContain('toDataURL');
+    expect(hook).not.toContain('indexedDB');
+    expect(hook).not.toContain('fetch(');
+    expect(hook).not.toContain('XMLHttpRequest');
+    expect(hook).not.toContain('http://');
+    expect(hook).not.toContain('https://');
+    // 에러 시 친절한 배너 + 수동 기록 폴백
+    expect(hook).toContain('카메라를 켤 수 없어요');
+    expect(hook).toContain('수동 기록을 써 주세요');
   });
 });
 
-describe('v2.0.4 UI 문구 — 기타·조이스틱·게임기 0건 유지 · 인증 사진 문구 없음', () => {
+describe('v2.0.5 UI 문구 — 기타·조이스틱·게임기 0건 · 스쿼트 인증 사진 문구 없음', () => {
   it('objectDetect 내부 감지 라벨을 뺀 소스 전체에 기타/조이스틱/게임기 및 "스쿼트 인증 사진" 문구가 없다', () => {
     const files = sourceFiles('src').filter((f) => !f.endsWith('objectDetect.ts'));
     const hits: string[] = [];
@@ -232,5 +275,19 @@ describe('v2.0.4 UI 문구 — 기타·조이스틱·게임기 0건 유지 · �
       }
     }
     expect(hits).toEqual([]);
+  });
+
+  it('EXERCISE_COPY 에 스쿼트 사진·준비 중 문구가 없다', () => {
+    const copy = EXERCISE_COPY as Record<string, string>;
+    expect(copy.photoTitle).toBeUndefined();
+    expect(copy.photoConsent).toBeUndefined();
+    expect(copy.photoCapture).toBeUndefined();
+    expect(copy.manualNote).toBeUndefined();
+    expect(copy.manualLead).toBeUndefined();
+    const all = Object.values(copy).join('\n');
+    expect(all).not.toContain('인증 사진');
+    expect(all).not.toContain('사진 찍어 저장');
+    expect(all).not.toContain('준비 중이에요');
+    expect(all).not.toContain('카메라 자동 인식은 아직');
   });
 });

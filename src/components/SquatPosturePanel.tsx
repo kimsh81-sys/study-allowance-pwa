@@ -1,14 +1,17 @@
-import type { ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { EXERCISE_COPY } from '../lib/exercise';
+import { SQUAT_POSE_COPY } from '../lib/squatPose';
+import { useSquatPoseCamera } from '../lib/useSquatPoseCamera';
 
 /**
  * 스쿼트 자세 판독기 패널 — 자녀 `미션용`(/child/mission)과 부모 `미션용`(/parent/mission)이
- * 같은 컴포넌트를 쓴다 (v2.0.4).
+ * 같은 컴포넌트를 쓴다 (v2.0.5).
  *
- * · `폰을 세워두고 전신이 보이게 서세요` 안내 박스 + 전신이 보이게 서는 구도 안내
- * · 카메라 자동 인식이 준비되기 전까지는 직접 눌러 세는 로컬 연습 기록(+1개 · +10개 · -10개 · 초기화)
- * · 이 패널은 자세 판독기 'UI 슬롯'이다 — 사진 촬영·스냅샷 저장은 이 컴포넌트가 하지 않는다.
- *   자녀 스냅샷은 부모 설정이 ON일 때 자녀 화면에서만 조용히 저장되고, 부모 미션은 사진을 찍지 않는다.
+ * · 카메라 OFF: `카메라 켜고 스쿼트 시작` 버튼 + 한 줄 안내(`폰을 세워두고 전신이 보이게 서세요`)
+ * · 카메라 ON: 실시간 미러 영상 + 가벼운 상태 배지(서 있음 / 앉음! 올라오세요 / 전신이 보이게 /
+ *   무릎 {angle}° / +1) + `카메라 끄기`. 온디바이스 PoseLandmarker가 다운→스탠딩 전환을 세어 +1 한다.
+ * · 수동 기록은 접힌 `수동 기록` 안에만 둔다(+1개 / +10개 / 되돌리기 / 초기화).
+ * · 이 패널은 사진·영상·랜드마크를 저장하거나 외부로 보내지 않는다.
  */
 export interface SquatPosturePanelProps {
   /** data-testid 접두어: 자녀 'squat' · 부모 'parent-squat' */
@@ -52,6 +55,24 @@ export function SquatPosturePanel({
   onReset,
 }: SquatPosturePanelProps) {
   const t = (name: string) => `${prefix}-${name}`;
+  // 카메라가 다운→스탠딩을 셀 때마다 부모의 오늘 횟수에 +1
+  const camera = useSquatPoseCamera(onAddOne);
+  const [showCount, setShowCount] = useState(false);
+
+  useEffect(() => {
+    if (camera.countTick === 0) return;
+    setShowCount(true);
+    const timer = setTimeout(() => setShowCount(false), 1200);
+    return () => clearTimeout(timer);
+  }, [camera.countTick]);
+
+  const badgeTone =
+    camera.cue === SQUAT_POSE_COPY.down
+      ? 'bg-warn text-white'
+      : camera.cue === SQUAT_POSE_COPY.standing
+        ? 'bg-mint text-white'
+        : 'bg-slate-900/70 text-white';
+
   return (
     <section
       className="card card-pad"
@@ -65,89 +86,181 @@ export function SquatPosturePanel({
         </span>
       </div>
 
-      {/* 자세 판독기 안내 — 자녀·부모가 같은 안내 박스를 본다 */}
-      <div className="mt-4 flex items-start gap-3 rounded-2xl bg-mint-pale px-4 py-3.5" data-testid={t('posture-guide')}>
+      {/* 한 줄 구도 안내 */}
+      <p
+        className="mt-3 flex items-center gap-2 text-[14px] font-bold leading-snug text-ink"
+        data-testid={t('posture-cue')}
+      >
         <span
           aria-hidden="true"
-          className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-mint-soft text-[15px] font-bold text-mint-dark"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-mint-soft text-[13px] font-bold text-mint-dark"
         >
           ↑
         </span>
-        <div className="min-w-0">
-          <p className="text-[14px] font-bold leading-snug text-ink" data-testid={t('posture-cue')}>
-            {EXERCISE_COPY.setupCue}
-          </p>
-          <p className="mt-1 text-[13px] font-medium leading-relaxed text-muted">
-            폰을 바닥에 세우고 2~3걸음 뒤로 물러나 머리부터 발끝까지 화면에 들어오게 서요.
-          </p>
-        </div>
-      </div>
-
-      <p
-        className="mt-4 rounded-2xl bg-slate-50 px-4 py-3 text-[12px] font-medium leading-relaxed text-muted"
-        data-testid={t('manual-note')}
-      >
-        <span className="font-bold text-subink">{EXERCISE_COPY.manualLead}</span> · {EXERCISE_COPY.manualNote}
+        {EXERCISE_COPY.setupCue}
       </p>
 
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={onAddOne}
-          disabled={addOneDisabled}
-          data-testid={t('plus-1')}
-          className={`flex min-h-[64px] flex-col items-center justify-center rounded-2xl border border-line bg-white px-2 text-center shadow-card transition hover:bg-slate-50 active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${
-            addOneDisabled ? 'opacity-45' : ''
-          }`}
-        >
-          <span className="num text-[20px] font-extrabold leading-none text-ink">{addOneLabel}</span>
-          <span className="mt-1.5 text-[11px] font-medium text-muted">직접 세기 · 하나씩</span>
-        </button>
-        <button
-          type="button"
-          onClick={onAddTen}
-          disabled={addTenDisabled}
-          data-testid={t('plus-10')}
-          className={`flex min-h-[64px] flex-col items-center justify-center rounded-2xl px-2 text-center transition active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${
-            addTenDisabled ? 'bg-slate-100 text-muted' : 'cta-emerald shadow-mint'
-          }`}
-        >
-          <span className="num text-[20px] font-extrabold leading-none">{addTenLabel}</span>
-          <span className="mt-1.5 text-[11px] font-medium opacity-80">직접 세기 · 한 세트</span>
-        </button>
-      </div>
+      {camera.status === 'on' ? (
+        <div className="mt-3">
+          <div
+            className="relative h-[300px] w-full overflow-hidden rounded-2xl bg-slate-950"
+            data-testid={t('camera-stage')}
+          >
+            <video
+              ref={camera.videoRef}
+              data-testid={t('camera-video')}
+              className="h-full w-full scale-x-[-1] object-contain"
+              playsInline
+              muted
+              autoPlay
+            />
+            <canvas
+              ref={camera.canvasRef}
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 h-full w-full"
+            />
+            <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-center gap-1.5">
+              {camera.cue && (
+                <span
+                  data-testid={t('pose-status')}
+                  className={`rounded-full px-3 py-1.5 text-[13px] font-bold leading-none shadow ${badgeTone}`}
+                >
+                  {camera.cue}
+                </span>
+              )}
+              {camera.angleLabel && (
+                <span
+                  data-testid={t('pose-angle')}
+                  className="num rounded-full bg-slate-900/70 px-3 py-1.5 text-[13px] font-bold leading-none text-white"
+                >
+                  {camera.angleLabel}
+                </span>
+              )}
+            </div>
+            {showCount && (
+              <span
+                data-testid={t('pose-count')}
+                className="num absolute right-3 top-3 rounded-full bg-mint px-3 py-1.5 text-[15px] font-extrabold leading-none text-white shadow-mint"
+              >
+                {SQUAT_POSE_COPY.count}
+              </span>
+            )}
+          </div>
 
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[13px] font-medium text-muted" data-testid={t('recorded')}>
-          {recordedLabel}
-        </span>
-        <div className="flex items-center gap-1">
-          {onMinusTen && minusLabel && (
-            <button
-              type="button"
-              onClick={onMinusTen}
-              disabled={minusDisabled}
-              data-testid={t('minus')}
-              className={`min-h-[44px] rounded-xl border border-line bg-white px-3 text-[13px] font-bold text-subink transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${
-                minusDisabled ? 'opacity-45' : ''
-              }`}
+          {camera.error && (
+            <p
+              className="mt-2 rounded-2xl bg-warn-soft px-4 py-2.5 text-[13px] font-semibold text-warn-dark"
+              data-testid={t('camera-error')}
             >
-              <span className="num">{minusLabel}</span>
-            </button>
+              {camera.error}
+            </p>
           )}
+
           <button
             type="button"
-            onClick={onReset}
-            disabled={resetDisabled}
-            data-testid={t('reset')}
-            className={`min-h-[44px] rounded-xl px-3 text-[13px] font-semibold text-muted underline decoration-slate-300 underline-offset-4 hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${
-              resetDisabled ? 'opacity-45' : ''
-            }`}
+            onClick={camera.stop}
+            data-testid={t('camera-stop')}
+            className="mt-3 min-h-[48px] w-full rounded-2xl border border-line bg-white px-4 text-[14px] font-bold text-subink transition hover:bg-slate-50 active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
           >
-            {resetLabel}
+            {EXERCISE_COPY.cameraStop}
           </button>
         </div>
-      </div>
+      ) : (
+        <div className="mt-3">
+          <button
+            type="button"
+            onClick={camera.start}
+            disabled={camera.status === 'starting'}
+            data-testid={t('camera-start')}
+            className={`min-h-[56px] w-full rounded-2xl px-4 text-[16px] font-extrabold transition active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${
+              camera.status === 'starting' ? 'bg-slate-100 text-muted' : 'cta-emerald shadow-mint'
+            }`}
+          >
+            {EXERCISE_COPY.cameraStart}
+          </button>
+          {camera.error && (
+            <p
+              className="mt-2 rounded-2xl bg-warn-soft px-4 py-2.5 text-[13px] font-semibold text-warn-dark"
+              data-testid={t('camera-error')}
+            >
+              {camera.error}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* 접힌 수동 기록 — 카메라가 없거나 테스트할 때 */}
+      <details className="mt-3 rounded-2xl border border-line bg-slate-50/60" data-testid={t('manual-details')}>
+        <summary
+          className="flex min-h-[44px] cursor-pointer list-none items-center justify-between px-4 text-[13px] font-semibold text-subink focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
+          data-testid={t('manual-toggle')}
+        >
+          <span>{EXERCISE_COPY.manualToggle}</span>
+          <span aria-hidden="true" className="text-[12px] text-muted">
+            ▾
+          </span>
+        </summary>
+
+        <div className="px-3 pb-3">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={onAddOne}
+              disabled={addOneDisabled}
+              data-testid={t('plus-1')}
+              className={`min-h-[48px] rounded-xl border border-line bg-white px-2 text-center transition hover:bg-slate-50 active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${
+                addOneDisabled ? 'opacity-45' : ''
+              }`}
+            >
+              <span className="num text-[15px] font-extrabold text-ink">{addOneLabel}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onAddTen}
+              disabled={addTenDisabled}
+              data-testid={t('plus-10')}
+              className={`min-h-[48px] rounded-xl px-2 text-center transition active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${
+                addTenDisabled ? 'bg-slate-100 text-muted' : 'cta-emerald shadow-mint'
+              }`}
+            >
+              <span className="num text-[15px] font-extrabold">{addTenLabel}</span>
+            </button>
+          </div>
+
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[12px] font-medium text-muted" data-testid={t('recorded')}>
+              {recordedLabel}
+            </span>
+            <div className="flex items-center gap-1">
+              {onMinusTen && minusLabel && (
+                <button
+                  type="button"
+                  onClick={onMinusTen}
+                  disabled={minusDisabled}
+                  data-testid={t('minus')}
+                  className={`min-h-[40px] rounded-xl border border-line bg-white px-3 text-[12px] font-bold text-subink transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${
+                    minusDisabled ? 'opacity-45' : ''
+                  }`}
+                >
+                  <span className="num">{minusLabel}</span>
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={onReset}
+                disabled={resetDisabled}
+                data-testid={t('reset')}
+                className={`min-h-[40px] rounded-xl px-3 text-[12px] font-semibold text-muted underline decoration-slate-300 underline-offset-4 hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${
+                  resetDisabled ? 'opacity-45' : ''
+                }`}
+              >
+                {resetLabel}
+              </button>
+            </div>
+          </div>
+        </div>
+      </details>
+
       <span className="sr-only" data-testid={t('posture-reps')}>
         {reps}
       </span>

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { GongbuyongMascot } from '../components/GongbuyongMascot';
 import { SquatPosturePanel } from '../components/SquatPosturePanel';
 import { toDateKey, formatNumber, formatWon } from '../lib/format';
@@ -26,15 +26,6 @@ import {
   summarizeSquat,
   type SquatLocalState,
 } from '../lib/exercise';
-import {
-  SQUAT_PHOTO_STORAGE_KEY,
-  addSquatPhoto,
-  captureSquatPhotoDataUrl,
-  loadSquatPhotoSettings,
-  loadSquatPhotos,
-  saveSquatPhotos,
-  shouldAutoCaptureSquatSnapshot,
-} from '../lib/squatPhotos';
 
 function readLocal(todayKey: string): SquatLocalState {
   try {
@@ -52,32 +43,20 @@ function readLocal(todayKey: string): SquatLocalState {
   }
 }
 
-function localStore(): Storage | null {
-  try {
-    return typeof localStorage !== 'undefined' ? localStorage : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
- * /child/mission — 미션용 (`미션하면 용돈줌`) v2.0.4
+ * /child/mission — 미션용 (`미션하면 용돈줌`) v2.0.5
  * · 스쿼트 10개 단위 적립 (10개 미만 미적립): Math.floor(reps/10) × 10개당 금액
  * · 하루 상한 기본 100개 (수정 가능) — 하루 누적은 자녀 기기 로컬 날짜(YYYY-MM-DD) 기준으로
  *   localStorage에 저장되고, 세션을 나눠 해도 같은 날이면 합산된다.
  * · 상한 도달 시 "오늘은 여기까지" — 추가로 세어도 연습 기록만 남고 적립은 늘지 않는다.
  * · 보상은 10개당 금액(기본 예시 100원, 변경 가능 · 0원이면 기록만) — 실제 지급은 부모 확인 후 수동 송금.
- * · v2.0.4: 자녀 화면에는 사진 설정·저장 카드가 없다. 부모가 규칙 화면에서 `스쿼트 스냅샷 남기기`를
- *   ON으로 둔 경우에만, 스쿼트 세트(10개)를 새로 채울 때 조용히 기기 로컬에 하루 1~2장(부모 설정값)을
- *   남긴다(촬영 후 7일 자동 삭제 · 외부 전송 없음). 부모가 끄면 저장하지 않는다.
+ * · v2.0.5: 온디바이스 카메라 자세 판독(PoseLandmarker)으로 스쿼트 횟수를 자동으로 센다.
+ *   사진 촬영·저장 없음.
  */
 export function ChildMissionPage() {
   const [state, setState] = useState<SquatLocalState>(() => readLocal(toDateKey(new Date())));
   const [rewardDraft, setRewardDraft] = useState<string>(() => String(readLocal(toDateKey(new Date())).rewardPer10));
   const [capDraft, setCapDraft] = useState<string>(() => String(readLocal(toDateKey(new Date())).dailyCapReps));
-  const [captureTick, setCaptureTick] = useState(0);
-  const prevRepsRef = useRef(state.reps);
-  const captureBusyRef = useRef(false);
 
   // 오늘 상태를 localStorage에 날짜별로 저장
   useEffect(() => {
@@ -90,44 +69,12 @@ export function ChildMissionPage() {
     }
   }, [state]);
 
-  /**
-   * 조용한 스쿼트 스냅샷 — 부모 설정(ON/OFF · 하루 1~2장)이 ON일 때만, 세트를 새로 채운 순간
-   * 기기 로컬에 1장 남긴다. 자녀 화면에는 어떤 버튼·토글·썸네일도 보이지 않는다.
-   */
-  useEffect(() => {
-    if (captureBusyRef.current) return;
-    const prevReps = prevRepsRef.current;
-    const nextReps = state.reps;
-    prevRepsRef.current = nextReps;
-    const settings = loadSquatPhotoSettings(localStore());
-    const now = Date.now();
-    const dateKey = toDateKey(new Date(now));
-    const photos = loadSquatPhotos(localStore(), now);
-    if (!shouldAutoCaptureSquatSnapshot({ prevReps, nextReps, settings, photos, dateKey, now })) return;
-    captureBusyRef.current = true;
-    captureSquatPhotoDataUrl(dateKey, now)
-      .then((dataUrl) => {
-        if (!dataUrl) return;
-        const latest = loadSquatPhotos(localStore(), Date.now());
-        const result = addSquatPhoto(latest, { dateKey, dataUrl, now: Date.now() }, settings.maxPerDay);
-        if (result.ok) saveSquatPhotos(localStore(), result.photos);
-      })
-      .catch(() => {
-        // 조용한 저장 실패는 화면에 알리지 않는다
-      })
-      .finally(() => {
-        captureBusyRef.current = false;
-        setCaptureTick((n) => n + 1);
-      });
-  }, [state.reps, captureTick]);
-
   // 다른 탭에서 기록해도 같은 하루 누적을 공유한다
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key !== EXERCISE_LOCAL_STORAGE_KEY) return;
       const key = toDateKey(new Date());
       const next = parseSquatLocalState(e.newValue, key);
-      prevRepsRef.current = next.reps;
       setState(next);
       setRewardDraft(String(next.rewardPer10));
       setCapDraft(String(next.dailyCapReps));
@@ -140,24 +87,9 @@ export function ChildMissionPage() {
   useEffect(() => {
     const syncToday = () => {
       const key = toDateKey(new Date());
-      setState((prev) => {
-        if (prev.dateKey === key) return prev;
-        prevRepsRef.current = 0;
-        return parseSquatLocalState(null, key, prev.rewardPer10, prev.dailyCapReps);
-      });
-      // 7일이 지난 스쿼트 스냅샷은 앱으로 돌아올 때 조용히 정리한다
-      const now = Date.now();
-      const store = localStore();
-      try {
-        const raw = store?.getItem(SQUAT_PHOTO_STORAGE_KEY);
-        if (raw) {
-          const parsed: unknown = JSON.parse(raw);
-          const cleaned = loadSquatPhotos(store, now);
-          if (Array.isArray(parsed) && parsed.length !== cleaned.length) saveSquatPhotos(store, cleaned);
-        }
-      } catch {
-        // 정리에 실패해도 화면 동작에는 영향 없음
-      }
+      setState((prev) =>
+        prev.dateKey === key ? prev : parseSquatLocalState(null, key, prev.rewardPer10, prev.dailyCapReps),
+      );
     };
     document.addEventListener('visibilitychange', syncToday);
     return () => document.removeEventListener('visibilitychange', syncToday);
@@ -188,7 +120,6 @@ export function ChildMissionPage() {
   const addReps = (delta: number) => applyToday((prev) => stepSquatReps(prev, delta));
 
   const resetReps = () => {
-    prevRepsRef.current = 0;
     setState((prev) => ({ ...prev, dateKey: toDateKey(new Date()), reps: 0 }));
   };
 

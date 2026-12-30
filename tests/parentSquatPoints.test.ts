@@ -118,12 +118,14 @@ describe('v2.0.3 부모 스쿼트 응원 포인트 — 10개당 10P, 하루 최�
     });
   });
 
-  it('문구: 규칙·정직한 한 줄·과장/현금 오해 문구 없음', () => {
+  it('문구: 규칙·짧은 배지·과장/현금 오해 문구 없음', () => {
     expect(PARENT_SQUAT_POINTS_COPY.title).toBe('부모 스쿼트 응원 포인트');
     expect(PARENT_SQUAT_POINTS_COPY.rule).toBe('10개당 10P · 하루 최대 100P (100개)');
     expect(PARENT_SQUAT_POINTS_COPY.capReached).toBe('오늘 포인트 적립 완료 · 100/100P');
-    expect(PARENT_SQUAT_POINTS_COPY.honestNote).toBe('자녀 용돈 정산과 별도의 앱 응원 포인트예요.');
-    expect(PARENT_SQUAT_POINTS_COPY.badge).toContain('현금 아님');
+    expect(PARENT_SQUAT_POINTS_COPY.badge).toBe('응원 포인트');
+    expect(PARENT_SQUAT_POINTS_COPY).not.toHaveProperty('honestNote');
+    expect(PARENT_SQUAT_POINTS_COPY).not.toHaveProperty('photoNote');
+    expect(PARENT_SQUAT_POINTS_COPY).not.toHaveProperty('localNote');
     const all = Object.values(PARENT_SQUAT_POINTS_COPY).join('\n');
     expect(containsForbiddenClaim(all)).toBe(false);
     expect(FORBIDDEN_CLAIMS).toContain('이의제기');

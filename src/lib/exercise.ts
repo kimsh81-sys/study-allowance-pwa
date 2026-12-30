@@ -28,24 +28,24 @@ export const EXERCISE_COPY = {
   title: '스쿼트',
   ruleLead: '기본 예시: 10개당 100원 (부모님이 금액 변경 가능)',
   setupCue: '폰을 세워두고 전신이 보이게 서세요',
-  localNote: '로컬 기록 · 카메라 자동 횟수 인식 준비 중 · 부모 확인 후 수동 송금',
+  localNote: '부모 확인 후 수동 송금',
   rewardSource: '부모 용돈에서 지급',
   choreTitle: '심부름',
   choreNote: '집안일 · 생활 미션 준비 중',
-  // v2.0.1 — 10개 단위 적립 · 하루 상한 · 수동 연습 기록 안내
+  // v2.0.1 — 10개 단위 적립 · 하루 상한 안내
   unitNote: '10개 단위로만 적립돼요(10개 미만 미적립)',
   capLead: '하루 상한',
   capNote: '10개 단위로 적용돼요 (최소 10개)',
   capReached: '오늘은 여기까지',
   capReachedNote: '하루 상한을 채웠어요. 더 세어도 연습 기록만 남고 적립은 늘지 않아요.',
-  manualLead: '직접 눌러 세는 로컬 연습 기록이에요',
-  manualNote: '카메라 자동 인식은 아직 준비 중이에요',
+  // v2.0.5 — 온디바이스 카메라 자세 판독 + 접힌 수동 기록
+  cameraStart: '카메라 켜고 스쿼트 시작',
+  cameraStop: '카메라 끄기',
+  manualToggle: '수동 기록',
   maxDailyLabel: '하루 최대',
   // v2.0.3 — 0원(기록만) 옵션
   zeroRewardLine: '용돈 없음 · 건강 기록만',
   zeroUnitNote: '기록만 쌓여요',
-  // v2.0.4 — 스쿼트 스냅샷은 부모가 정한다: 자녀 화면에는 사진 설정·저장 UI가 없다
-  // (부모 규칙 화면의 '스쿼트 스냅샷 남기기' 설정은 src/lib/squatPhotos.ts 에 있다)
 } as const;
 
 export interface SquatLocalState {
