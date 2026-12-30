@@ -5,6 +5,7 @@ import { BalanceThreeTier } from '../components/BalanceThreeTier';
 import { ConfidenceBadge } from '../components/ConfidenceBadge';
 import { RuleHistoryList } from '../components/RuleHistoryList';
 import { computeBalance, describePayoutCycle, getSessionPointState } from '../lib/points';
+import { PRIVACY_COPY } from '../lib/privacyCopy';
 import {
   formatDuration,
   formatKoreanDate,
@@ -60,6 +61,7 @@ export function ChildHomePage() {
             paidOut={balance.paidOut}
           />
         </div>
+        <p className="mt-2 text-[11px] text-muted">{PRIVACY_COPY.childPendingLine}</p>
       </section>
 
       <section className="card card-pad">

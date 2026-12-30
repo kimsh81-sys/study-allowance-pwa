@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { setChildCollectionPaused, useAppState } from '../data/mockStore';
 import { AdSlot } from '../components/AdSlot';
 import { SessionCard } from '../components/SessionCard';
+import { PRIVACY_COPY, SNAPSHOT_RETENTION_DAYS } from '../lib/privacyCopy';
 
 type RecordFilter = 'all' | 'needs_review' | 'pending';
 
@@ -40,14 +41,16 @@ export function ChildRecordsPage() {
       <section className="card card-pad">
         <div className="flex items-center justify-between gap-2">
           <h1 className="text-xl font-extrabold tracking-tight text-ink">내 기록</h1>
-          <span className="text-[11px] text-muted">{state.rules.proof_retention_days}일 보관</span>
+          <span className="text-[11px] text-muted">스냅샷 {SNAPSHOT_RETENTION_DAYS}일 자동 삭제</span>
         </div>
 
         <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5">
           <div>
-            <div className="text-xs font-bold text-ink">스냅샷 수집</div>
+            <div className="text-xs font-bold text-ink">스냅샷 (선택 동의)</div>
             <div className={`text-[11px] font-semibold ${state.childCollectionPaused ? 'text-warn-dark' : 'text-okay-dark'}`}>
-              {state.childCollectionPaused ? '중단됨' : '켜짐'}
+              {state.childCollectionPaused
+                ? '중단됨'
+                : `켜짐 · ${PRIVACY_COPY.snapshotRetentionShort}`}
             </div>
           </div>
           <button
@@ -83,6 +86,19 @@ export function ChildRecordsPage() {
             </button>
           ))}
         </div>
+      </section>
+
+      <section className="card card-pad" data-testid="child-privacy-note">
+        <h2 className="section-title">카메라·스냅샷 안내</h2>
+        <ul className="mt-2 space-y-1 text-[11px] leading-relaxed text-subink">
+          <li>{PRIVACY_COPY.childSeeLine}</li>
+          <li>{PRIVACY_COPY.childNoSaveLine}</li>
+          <li>{PRIVACY_COPY.childWhoSeesLine}</li>
+          <li>{PRIVACY_COPY.childWhenDeleteLine}</li>
+        </ul>
+        <p className="mt-2 text-[11px] leading-relaxed text-muted">{PRIVACY_COPY.childSnapshotLine}</p>
+        <p className="mt-1 text-[11px] leading-relaxed text-muted">{PRIVACY_COPY.aggregateShort}</p>
+        <p className="mt-1 text-[11px] leading-relaxed text-muted">{PRIVACY_COPY.childPendingLine}</p>
       </section>
 
       <section className="space-y-3">

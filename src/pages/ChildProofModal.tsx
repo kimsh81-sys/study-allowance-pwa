@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { cancelFinish, submitProofOrFinish, useAppState } from '../data/mockStore';
 import { applyCaps, calcCapUsage, calcSessionAmount, getTimerPreset } from '../lib/points';
 import { formatDotDate, formatDuration, formatWon } from '../lib/format';
+import { PRIVACY_COPY, SNAPSHOT_RETENTION_DAYS } from '../lib/privacyCopy';
 import type { ProofType } from '../types/v18';
 
 const COUNTDOWN_SECONDS = 10;
@@ -57,7 +58,7 @@ export function ChildProofModal() {
   if (!pending) return null;
   const snap = pending.snapshot;
   const preset = getTimerPreset(snap.mode);
-  const expiresDate = formatDotDate(new Date(Date.now() + rules.proof_retention_days * 24 * 3600 * 1000));
+  const expiresDate = formatDotDate(new Date(Date.now() + SNAPSHOT_RETENTION_DAYS * 24 * 3600 * 1000));
 
   const handleFile = (file: File | undefined) => {
     if (!file) return;
@@ -256,7 +257,7 @@ export function ChildProofModal() {
         </label>
 
         <p className="mt-2 text-[11px] text-muted">
-          {rules.proof_retention_days}일 보관 · <span className="num">{expiresDate}</span> 삭제
+          {PRIVACY_COPY.snapshotRetentionShort} · <span className="num">{expiresDate}</span> 삭제
         </p>
 
         {error && <p className="mt-2 rounded-xl bg-danger-soft px-3 py-2 text-xs font-medium text-danger">{error}</p>}

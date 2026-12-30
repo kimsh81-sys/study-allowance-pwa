@@ -12,6 +12,7 @@ import {
 import { dataBackend } from '../lib/supabaseClient';
 import { formatKoreanDateTime } from '../lib/format';
 import { completeOnboarding } from '../lib/onboarding';
+import { PRIVACY_COPY } from '../lib/privacyCopy';
 import { GongbuyongAvatar } from '../components/GongbuyongMascot';
 import type { FamilyInvite, Role } from '../types/v18';
 
@@ -323,6 +324,9 @@ export function StartPage({ onReplayOnboarding }: StartPageProps = {}) {
           <p>· 부모와 같은 기록을 봐요</p>
           <p>· 벌점 없음 · 신뢰도 배지</p>
           <p>· 광고는 학습 관련 문맥 광고만 (개인 추적 없음)</p>
+          {PRIVACY_COPY.startPrinciples.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
           <div className="flex items-center justify-between pt-1">
             <span className="num">1시간 {state.rules.rate_per_hour.toLocaleString('ko-KR')}원</span>
             <button type="button" className="font-semibold underline" onClick={handleReset}>
