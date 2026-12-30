@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   approveSessionAction,
   deductSessionAction,
@@ -8,10 +7,12 @@ import {
   useAppState,
 } from '../data/mockStore';
 import { ConfidenceBadge } from '../components/ConfidenceBadge';
+import { GongbuyongMascot } from '../components/GongbuyongMascot';
 import { TransferHelperCard } from '../components/TransferHelperCard';
 import { computeBalance, getTimerPreset } from '../lib/points';
 import { formatFocusMetrics } from '../lib/focusPose';
-import { formatDuration, formatKoreanDateTime, formatWon } from '../lib/format';
+import { formatDuration, formatKoreanDateTime, formatNumber, formatWon } from '../lib/format';
+import { formatWeekOfMonth, getSettlementSummary } from '../lib/insights';
 import { PRIVACY_COPY } from '../lib/privacyCopy';
 import type { PayoutBucket, StudySession } from '../types/v18';
 
@@ -19,6 +20,15 @@ function pendingNetOf(ledger: { session_id: string | null; bucket: string; amoun
   return ledger
     .filter((e) => e.session_id === sessionId && e.bucket === 'pending')
     .reduce((sum, e) => sum + e.amount, 0);
+}
+
+function CheckCircle() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0">
+      <circle cx="12" cy="12" r="9" />
+      <path d="m8.2 12.4 2.5 2.5 5-5.2" />
+    </svg>
+  );
 }
 
 /** 확인 필요 세션 1건 — 승인 / 차감 */
@@ -56,7 +66,7 @@ function ReviewCard({ session }: { session: StudySession }) {
           </div>
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             <ConfidenceBadge level={session.confidence_level} reason={session.confidence_reason} size="sm" />
-            <span className="chip bg-info-soft px-2.5 py-1 text-[12px] text-blue-800">확인 대기</span>
+            <span className="chip bg-warn-soft px-2.5 py-1 text-[12px] text-warn-dark">확인 대기</span>
           </div>
         </div>
         <div className="num shrink-0 text-right text-[22px] font-extrabold leading-none tracking-[-0.02em] text-ink">
@@ -172,14 +182,18 @@ function ReviewCard({ session }: { session: StudySession }) {
   );
 }
 
-/** /parent/payouts — 송금 대기 */
+/** /parent/payouts — 이번 주 정산서 (부모 기본 화면) */
 export function ParentReviewPage() {
   const state = useAppState();
   const [sentNotice, setSentNotice] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
 
+  const now = new Date();
+  const child = state.members.find((m) => m.role === 'child');
   const balance = computeBalance(state.ledger);
   const buckets = getPayoutBuckets(state);
+  const settlement = getSettlementSummary(state.sessions, state.ledger, state.proofs);
+  const weekLabel = formatWeekOfMonth(now);
 
   const reviewSessions = [...state.sessions]
     .filter((s) => !s.payout_request_id && pendingNetOf(state.ledger, s.id) > 0)
@@ -204,55 +218,117 @@ export function ParentReviewPage() {
     }
   };
 
+  /** CTA — 확인 필요 세션이 있으면 승인 섹션으로, 없으면 송금 묶음으로 안내 */
+  const handleApproveSend = () => {
+    const targetId = reviewSessions.length > 0 ? 'parent-review' : 'parent-payout';
+    document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
   return (
     <div className="space-y-5">
+      {/* 정산서 헤더 */}
       <section>
-        <div className="flex items-end justify-between gap-3">
-          <div>
-            <p className="text-[13px] font-bold text-mint-dark">부모님 홈</p>
-            <h1 className="hero-title mt-1.5 text-[28px]">송금 대기</h1>
+        <div className="flex items-start justify-between gap-3">
+          <h1 className="hero-title text-[30px]">이번 주 정산서</h1>
+          <div className="flex shrink-0 items-center gap-2 pt-0.5">
+            <span className="text-[14px] font-semibold text-muted">{weekLabel}</span>
+            <GongbuyongMascot variant="trophy" className="h-12 w-12" labelled />
           </div>
-          <Link
-            to="/parent/rules"
-            className="shrink-0 rounded-xl border border-line px-3.5 py-2.5 text-[14px] font-semibold text-subink hover:bg-slate-50"
+        </div>
+
+        <p className="mt-6 text-[15px] font-semibold text-muted">{child?.display_name ?? '자녀'} · 승인 대기 금액</p>
+        <div className="mt-1.5 flex items-baseline gap-1.5">
+          <span
+            className="num text-[54px] font-extrabold leading-none tracking-[-0.045em] text-ink"
+            data-testid="settlement-total"
           >
-            규칙 설정
-          </Link>
+            {formatNumber(settlement.totalAmount)}
+          </span>
+          <span className="text-[27px] font-extrabold tracking-[-0.02em] text-ink">원</span>
         </div>
+        <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] font-semibold text-subink">
+          <span>
+            총 순공{' '}
+            <span className="num font-bold text-ink">
+              {settlement.totalSeconds > 0 ? formatDuration(settlement.totalSeconds) : '0분'}
+            </span>
+          </span>
+          <span aria-hidden="true" className="text-slate-300">
+            ·
+          </span>
+          <span>
+            인증 세션 <span className="num font-bold text-ink">{settlement.sessionCount}회</span>
+          </span>
+          {settlement.pendingCount > 0 && (
+            <>
+              <span aria-hidden="true" className="text-slate-300">
+                ·
+              </span>
+              <span className="inline-flex items-center gap-1.5 text-warn-dark" data-testid="settlement-pending">
+                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-warn" />
+                확인 대기 <span className="num">{settlement.pendingCount}건</span>
+              </span>
+            </>
+          )}
+        </p>
       </section>
 
-      <section className="card card-pad">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="text-[14px] font-semibold text-muted">지금까지 확정된 용돈</span>
-          <span className="num text-[13px] font-medium text-muted">
-            확인 필요 {reviewSessions.length} · 묶음 {buckets.length}
-          </span>
-        </div>
-        <div className="num mt-2 text-[40px] font-extrabold leading-none tracking-[-0.03em] text-ink">
-          {formatWon(balance.confirmed)}
-        </div>
-        <div className="mt-5 flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-4">
-          <span className="text-[14px] font-semibold text-muted">확인 대기</span>
-          <span className="num text-[22px] font-extrabold leading-none tracking-[-0.02em] text-subink">
-            {formatWon(balance.pending)}
-          </span>
-        </div>
-        <p className="mt-4 text-[13px] font-medium leading-relaxed text-muted">{PRIVACY_COPY.aggregateShort}</p>
-      </section>
-
-      <section className="rounded-[24px] bg-mint-pale px-6 py-6">
-        <div className="text-[14px] font-semibold text-mint-dark">이번에 보낼 금액</div>
-        <div className="num mt-2 text-[40px] font-extrabold leading-none tracking-[-0.03em] text-ink">
-          {formatWon(totalToSend)}
-        </div>
-        <div className="mt-2 text-[14px] font-medium text-muted">직접 송금한 뒤 체크해 주세요.</div>
-        {sentNotice && (
-          <p className="mt-4 rounded-2xl bg-white px-4 py-3 text-[14px] font-semibold text-mint-dark">{sentNotice}</p>
+      {/* 과목별 내역 카드 */}
+      <section className="card rounded-[28px] px-6 py-5" data-testid="settlement-breakdown">
+        {settlement.bySubject.length === 0 ? (
+          <p className="py-6 text-center text-[14px] font-medium text-muted">정산할 기록이 없어요.</p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {settlement.bySubject.map((row) => (
+              <li key={row.subject} className="flex items-center justify-between gap-3 py-4">
+                <span className="w-14 text-[16px] font-extrabold tracking-[-0.01em] text-ink">{row.subject}</span>
+                <span className="num flex-1 text-center text-[14px] font-semibold text-muted">
+                  {formatDuration(row.seconds)}
+                </span>
+                <span className="num text-[18px] font-extrabold tracking-[-0.02em] text-ink">
+                  {formatWon(row.amount)}
+                </span>
+              </li>
+            ))}
+          </ul>
         )}
-        {sendError && <p className="mt-4 rounded-2xl bg-white px-4 py-3 text-[14px] font-semibold text-danger">{sendError}</p>}
+        <div className="flex items-center gap-2 border-t border-line pt-4 text-[13px] font-semibold text-subink">
+          <CheckCircle />
+          <span>
+            평균 집중률 <span className="num">{settlement.avgFocusPct}%</span> ·{' '}
+            <span className={settlement.signalCount > 0 ? 'text-warn-dark' : undefined}>
+              {settlement.signalCount === 0 ? '이상 신호 없음' : `이상 신호 ${settlement.signalCount}건`}
+            </span>
+          </span>
+        </div>
       </section>
 
-      <section className="space-y-4">
+      <p className="px-1 text-center text-[12px] font-medium leading-relaxed text-muted">
+        수동 송금 기록 · 승인 후 토스/계좌로 직접 보내기 · 사진 7일 자동 삭제
+      </p>
+
+      <button
+        type="button"
+        onClick={handleApproveSend}
+        data-testid="approve-send-cta"
+        className="cta-emerald relative flex min-h-[60px] w-full items-center justify-center rounded-[20px] px-6 text-[17px] font-extrabold tracking-[-0.01em] shadow-mint transition active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
+      >
+        승인하고 보내기
+        <span
+          aria-hidden="true"
+          className="absolute right-3.5 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-[18px] font-bold leading-none"
+        >
+          →
+        </span>
+      </button>
+
+      {sentNotice && (
+        <p className="rounded-2xl bg-okay-soft px-4 py-3 text-[14px] font-semibold text-okay-dark">{sentNotice}</p>
+      )}
+      {sendError && <p className="rounded-2xl bg-danger-soft px-4 py-3 text-[14px] font-semibold text-danger">{sendError}</p>}
+
+      {/* 확인 필요 */}
+      <section id="parent-review" className="scroll-mt-20 space-y-4 pt-2">
         <div className="flex items-center justify-between gap-2 px-1">
           <h2 className="section-title">확인 필요</h2>
           <span className="num text-[14px] font-semibold text-muted">{reviewSessions.length}건</span>
@@ -267,8 +343,13 @@ export function ParentReviewPage() {
         )}
       </section>
 
-      <section className="space-y-4">
-        <h2 className="section-title px-1">송금 묶음</h2>
+      {/* 송금 묶음 */}
+      <section id="parent-payout" className="scroll-mt-20 space-y-4 pt-2">
+        <div className="flex items-center justify-between gap-2 px-1">
+          <h2 className="section-title">송금 묶음</h2>
+          <span className="num text-[14px] font-semibold text-muted">보낼 금액 {formatWon(totalToSend)}</span>
+        </div>
+        <p className="px-1 text-[13px] font-medium leading-relaxed text-muted">{PRIVACY_COPY.aggregateShort}</p>
         {buckets.length === 0 ? (
           <div className="card card-pad py-10 text-center text-[14px] font-medium text-muted">보낼 금액이 없어요.</div>
         ) : (
@@ -286,6 +367,7 @@ export function ParentReviewPage() {
             />
           ))
         )}
+        <p className="px-1 text-[13px] font-medium text-muted">확정 용돈 {formatWon(balance.confirmed)} · 확인 대기 {formatWon(balance.pending)}</p>
       </section>
 
       {sentHistory.length > 0 && (

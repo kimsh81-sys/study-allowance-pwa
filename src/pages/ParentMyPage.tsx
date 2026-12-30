@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useAppState } from '../data/mockStore';
+import { RoleAvatar } from '../components/RoleAvatar';
 
 const PARENT_MY_MENU = [
   { to: '/parent/rules', label: '규칙', desc: '시급 · 주·월 상한 · 지급 주기', icon: '⚙️' },
@@ -15,9 +16,7 @@ export function ParentMyPage() {
   return (
     <div className="space-y-5">
       <section className="flex items-center gap-4 px-1 pt-1">
-        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-mint-soft text-[26px]">
-          👩🏻
-        </span>
+        <RoleAvatar role="parent" className="h-16 w-16 shrink-0" />
         <div className="min-w-0">
           <h1 className="truncate text-[24px] font-extrabold tracking-[-0.02em] text-ink">
             {parent?.display_name ?? '부모님'}님

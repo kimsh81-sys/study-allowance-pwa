@@ -68,6 +68,11 @@ export interface FocusCameraPanelProps {
    * 영상·랜드마크는 전달하지 않는다. 종료 시 이 집계만으로 confirmed / pending 을 가른다.
    */
   onMetricsChange?: (agg: FocusAggregation) => void;
+  /**
+   * floating: 몰입 타이머(옵시디언 다크) 우상단의 작은 화면 인식 카드.
+   * full(기본): 타이머 시작 전 화면 아래의 전체 패널.
+   */
+  variant?: 'full' | 'floating';
 }
 
 const EMPTY_COUNTERS: FocusAggregationCounters = {
@@ -86,7 +91,7 @@ const EMPTY_COUNTERS: FocusAggregationCounters = {
  * - '이 방향이 공부' 캘리브레이션은 선택(기본값만으로 바로 시작 가능)이다.
  * - 영상은 브라우저 안에서만 판정하고 저장·전송하지 않는다.
  */
-export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onMetricsChange }: FocusCameraPanelProps) {
+export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onMetricsChange, variant = 'full' }: FocusCameraPanelProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const landmarkerRef = useRef<FaceLandmarkerLike | null>(null);
@@ -351,6 +356,70 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onM
     if (verdict) return verdict.label;
     return '고개 방향 확인 중…';
   })();
+
+  // ── floating: 몰입 타이머 우상단 작은 카메라 카드 ─────────────────────────
+  if (variant === 'floating') {
+    const statusLabel = cameraOn
+      ? '화면 인식 ON · 저장 안 함'
+      : starting
+        ? '카메라 켜는 중…'
+        : '화면 인식 OFF · 탭해서 켜기';
+    return (
+      <div className="flex flex-col items-end gap-1.5" data-testid="focus-camera-floating">
+        <button
+          type="button"
+          onClick={toggleCamera}
+          disabled={starting && !cameraOn}
+          aria-label={cameraOn ? '화면 인식 끄기' : '화면 인식 켜기'}
+          data-testid="camera-toggle"
+          className="relative block h-[128px] w-[100px] overflow-hidden rounded-[18px] border border-[#27332E] bg-[#121A17] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399]"
+        >
+          {cameraOn ? (
+            <video
+              ref={videoRef}
+              className="h-full w-full -scale-x-100 object-cover"
+              autoPlay
+              playsInline
+              muted
+              data-testid="camera-preview"
+            />
+          ) : (
+            <span
+              aria-hidden="true"
+              className="absolute inset-0 block"
+              style={{ background: 'radial-gradient(120% 90% at 82% 8%, #3B3220 0%, #1C231E 55%, #0F1512 100%)' }}
+            >
+              <span className="absolute right-3 top-8 h-8 w-8 rounded-full bg-[#0B110E]" />
+              <span className="absolute -right-3 bottom-0 h-12 w-16 rounded-t-[26px] bg-[#0B110E]" />
+              <span className="absolute bottom-2.5 left-2 h-7 w-11 -rotate-6 rounded-[3px] bg-[#E7E2D4] shadow" />
+              <span className="absolute bottom-[22px] left-3.5 h-[1.5px] w-8 -rotate-6 bg-[#B7B09E]" />
+              <span className="absolute bottom-[17px] left-3.5 h-[1.5px] w-7 -rotate-6 bg-[#C9C2B1]" />
+            </span>
+          )}
+          {/* 화면 인식 프레임 모서리 */}
+          <span className="pointer-events-none absolute left-1.5 top-1.5 h-3.5 w-3.5 rounded-tl-[5px] border-l-2 border-t-2 border-[#34D399]" />
+          <span className="pointer-events-none absolute right-1.5 top-1.5 h-3.5 w-3.5 rounded-tr-[5px] border-r-2 border-t-2 border-[#34D399]" />
+          <span className="pointer-events-none absolute bottom-1.5 left-1.5 h-3.5 w-3.5 rounded-bl-[5px] border-b-2 border-l-2 border-[#34D399]" />
+          <span className="pointer-events-none absolute bottom-1.5 right-1.5 h-3.5 w-3.5 rounded-br-[5px] border-b-2 border-r-2 border-[#34D399]" />
+        </button>
+        <p className="flex items-center gap-1.5 whitespace-nowrap text-[11px] font-semibold leading-none text-[#93A69D]">
+          <span
+            aria-hidden="true"
+            className={`h-1.5 w-1.5 rounded-full ${cameraOn ? 'bg-[#34D399]' : 'bg-[#5C6B65]'}`}
+          />
+          {statusLabel}
+        </p>
+        {cameraOn && (
+          <p className="whitespace-nowrap text-[10px] font-medium leading-none text-[#6F837A]" data-testid="focus-verdict-line">
+            {verdictText}
+          </p>
+        )}
+        {cameraError && (
+          <p className="max-w-[150px] text-right text-[10px] font-medium leading-snug text-[#E8B45C]">{cameraError}</p>
+        )}
+      </div>
+    );
+  }
 
   return (
     <section className="card card-pad" data-testid="focus-camera-panel">

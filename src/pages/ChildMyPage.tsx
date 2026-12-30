@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppState } from '../data/mockStore';
-import { GongbuyongAvatar } from '../components/GongbuyongMascot';
+import { GongbuyongMascot } from '../components/GongbuyongMascot';
 import { PrivacySheet } from '../components/PrivacySheet';
 import { PRIVACY_COPY } from '../lib/privacyCopy';
 
@@ -20,9 +20,7 @@ export function ChildMyPage() {
   return (
     <div className="space-y-5">
       <section className="flex items-center gap-4 px-1 pt-1">
-        <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-mint-soft">
-          <GongbuyongAvatar className="h-12 w-12" />
-        </div>
+        <GongbuyongMascot variant="avatar" className="h-16 w-16 shrink-0" labelled />
         <div className="min-w-0">
           <h1 className="truncate text-[24px] font-extrabold tracking-[-0.02em] text-ink">
             {child?.display_name ?? '학생'}님

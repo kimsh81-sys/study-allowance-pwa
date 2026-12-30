@@ -2,61 +2,62 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ── 공부하면 용돈줌 디자인 토큰 (v1.9) ─────────────────────────
-   White + Slate + Deep Teal(#0D9488) 파운데이션.
+/* ── 공부하면 용돈줌 디자인 토큰 (v2.0 — Pickle Showdown 시안) ─────────────
+   Warm Alabaster(#F7F6F2) 캔버스 + Deep Forest Emerald(#0B6B50) + Warm Amber(#B87D1E).
+   다크: Obsidian(#0D1110) + 에메랄드(#34D399 / #10B981).
    tailwind.config.js 색상은 rgb(var(--c-*)) 기반이며,
-   prefers-color-scheme: dark 에서 딥 차콜-슬레이트로 전환된다. */
+   prefers-color-scheme: dark 에서 옵시디언 다크로 전환된다. */
 :root {
   color-scheme: light dark;
 
-  /* 라이트 — 순백 캔버스 + 쿨 슬레이트 서피스 + 딥 틸 */
-  --c-canvas: 255 255 255; /* #FFFFFF */
-  --c-ink: 17 24 39; /* #111827 charcoal ink */
-  --c-subink: 51 65 85; /* #334155 */
-  --c-muted: 100 116 139; /* #64748B slate-500 */
-  --c-line: 229 233 238; /* #E5E9EE hairline */
+  /* 라이트 — Warm Alabaster + Deep Forest Emerald */
+  --c-canvas: 247 246 242; /* #F7F6F2 Warm Alabaster */
+  --c-ink: 17 24 21; /* #111815 */
+  --c-subink: 46 59 53; /* #2E3B35 */
+  --c-muted: 102 112 107; /* #66706B */
+  --c-line: 228 224 216; /* #E4E0D8 hairline */
 
-  --c-slate-50: 244 246 248; /* #F4F6F8 surface */
-  --c-slate-100: 238 241 245; /* #EEF1F5 */
-  --c-slate-200: 229 233 238; /* #E5E9EE */
-  --c-slate-300: 203 213 225; /* #CBD5E1 */
-  --c-slate-400: 148 163 184; /* #94A3B8 */
-  --c-slate-500: 100 116 139; /* #64748B */
-  --c-slate-600: 71 85 105; /* #475569 */
-  --c-slate-700: 51 65 85; /* #334155 */
-  --c-slate-800: 30 41 59; /* #1E293B */
-  --c-slate-900: 15 23 42; /* #0F172A */
+  --c-slate-50: 239 236 230; /* #EFECE6 subtle surface */
+  --c-slate-100: 233 229 222; /* #E9E5DE */
+  --c-slate-200: 224 219 210; /* #E0DBD2 */
+  --c-slate-300: 206 199 187; /* #CEC7BB */
+  --c-slate-400: 168 161 152; /* #A8A198 */
+  --c-slate-500: 102 112 107; /* #66706B */
+  --c-slate-600: 76 87 81; /* #4C5751 */
+  --c-slate-700: 51 64 58; /* #33403A */
+  --c-slate-800: 30 41 37; /* #1E2925 */
+  --c-slate-900: 13 17 16; /* #0D1110 카메라 화면 뒷배경 */
 
-  /* 브랜드 딥 틸 */
-  --c-mint: 13 148 136; /* #0D9488 teal-600 */
-  --c-mint-soft: 204 251 241; /* #CCFBF1 teal-100 */
-  --c-mint-pale: 240 253 250; /* #F0FDFA teal-50 */
-  --c-mint-dark: 15 118 110; /* #0F766E teal-700 */
-  --c-mint-line: 153 246 228; /* #99F6E4 teal-200 */
+  /* 브랜드 Deep Forest Emerald */
+  --c-mint: 11 107 80; /* #0B6B50 */
+  --c-mint-soft: 228 242 236; /* #E4F2EC */
+  --c-mint-pale: 242 248 245; /* #F2F8F5 */
+  --c-mint-dark: 8 84 63; /* #08543F */
+  --c-mint-line: 185 220 203; /* #B9DCCB */
 
-  --c-okay: 13 148 136; /* #0D9488 */
-  --c-okay-soft: 204 251 241; /* #CCFBF1 */
-  --c-okay-dark: 15 118 110; /* #0F766E */
+  --c-okay: 11 107 80; /* #0B6B50 */
+  --c-okay-soft: 228 242 236; /* #E4F2EC */
+  --c-okay-dark: 8 84 63; /* #08543F */
 
-  --c-warn: 217 119 6; /* #D97706 */
-  --c-warn-soft: 254 243 199; /* #FEF3C7 */
-  --c-warn-dark: 180 83 9; /* #B45309 */
+  --c-warn: 184 125 30; /* #B87D1E Warm Amber */
+  --c-warn-soft: 251 242 225; /* #FBF2E1 */
+  --c-warn-dark: 138 92 18; /* #8A5C12 */
 
-  --c-danger: 220 38 38; /* #DC2626 */
-  --c-danger-soft: 254 226 226; /* #FEE2E2 */
+  --c-danger: 180 35 24; /* #B42318 */
+  --c-danger-soft: 251 233 230; /* #FBE9E6 */
 
-  --c-info: 37 99 235; /* #2563EB */
-  --c-info-soft: 219 234 254; /* #DBEAFE */
+  --c-info: 47 107 154; /* #2F6B9A */
+  --c-info-soft: 232 241 246; /* #E8F1F6 */
 
-  --c-blue-700: 29 78 216; /* #1D4ED8 */
-  --c-blue-800: 30 64 175; /* #1E40AF */
+  --c-blue-700: 35 85 124; /* #23557C */
+  --c-blue-800: 28 68 99; /* #1C4463 */
 
-  /* 버튼·입력 표면 (라이트 #FFFFFF / 다크 딥 슬레이트) */
+  /* 버튼·입력 표면 (라이트 #FFFFFF / 다크 옵시디언 서피스) */
   --c-card: 255 255 255;
   --c-ghost: 255 255 255;
-  --c-ghost-hover: 244 246 248;
-  --c-soft: 244 246 248;
-  --c-soft-hover: 229 233 238;
+  --c-ghost-hover: 239 236 230;
+  --c-soft: 239 236 230;
+  --c-soft-hover: 233 229 222;
 }
 
 @layer base {
@@ -75,8 +76,8 @@
     touch-action: manipulation;
   }
   ::selection {
-    background: #ccfbf1;
-    color: #0f172a;
+    background: #e4f2ec;
+    color: #08543f;
   }
 }
 
@@ -133,6 +134,22 @@
     font-variant-numeric: tabular-nums;
     font-feature-settings: 'tnum';
   }
+  /* 큰 에메랄드 CTA · 활성 알약 — 다크에서는 흰 글씨 대비를 지키도록 진한 에메랄드로 */
+  .cta-emerald {
+    background-color: #0b6b50;
+    color: #ffffff;
+  }
+  .cta-emerald:hover,
+  .cta-emerald:active {
+    background-color: #08543f;
+  }
+  .pill-active {
+    background-color: #0b6b50;
+    color: #ffffff;
+  }
+  .pill-active:hover {
+    background-color: #08543f;
+  }
 }
 
 @layer utilities {
@@ -145,125 +162,140 @@
   }
 }
 
-/* ── 🌙 다크모드 — 딥 차콜-슬레이트 (순검정 금지) ─────────────────
+/* ── 🌙 다크모드 — 옵시디언 (#0D1110) + 에메랄드 (#34D399 / #10B981) ─────
    폰의 강제 다크(색 반전)에 기대지 않고 prefers-color-scheme: dark 에서
    직접 색을 바꾼다. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --c-canvas: 15 20 25; /* #0F1419 */
-    --c-ink: 241 245 249; /* #F1F5F9 */
-    --c-subink: 203 213 225; /* #CBD5E1 */
-    --c-muted: 148 163 184; /* #94A3B8 */
-    --c-line: 41 53 66; /* #293542 */
+    --c-canvas: 13 17 16; /* #0D1110 */
+    --c-ink: 242 245 243; /* #F2F5F3 */
+    --c-subink: 197 206 201; /* #C5CEC9 */
+    --c-muted: 140 152 146; /* #8C9892 */
+    --c-line: 36 46 42; /* #242E2A */
 
-    --c-slate-50: 21 28 36; /* #151C24 */
-    --c-slate-100: 30 40 51; /* #1E2833 */
-    --c-slate-200: 41 53 66; /* #293542 */
-    --c-slate-300: 58 74 90; /* #3A4A5A */
-    --c-slate-400: 100 116 139; /* #64748B */
-    --c-slate-500: 148 163 184; /* #94A3B8 */
-    --c-slate-600: 203 213 225; /* #CBD5E1 */
-    --c-slate-700: 226 232 240; /* #E2E8F0 */
-    --c-slate-800: 241 245 249; /* #F1F5F9 */
-    --c-slate-900: 11 16 21; /* #0B1015 — 카메라 화면 뒷배경 */
+    --c-slate-50: 26 34 31; /* #1A221F */
+    --c-slate-100: 33 43 39; /* #212B27 */
+    --c-slate-200: 42 53 49; /* #2A3531 */
+    --c-slate-300: 58 71 66; /* #3A4742 */
+    --c-slate-400: 92 107 101; /* #5C6B65 */
+    --c-slate-500: 140 152 146; /* #8C9892 */
+    --c-slate-600: 184 194 189; /* #B8C2BD */
+    --c-slate-700: 214 221 217; /* #D6DDD9 */
+    --c-slate-800: 231 236 233; /* #E7ECE9 */
+    --c-slate-900: 6 10 9; /* #060A09 — 카메라 화면 뒷배경 */
 
-    --c-mint: 45 212 191; /* #2DD4BF */
-    --c-mint-soft: 17 54 52; /* #113634 */
-    --c-mint-pale: 14 42 41; /* #0E2A29 */
-    --c-mint-dark: 94 234 212; /* #5EEAD4 */
-    --c-mint-line: 22 78 74; /* #164E4A */
+    --c-mint: 52 211 153; /* #34D399 */
+    --c-mint-soft: 17 46 37; /* #112E25 */
+    --c-mint-pale: 15 36 29; /* #0F241D */
+    --c-mint-dark: 52 211 153; /* #34D399 */
+    --c-mint-line: 31 74 59; /* #1F4A3B */
 
-    --c-okay: 20 184 166; /* #14B8A6 */
-    --c-okay-soft: 17 54 52; /* #113634 */
-    --c-okay-dark: 94 234 212; /* #5EEAD4 */
+    --c-okay: 16 185 129; /* #10B981 */
+    --c-okay-soft: 15 49 38; /* #0F3126 */
+    --c-okay-dark: 52 211 153; /* #34D399 */
 
-    --c-warn: 245 158 11; /* #F59E0B */
-    --c-warn-soft: 60 42 12; /* #3C2A0C */
-    --c-warn-dark: 252 211 77; /* #FCD34D */
+    --c-warn: 217 164 65; /* #D9A441 */
+    --c-warn-soft: 51 38 15; /* #33260F */
+    --c-warn-dark: 232 180 92; /* #E8B45C */
 
-    --c-danger: 220 38 38; /* #DC2626 */
+    --c-danger: 248 113 113; /* #F87171 */
     --c-danger-soft: 58 26 26; /* #3A1A1A */
 
-    --c-info: 59 130 246; /* #3B82F6 */
+    --c-info: 96 165 250; /* #60A5FA */
     --c-info-soft: 23 37 64; /* #172540 */
 
-    --c-blue-700: 37 99 235; /* #2563EB */
+    --c-blue-700: 59 130 246; /* #3B82F6 */
     --c-blue-800: 147 197 253; /* #93C5FD */
 
-    --c-card: 25 33 42; /* #19212A */
-    --c-ghost: 30 40 51; /* #1E2833 */
-    --c-ghost-hover: 41 53 66; /* #293542 */
-    --c-soft: 30 40 51; /* #1E2833 */
-    --c-soft-hover: 41 53 66; /* #293542 */
+    --c-card: 22 28 26; /* #161C1A */
+    --c-ghost: 30 40 36; /* #1E2824 */
+    --c-ghost-hover: 38 51 46; /* #26332E */
+    --c-soft: 30 40 36; /* #1E2824 */
+    --c-soft-hover: 38 51 46; /* #26332E */
   }
 
   .card {
-    background-color: #19212a;
-    border-color: #293542;
+    background-color: #161c1a;
+    border-color: #242e2a;
   }
   button.card,
   button.bg-white {
-    background-color: #19212a;
-    border-color: #293542;
+    background-color: #161c1a;
+    border-color: #242e2a;
   }
   .bg-white {
-    background-color: #19212a;
+    background-color: #161c1a;
   }
   .bg-white\/95 {
-    background-color: rgb(25 33 42 / 0.95);
+    background-color: rgb(22 28 26 / 0.95);
   }
   .bg-white\/90 {
-    background-color: rgb(25 33 42 / 0.9);
+    background-color: rgb(22 28 26 / 0.9);
   }
   .bg-white\/80 {
-    background-color: rgb(25 33 42 / 0.8);
+    background-color: rgb(22 28 26 / 0.8);
   }
   .bg-white\/70 {
-    background-color: rgb(25 33 42 / 0.7);
+    background-color: rgb(22 28 26 / 0.7);
   }
   /* 토글 손잡이·소셜 로고 원은 흰색 유지 */
   .bg-white.switch-knob {
-    background-color: #f8fafc;
+    background-color: #f2f5f3;
   }
   .bg-white.provider-mark {
     background-color: #ffffff;
   }
 
+  .cta-emerald {
+    background-color: #0e7c5f;
+  }
+  .cta-emerald:hover,
+  .cta-emerald:active {
+    background-color: #0b6b50;
+  }
+  .pill-active {
+    background-color: #0e7c5f;
+    color: #f2f5f3;
+  }
+  .pill-active:hover {
+    background-color: #0b6b50;
+  }
+
   .btn-primary {
-    background-color: #0d9488;
+    background-color: #0e7c5f;
   }
   .btn-primary:hover,
   .btn-primary:active {
-    background-color: #0f766e;
+    background-color: #0b6b50;
   }
   .btn-ghost {
-    background-color: #1e2833;
-    border-color: #33414f;
-    color: #f1f5f9;
+    background-color: #1e2824;
+    border-color: #2a3531;
+    color: #f2f5f3;
   }
   .btn-ghost:hover {
-    background-color: #293542;
+    background-color: #26332e;
   }
   .btn-soft {
-    background-color: #1e2833;
-    color: #e2e8f0;
+    background-color: #1e2824;
+    color: #d6ddd9;
   }
   .btn-soft:hover {
-    background-color: #293542;
+    background-color: #26332e;
   }
   .input {
-    background-color: #151c24;
-    border-color: #33414f;
-    color: #f1f5f9;
+    background-color: #111714;
+    border-color: #2a3531;
+    color: #f2f5f3;
   }
 
-  /* 어두운 소프트 배경 위 글씨 — 밝은 틸 톤으로 */
+  /* 어두운 소프트 배경 위 글씨 — 밝은 에메랄드 톤으로 */
   .text-okay-dark,
   .text-mint-dark {
-    color: #5eead4;
+    color: #34d399;
   }
   .text-warn-dark {
-    color: #fcd34d;
+    color: #e8b45c;
   }
   .text-danger {
     color: #f87171;
@@ -274,22 +306,22 @@
 
   /* bg-ink: 활성 필터 칩은 밝은 칩으로 뒤집고, 반투명 오버레이는 어둡게 */
   .bg-ink {
-    background-color: #f1f5f9;
+    background-color: #f2f5f3;
   }
   .bg-ink.text-white {
-    color: #0f1419;
+    color: #0d1110;
   }
   .bg-ink\/75 {
-    background-color: rgb(5 8 11 / 0.78);
+    background-color: rgb(4 8 7 / 0.78);
   }
   .bg-ink\/60 {
-    background-color: rgb(5 8 11 / 0.6);
+    background-color: rgb(4 8 7 / 0.6);
   }
   .bg-ink\/50 {
-    background-color: rgb(5 8 11 / 0.55);
+    background-color: rgb(4 8 7 / 0.55);
   }
   .bg-ink\/40 {
-    background-color: rgb(5 8 11 / 0.45);
+    background-color: rgb(4 8 7 / 0.45);
   }
 
   /* 공룡 마스코트(PNG <img>): 다크에서는 은은한 드롭섀도만 */

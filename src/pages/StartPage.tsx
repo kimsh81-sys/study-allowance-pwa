@@ -13,7 +13,7 @@ import { dataBackend } from '../lib/supabaseClient';
 import { formatKoreanDateTime } from '../lib/format';
 import { completeOnboarding } from '../lib/onboarding';
 import { PRIVACY_COPY } from '../lib/privacyCopy';
-import { GongbuyongAvatar } from '../components/GongbuyongMascot';
+import { GongbuyongMascot } from '../components/GongbuyongMascot';
 import { PrivacySheet } from '../components/PrivacySheet';
 import { RoleAvatar } from '../components/RoleAvatar';
 import type { FamilyInvite, Role } from '../types/v18';
@@ -353,10 +353,8 @@ export function StartPage({ onReplayOnboarding }: StartPageProps = {}) {
     <div className="min-h-[100dvh] bg-canvas">
       <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-6 pb-10 pt-12">
         <header className="text-center">
-          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-mint-soft">
-            <GongbuyongAvatar className="h-16 w-16" />
-          </div>
-          <p className="mt-5 text-[14px] font-bold text-mint-dark">공부하면 용돈줌</p>
+          <GongbuyongMascot variant="reading" className="mx-auto h-28 w-28" labelled />
+          <p className="mt-4 text-[14px] font-bold text-mint-dark">공부하면 용돈줌</p>
           <h1 className="hero-title mt-2 text-[28px]">
             집중한 만큼,
             <br />

@@ -107,8 +107,6 @@ export function collectOnboardingCopy(): string[] {
     ...ROLE_OPTIONS.flatMap((r) => [r.title, r.desc]),
     ...SOCIAL_PROVIDERS.map((p) => p.label),
     ...cards.flatMap((c) => [c.title, c.body]),
-    EXERCISE_COMING_SOON.title,
-    EXERCISE_COMING_SOON.body,
   ];
 }
 
@@ -275,36 +273,28 @@ export function hasCompletedOnboarding(storage?: KeyValueStorage | null): boolea
 }
 
 // ---------------------------------------------------------------------------
-// 하단 내비게이션 (홈 · 공부용 · 운동용(곧 오픈) · 마이)
+// 하단 내비게이션 — 자녀: 홈 · 공부용 · 미션용 · 마이 / 부모: 정산서 · 규칙 · 영수증 · 설정
 // ---------------------------------------------------------------------------
-export type BottomNavKey = 'home' | 'study' | 'exercise' | 'my';
+export type BottomNavKey = 'home' | 'study' | 'mission' | 'my' | 'settlement' | 'rules' | 'ledger' | 'settings';
 
 export interface BottomNavItem {
   key: BottomNavKey;
   label: string;
-  href?: string;
-  comingSoon?: boolean;
-  badge?: string;
+  href: string;
 }
-
-export const EXERCISE_COMING_SOON = {
-  title: '운동용은 곧 오픈해요!',
-  body: '스쿼트 하루 50개, 달리기 하루 5km처럼 부모님과 운동 계약을 맺고 인증하면 용돈을 받아요.',
-  confirm: '확인',
-};
 
 export const CHILD_BOTTOM_NAV: BottomNavItem[] = [
   { key: 'home', label: '홈', href: '/child' },
   { key: 'study', label: '공부용', href: '/child/study' },
-  { key: 'exercise', label: '운동용', comingSoon: true, badge: '곧 오픈' },
+  { key: 'mission', label: '미션용', href: '/child/mission' },
   { key: 'my', label: '마이', href: '/child/my' },
 ];
 
 export const PARENT_BOTTOM_NAV: BottomNavItem[] = [
-  { key: 'home', label: '홈', href: '/parent/payouts' },
-  { key: 'study', label: '공부용', href: '/parent/ledger' },
-  { key: 'exercise', label: '운동용', comingSoon: true, badge: '곧 오픈' },
-  { key: 'my', label: '마이', href: '/parent/my' },
+  { key: 'settlement', label: '정산서', href: '/parent/payouts' },
+  { key: 'rules', label: '규칙', href: '/parent/rules' },
+  { key: 'ledger', label: '영수증', href: '/parent/ledger' },
+  { key: 'settings', label: '설정', href: '/parent/my' },
 ];
 
 export function getBottomNavItems(role: Role): BottomNavItem[] {
@@ -317,17 +307,19 @@ function normalizePath(pathname: string): string {
   return trimmed === '' ? '/' : trimmed;
 }
 
-/** 기존 라우트(기록·용돈·규칙)도 마이 탭 아래로 묶어 활성 표시한다 */
+/** 기존 라우트(기록·용돈)도 마이 탭 아래로 묶어 활성 표시한다 */
 export function isBottomNavActive(item: BottomNavItem, pathname: string, role: Role): boolean {
   const path = normalizePath(pathname);
   if (role === 'parent') {
-    if (item.key === 'home') return path === '/parent' || path === '/parent/payouts';
-    if (item.key === 'study') return path === '/parent/ledger';
-    if (item.key === 'my') return path === '/parent/my' || path === '/parent/rules';
+    if (item.key === 'settlement') return path === '/parent' || path === '/parent/payouts';
+    if (item.key === 'rules') return path === '/parent/rules';
+    if (item.key === 'ledger') return path === '/parent/ledger';
+    if (item.key === 'settings') return path === '/parent/my';
     return false;
   }
   if (item.key === 'home') return path === '/child';
   if (item.key === 'study') return path === '/child/study';
+  if (item.key === 'mission') return path === '/child/mission';
   if (item.key === 'my') return path === '/child/my' || path === '/child/records' || path === '/child/wallet';
   return false;
 }

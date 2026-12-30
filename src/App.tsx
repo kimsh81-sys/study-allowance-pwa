@@ -10,6 +10,7 @@ import { ChildStudyPage } from './pages/ChildStudyPage';
 import { ChildRecordsPage } from './pages/ChildRecordsPage';
 import { ChildWalletPage } from './pages/ChildWalletPage';
 import { ChildMyPage } from './pages/ChildMyPage';
+import { ChildMissionPage } from './pages/ChildMissionPage';
 import { ParentReviewPage } from './pages/ParentReviewPage';
 import { ParentLedgerPage } from './pages/ParentLedgerPage';
 import { ParentRulesPage } from './pages/ParentRulesPage';
@@ -47,7 +48,7 @@ function StartRoute() {
  * 역할 분리 라우팅:
  *  /start          — 공부용 시작(스플래시·로그인·역할 선택·온보딩) / 재방문 시 시작 화면
  *  /start/account  — 기존 시작 화면(초대코드·역할 전환·체험 PIN)
- *  /child/*        — 홈 · 공부용 · 기록 · 용돈 · 마이 (공부 탭은 광고 없음, 나머지는 학습 문맥 광고)
+ *  /child/*        — 홈 · 공부용 · 미션용 · 기록 · 용돈 · 마이 (공부 탭은 광고 없음, 나머지는 학습 문맥 광고)
  *  /parent/*       — 홈(승인·송금) · 원장 · 규칙 · 마이 (부모 재인증 게이트 + 비개인맞춤 광고 슬롯)
  */
 export default function App() {
@@ -61,6 +62,8 @@ export default function App() {
         <Route path="/child" element={<ChildLayout />}>
           <Route index element={<ChildHomePage />} />
           <Route path="study" element={<ChildStudyPage />} />
+          <Route path="mission" element={<ChildMissionPage />} />
+          <Route path="exercise" element={<Navigate to="/child/mission" replace />} />
           <Route path="records" element={<ChildRecordsPage />} />
           <Route path="wallet" element={<ChildWalletPage />} />
           <Route path="my" element={<ChildMyPage />} />

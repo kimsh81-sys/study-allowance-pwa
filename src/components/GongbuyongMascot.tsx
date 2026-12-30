@@ -44,11 +44,14 @@ export function GongbuyongMascot({ variant = 'reading', className, labelled = fa
   );
 }
 
-/** 로그인 카드·브랜드 칩에 쓰는 원형 아바타 (머리만) */
+/**
+ * 전신 아기 공룡 (기본 포즈) — 얼굴만 있던 원형 avatar.png 를 대신한다.
+ * 머리·몸통·꼬리가 그대로 보이는 투명 PNG(public/mascot/mascot-avatar.png)를 <img> 로 그린다.
+ */
 export function GongbuyongAvatar({ className }: { className?: string }) {
   return (
     <img
-      src={mascotUrl('avatar.png')}
+      src={mascotUrl('mascot-avatar.png')}
       alt=""
       aria-hidden="true"
       draggable={false}

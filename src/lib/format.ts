@@ -32,6 +32,15 @@ export function formatClock(totalSeconds: number): string {
   return `${mm}:${ss}`;
 }
 
+/** 초 → HH:MM:SS (몰입 타이머 링용 — 1시간 미만도 00:00:00 형태) */
+export function formatHmsClock(totalSeconds: number): string {
+  const sec = Math.max(0, Math.floor(totalSeconds));
+  const h = Math.floor(sec / 3600);
+  const m = Math.floor((sec % 3600) / 60);
+  const s = sec % 60;
+  return `${pad2(h)}:${pad2(m)}:${pad2(s)}`;
+}
+
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
 }

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { enterRole } from '../data/mockStore';
 import { dataBackend, supabase } from '../lib/supabaseClient';
-import { GongbuyongAvatar, GongbuyongMascot } from '../components/GongbuyongMascot';
+import { GongbuyongMascot } from '../components/GongbuyongMascot';
 import { PrivacySheet } from '../components/PrivacySheet';
 import { RoleAvatar } from '../components/RoleAvatar';
 import {
@@ -204,10 +204,8 @@ export function WelcomeFlowPage() {
           </div>
 
           <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <div className="flex h-24 w-24 items-center justify-center rounded-full bg-mint-soft">
-              <GongbuyongAvatar className="h-20 w-20" />
-            </div>
-            <h1 className="hero-title mt-7">
+            <GongbuyongMascot variant="reading" className="h-32 w-32" labelled />
+            <h1 className="hero-title mt-6">
               집중한 만큼,
               <br />
               바로 용돈으로
@@ -345,7 +343,7 @@ export function WelcomeFlowPage() {
       <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-6 pb-8 pt-5">
         <div className="flex items-center justify-between">
           <span className="chip bg-mint-soft text-mint-dark">
-            <GongbuyongAvatar className="h-4 w-4" />
+            <GongbuyongMascot variant="avatar" className="h-5 w-5" />
             공부용
           </span>
           <button

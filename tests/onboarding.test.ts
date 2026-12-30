@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import {
   CHILD_BOTTOM_NAV,
   CHILD_ONBOARDING_CARDS,
-  EXERCISE_COMING_SOON,
   FORBIDDEN_CLAIMS,
   LANGUAGE_OPTIONS,
   ONBOARDING_STORAGE_KEY,
@@ -102,42 +101,48 @@ describe('공부용 온보딩 문구 (v1.8.2 교정안)', () => {
   });
 });
 
-describe('공부용 하단 내비게이션 (홈 · 공부용 · 운동용(곧 오픈) · 마이)', () => {
-  it('자녀·부모 모두 4탭이고 운동용은 곧 오픈 배지로만 둔다', () => {
-    for (const nav of [CHILD_BOTTOM_NAV, PARENT_BOTTOM_NAV]) {
-      expect(nav.map((i) => i.label)).toEqual(['홈', '공부용', '운동용', '마이']);
-      const exercise = nav.find((i) => i.key === 'exercise');
-      expect(exercise).toMatchObject({ comingSoon: true, badge: '곧 오픈' });
-      expect(exercise?.href).toBeUndefined();
-      expect(nav.filter((i) => i.href).every((i) => !i.comingSoon)).toBe(true);
-    }
+describe('하단 내비게이션 — 자녀(홈 · 공부용 · 미션용 · 마이) / 부모(정산서 · 규칙 · 영수증 · 설정)', () => {
+  it('자녀 4탭: 홈 · 공부용 · 미션용 · 마이 — 미션용은 실제 라우트로 이동한다', () => {
+    expect(CHILD_BOTTOM_NAV.map((i) => i.label)).toEqual(['홈', '공부용', '미션용', '마이']);
+    expect(CHILD_BOTTOM_NAV.map((i) => i.href)).toEqual([
+      '/child',
+      '/child/study',
+      '/child/mission',
+      '/child/my',
+    ]);
     expect(getBottomNavItems('child')).toEqual(CHILD_BOTTOM_NAV);
+  });
+
+  it('부모 4탭: 정산서 · 규칙 · 영수증 · 설정 — 기존 부모 라우트를 그대로 잇는다', () => {
+    expect(PARENT_BOTTOM_NAV.map((i) => i.label)).toEqual(['정산서', '규칙', '영수증', '설정']);
+    expect(PARENT_BOTTOM_NAV.map((i) => i.href)).toEqual([
+      '/parent/payouts',
+      '/parent/rules',
+      '/parent/ledger',
+      '/parent/my',
+    ]);
     expect(getBottomNavItems('parent')).toEqual(PARENT_BOTTOM_NAV);
   });
 
-  it('운동용 예고 문구는 부모-자녀 운동 계약(스쿼트 50개·달리기 5km)을 짧게 안내한다', () => {
-    expect(EXERCISE_COMING_SOON.body).toContain('스쿼트 하루 50개');
-    expect(EXERCISE_COMING_SOON.body).toContain('달리기 하루 5km');
-    expect(containsForbiddenClaim(EXERCISE_COMING_SOON.body)).toBe(false);
-  });
-
-  it('기존 라우트가 탭 활성 상태로 이어진다 (자녀: 기록·용돈 → 마이)', () => {
+  it('기존 라우트가 탭 활성 상태로 이어진다 (자녀: 기록·용돈 → 마이, 미션 → 미션용)', () => {
     const childNav = (key: string) => CHILD_BOTTOM_NAV.find((i) => i.key === key)!;
     expect(isBottomNavActive(childNav('home'), '/child', 'child')).toBe(true);
     expect(isBottomNavActive(childNav('study'), '/child/study', 'child')).toBe(true);
+    expect(isBottomNavActive(childNav('mission'), '/child/mission', 'child')).toBe(true);
     expect(isBottomNavActive(childNav('my'), '/child/my', 'child')).toBe(true);
     expect(isBottomNavActive(childNav('my'), '/child/records', 'child')).toBe(true);
     expect(isBottomNavActive(childNav('my'), '/child/wallet', 'child')).toBe(true);
-    expect(isBottomNavActive(childNav('exercise'), '/child', 'child')).toBe(false);
+    expect(isBottomNavActive(childNav('mission'), '/child', 'child')).toBe(false);
   });
 
-  it('기존 라우트가 탭 활성 상태로 이어진다 (부모: 규칙 → 마이, 원장 → 공부용)', () => {
+  it('기존 라우트가 탭 활성 상태로 이어진다 (부모: 정산서 · 규칙 · 영수증 · 설정)', () => {
     const parentNav = (key: string) => PARENT_BOTTOM_NAV.find((i) => i.key === key)!;
-    expect(isBottomNavActive(parentNav('home'), '/parent/payouts', 'parent')).toBe(true);
-    expect(isBottomNavActive(parentNav('study'), '/parent/ledger', 'parent')).toBe(true);
-    expect(isBottomNavActive(parentNav('my'), '/parent/my', 'parent')).toBe(true);
-    expect(isBottomNavActive(parentNav('my'), '/parent/rules', 'parent')).toBe(true);
-    expect(isBottomNavActive(parentNav('study'), '/parent/payouts', 'parent')).toBe(false);
+    expect(isBottomNavActive(parentNav('settlement'), '/parent', 'parent')).toBe(true);
+    expect(isBottomNavActive(parentNav('settlement'), '/parent/payouts', 'parent')).toBe(true);
+    expect(isBottomNavActive(parentNav('rules'), '/parent/rules', 'parent')).toBe(true);
+    expect(isBottomNavActive(parentNav('ledger'), '/parent/ledger', 'parent')).toBe(true);
+    expect(isBottomNavActive(parentNav('settings'), '/parent/my', 'parent')).toBe(true);
+    expect(isBottomNavActive(parentNav('ledger'), '/parent/payouts', 'parent')).toBe(false);
   });
 });
 

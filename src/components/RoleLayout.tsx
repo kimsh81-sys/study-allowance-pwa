@@ -1,34 +1,44 @@
 import { useState, type ReactNode } from 'react';
-import { Link, Outlet } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import { useAppState, verifyParentPin } from '../data/mockStore';
 import { getPayoutBuckets } from '../data/mockStore';
+import { calcStudyStreak } from '../lib/insights';
 import { AdSlot } from './AdSlot';
 import { BottomNav } from './BottomNav';
-import { GongbuyongAvatar, GongbuyongMascot } from './GongbuyongMascot';
+import { GongbuyongMascot } from './GongbuyongMascot';
 
 /**
- * 자녀 레이아웃 — 하단 탭: 홈 · 공부용 · 운동용(곧 오픈) · 마이
+ * 자녀 레이아웃 — 하단 탭: 홈 · 공부용 · 미션용 · 마이
+ * 헤더의 아기 공룡은 얼굴만 있던 원형 아바타 대신 전신 PNG(머리·몸통·꼬리)를 그대로 보여 준다.
  * 공부 탭(/child/study)에는 광고 없음, 기록·용돈 화면에는 학습 문맥 광고(추적 없음)만 배치된다.
  */
 export function ChildLayout() {
   const state = useAppState();
+  const location = useLocation();
   const child = state.members.find((m) => m.role === 'child');
+  const streak = calcStudyStreak(state.sessions, new Date());
+  const sectionTitle = location.pathname.startsWith('/child/mission') ? '미션하면 용돈줌' : '공부용';
+
   return (
     <div className="min-h-[100dvh] bg-canvas">
-      <header className="sticky top-0 z-20 border-b border-line/80 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-5 py-3">
-          <Link to="/child" className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-mint-soft">
-              <GongbuyongAvatar className="h-8 w-8" />
-            </span>
-            <div className="leading-tight">
-              <div className="text-[15px] font-extrabold tracking-[-0.02em] text-ink">공부하면 용돈줌</div>
-              <div className="mt-0.5 text-[12px] font-medium text-muted">{state.family.name}</div>
+      <header className="sticky top-0 z-20 border-b border-line/70 bg-canvas/90 backdrop-blur">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-5 py-2.5">
+          <Link to="/child" className="flex min-w-0 items-center gap-2.5" aria-label="홈으로">
+            <GongbuyongMascot variant="reading" className="h-12 w-12 shrink-0" labelled />
+            <div className="min-w-0 leading-tight">
+              <div className="truncate text-[17px] font-extrabold tracking-[-0.03em] text-ink">{sectionTitle}</div>
+              <div className="mt-0.5 truncate text-[12px] font-medium text-muted">
+                {child?.display_name ?? '학생'} · {state.family.name}
+              </div>
             </div>
           </Link>
-          <div className="flex items-center gap-1.5">
-            <span className="rounded-full bg-slate-50 px-3 py-1.5 text-[13px] font-semibold leading-none text-subink">
-              {child?.display_name ?? '학생'}
+          <div className="flex shrink-0 items-center gap-1">
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full border border-line bg-white px-3 py-1.5 text-[12px] font-bold leading-none text-subink"
+              data-testid="streak-pill"
+            >
+              <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-mint" />
+              <span className="num">{streak}일 연속</span>
             </span>
             <Link
               to="/start"
@@ -40,9 +50,8 @@ export function ChildLayout() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-5 pb-32 pt-5 sm:pt-6">
+      <main className="mx-auto max-w-3xl px-5 pb-32 pt-4 sm:pt-5">
         <Outlet />
-        <p className="mt-10 text-center text-[13px] font-medium text-muted">부모님도 같은 기록을 봐요</p>
       </main>
 
       <BottomNav role="child" />
@@ -51,7 +60,7 @@ export function ChildLayout() {
 }
 
 /**
- * 부모 레이아웃 — 하단 탭: 홈(승인·송금) · 공부용(원장) · 운동용(곧 오픈) · 마이(규칙·전환)
+ * 부모 레이아웃 — 하단 탭: 정산서 · 규칙 · 영수증 · 설정
  * 광고 슬롯은 부모 화면 전용(비개인맞춤)이다.
  */
 export function ParentLayout() {
@@ -69,19 +78,19 @@ export function ParentLayout() {
 
   return (
     <div className="min-h-[100dvh] bg-canvas">
-      <header className="sticky top-0 z-20 border-b border-line/80 bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-5 py-3">
-          <Link to="/parent/payouts" className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-mint-soft">
-              <GongbuyongAvatar className="h-8 w-8" />
-            </span>
-            <div className="leading-tight">
-              <div className="text-[15px] font-extrabold tracking-[-0.02em] text-ink">공부하면 용돈줌</div>
-              <div className="mt-0.5 text-[12px] font-medium text-muted">{state.family.name}</div>
+      <header className="sticky top-0 z-20 border-b border-line/70 bg-canvas/90 backdrop-blur">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-5 py-2.5">
+          <Link to="/parent/payouts" className="flex min-w-0 items-center gap-2.5">
+            <GongbuyongMascot variant="piggy" className="h-12 w-12 shrink-0" labelled />
+            <div className="min-w-0 leading-tight">
+              <div className="truncate text-[17px] font-extrabold tracking-[-0.03em] text-ink">공부하면 용돈줌</div>
+              <div className="mt-0.5 truncate text-[12px] font-medium text-muted">
+                {state.family.name} · 부모님
+              </div>
             </div>
           </Link>
-          <div className="flex items-center gap-1.5">
-            <span className="rounded-full bg-slate-50 px-3 py-1.5 text-[13px] font-semibold leading-none text-subink">
+          <div className="flex shrink-0 items-center gap-1.5">
+            <span className="rounded-full border border-line bg-white px-3 py-1.5 text-[13px] font-semibold leading-none text-subink">
               {parent?.display_name ?? '부모'}
             </span>
             <Link
@@ -94,14 +103,14 @@ export function ParentLayout() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-5 pb-32 pt-5 sm:pt-6">
+      <main className="mx-auto max-w-5xl px-5 pb-32 pt-4 sm:pt-5">
         <Outlet />
         <div className="mt-10">
           <AdSlot placement="parent-footer" />
         </div>
       </main>
 
-      <BottomNav role="parent" badgeCounts={{ home: reviewBadge }} />
+      <BottomNav role="parent" badgeCounts={{ settlement: reviewBadge }} />
     </div>
   );
 }
@@ -127,10 +136,8 @@ export function ParentReauthGate({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-[100dvh] items-center justify-center bg-canvas px-6 py-10">
       <form className="w-full max-w-sm text-center" onSubmit={submit}>
-        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-mint-soft">
-          <GongbuyongMascot variant="shield" className="h-14 w-14" />
-        </div>
-        <h2 className="hero-title mt-5 text-[26px]">부모님 확인</h2>
+        <GongbuyongMascot variant="shield" className="mx-auto h-24 w-24" labelled />
+        <h2 className="hero-title mt-4 text-[26px]">부모님 확인</h2>
         <p className="mt-2 text-[15px] font-medium text-muted">PIN 4자리를 입력해 주세요.</p>
 
         <label className="sr-only" htmlFor="gate-pin">

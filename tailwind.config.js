@@ -1,6 +1,6 @@
 /**
- * 색 토큰은 CSS 변수(rgb 3채널) 기반 — src/index.css의 :root(라이트: White+Slate+Deep Teal)와
- * @media (prefers-color-scheme: dark)(딥 차콜-슬레이트)에서 값이 바뀐다.
+ * 색 토큰은 CSS 변수(rgb 3채널) 기반 — src/index.css의 :root(라이트: Warm Alabaster + Deep Forest Emerald)와
+ * @media (prefers-color-scheme: dark)(Obsidian + #34D399)에서 값이 바뀐다.
  * <alpha-value> 패턴이라 bg-okay-soft/70 같은 투명도 유틸도 그대로 동작한다.
  */
 const c = (name) => `rgb(var(--c-${name}) / <alpha-value>)`;
@@ -11,7 +11,7 @@ export default {
   theme: {
     extend: {
       colors: {
-        // 공부하면 용돈줌 v1.9 디자인 시스템 — White + Slate + Deep Teal(#0D9488)
+        // 공부하면 용돈줌 v2.0 디자인 시스템 — Warm Alabaster + Deep Forest Emerald(#0B6B50)
         canvas: c('canvas'),
         ink: c('ink'),
         subink: c('subink'),
@@ -71,8 +71,8 @@ export default {
         ],
       },
       boxShadow: {
-        card: '0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.06)',
-        mint: '0 8px 20px rgba(13, 148, 136, 0.24)',
+        card: '0 1px 2px rgba(17, 24, 21, 0.04), 0 10px 28px rgba(17, 24, 21, 0.06)',
+        mint: '0 8px 18px rgba(11, 107, 80, 0.18)',
       },
       borderRadius: {
         xl2: '1.25rem',
