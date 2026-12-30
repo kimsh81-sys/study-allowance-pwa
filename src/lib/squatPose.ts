@@ -205,6 +205,8 @@ export function evaluateSquatFrame(
 // ---------------------------------------------------------------------------
 export const POSE_MODEL_PATH = 'mediapipe/pose_landmarker_lite.task';
 export const POSE_WASM_PATH = 'mediapipe/wasm';
+/** 로컬 wasm 번들이 없는 배포(Cloudflare 용량 제한)에서는 같은 버전 CDN 로더로 폴백한다 — objectDetect 와 같은 @mediapipe/tasks-vision@0.10.14 */
+export const POSE_WASM_CDN_URL = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm';
 
 function assetUrl(path: string): string {
   const base = (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
@@ -221,9 +223,8 @@ type VisionModule = typeof import('@mediapipe/tasks-vision');
 
 let landmarkerPromise: Promise<SquatPoseLandmarker> | null = null;
 
-async function createPoseLandmarker(): Promise<SquatPoseLandmarker> {
-  const vision: VisionModule = await import('@mediapipe/tasks-vision');
-  const fileset = await vision.FilesetResolver.forVisionTasks(assetUrl(POSE_WASM_PATH));
+async function createWithWasmRoot(vision: VisionModule, wasmRoot: string): Promise<SquatPoseLandmarker> {
+  const fileset = await vision.FilesetResolver.forVisionTasks(wasmRoot);
   let lastErr: unknown = null;
   for (const delegate of ['GPU', 'CPU'] as const) {
     try {
@@ -249,6 +250,33 @@ async function createPoseLandmarker(): Promise<SquatPoseLandmarker> {
           landmarker.close?.();
         },
       };
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  throw lastErr ?? new Error('pose landmarker could not be created');
+}
+
+/**
+ * wasm 로더 경로 목록.
+ * · 기본(정적 번들 있음): public/mediapipe/wasm 로컬 → 실패 시 같은 버전 CDN
+ * · VITE_POSE_WASM_LOCAL=0 (Cloudflare Direct Upload 처럼 로컬 wasm 을 뺀 배포): CDN 로더만
+ */
+export function resolvePoseWasmRoots(localFirst: boolean): string[] {
+  return localFirst ? [assetUrl(POSE_WASM_PATH), POSE_WASM_CDN_URL] : [POSE_WASM_CDN_URL];
+}
+
+function poseWasmRoots(): string[] {
+  const env = (import.meta as { env?: Record<string, string | boolean | undefined> }).env;
+  return resolvePoseWasmRoots(String(env?.VITE_POSE_WASM_LOCAL ?? '1') !== '0');
+}
+
+async function createPoseLandmarker(): Promise<SquatPoseLandmarker> {
+  const vision: VisionModule = await import('@mediapipe/tasks-vision');
+  let lastErr: unknown = null;
+  for (const wasmRoot of poseWasmRoots()) {
+    try {
+      return await createWithWasmRoot(vision, wasmRoot);
     } catch (err) {
       lastErr = err;
     }

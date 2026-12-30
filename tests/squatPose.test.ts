@@ -4,6 +4,7 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import {
   POSE_LANDMARK,
   POSE_MODEL_PATH,
+  POSE_WASM_CDN_URL,
   POSE_WASM_PATH,
   SQUAT_COUNT_COOLDOWN_MS,
   SQUAT_DOWN_ANGLE,
@@ -16,6 +17,7 @@ import {
   evaluateSquatFrame,
   formatKneeAngleLabel,
   hasFullBody,
+  resolvePoseWasmRoots,
   type PoseLandmark,
   type SquatPoseState,
 } from '../src/lib/squatPose';
@@ -230,13 +232,24 @@ describe('v2.0.5 온디바이스 모델 정적 번들', () => {
     expect(sw).toContain('caches.open(CACHE).then((c) => c.put(req, copy))');
   });
 
-  it('squatPose.ts 는 외부 서버로 영상을 보내지 않는다 (fetch/XHR 없음, 모델은 정적 경로)', () => {
+  it('squatPose.ts 는 외부로 영상을 보내지 않고, 모델은 정적 경로 · wasm 은 로컬→같은 버전 CDN 순서다', () => {
     const src = readFileSync('src/lib/squatPose.ts', 'utf8');
-    expect(src).not.toContain('http://');
-    expect(src).not.toContain('https://');
+    // 외부 URL 은 wasm CDN 로더(@mediapipe/tasks-vision@0.10.14, objectDetect 와 동일) 하나뿐이다
+    const urls = src.match(/https?:\/\/[^'"\s]+/g) ?? [];
+    expect(urls).toEqual(['https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm']);
     expect(src).not.toContain('XMLHttpRequest');
+    expect(src).not.toContain('fetch(');
     expect(src).toContain("import('@mediapipe/tasks-vision')");
     expect(src).toContain('PoseLandmarker.createFromOptions');
     expect(src).toContain("runningMode: 'VIDEO'");
+    expect(src).toContain('resolvePoseWasmRoots');
+  });
+
+  it('wasm 로더 경로: 기본은 로컬→CDN, VITE_POSE_WASM_LOCAL=0 이면 CDN만', () => {
+    const localRoots = resolvePoseWasmRoots(true);
+    expect(localRoots).toHaveLength(2);
+    expect(localRoots[0]).toMatch(/mediapipe\/wasm$/);
+    expect(localRoots[1]).toBe(POSE_WASM_CDN_URL);
+    expect(resolvePoseWasmRoots(false)).toEqual([POSE_WASM_CDN_URL]);
   });
 });
