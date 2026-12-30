@@ -39,7 +39,8 @@ export const EXERCISE_COPY = {
   capReached: '오늘은 여기까지',
   capReachedNote: '하루 상한을 채웠어요. 더 세어도 연습 기록만 남고 적립은 늘지 않아요.',
   // v2.0.5 — 온디바이스 카메라 자세 판독 + 접힌 수동 기록
-  cameraStart: '카메라 켜고 스쿼트 시작',
+  // v2.0.6 — 미션용 가운데 큼직한 단일 메인 버튼 문구('운동 시작')
+  cameraStart: '운동 시작',
   cameraStop: '카메라 끄기',
   manualToggle: '수동 기록',
   maxDailyLabel: '하루 최대',

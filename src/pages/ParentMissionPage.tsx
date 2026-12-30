@@ -29,6 +29,8 @@ function localStore(): Storage | null {
  * · 자녀 `미션용`(/child/mission)과 같은 스쿼트 자세 판독기 패널(SquatPosturePanel)을 쓴다.
  * · 보상 규칙: 10개당 10P · 하루 최대 100P(100개) — 앱 응원 포인트(현금 아님).
  *   자녀 용돈 정산과 별도의 포인트이며 부모 기기 localStorage에만 저장한다.
+ * · v2.0.6: 자녀 미션용과 같은 구조 — 오늘 포인트·진행도·누적을 한 카드로 모으고,
+ *   가운데 큼직한 `운동 시작` 메인 버튼(공유 SquatPosturePanel)을 둔다.
  */
 export function ParentMissionPage() {
   const [state, setState] = useState<ParentSquatState>(() =>
@@ -82,62 +84,62 @@ export function ParentMissionPage() {
         <GongbuyongMascot variant="goal" className="h-[84px] w-[84px] shrink-0" labelled />
       </section>
 
-      {/* 오늘 모은 응원 포인트 + 부모 보상 규칙 */}
-      <section>
-        <p className="text-[14px] font-semibold text-muted">{copy.todayLabel}</p>
+      {/* 한 박스에: 오늘 모은 응원 포인트(큰 숫자) + 진행도 + 누적 포인트 */}
+      <section className="card card-pad" data-testid="parent-squat-progress-card">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+          <p className="text-[15px] font-semibold text-muted">{copy.todayLabel}</p>
+          <span
+            className="inline-flex items-center rounded-full bg-mint-soft px-3 py-1.5 text-[12px] font-bold leading-none text-mint-dark"
+            data-testid="parent-squat-badge"
+          >
+            {copy.badge}
+          </span>
+        </div>
         <div className="mt-1.5 flex items-baseline gap-1.5">
           <span
-            className="num text-[52px] font-extrabold leading-none tracking-[-0.045em] text-ink"
+            className="num text-[56px] font-extrabold leading-none tracking-[-0.045em] text-ink"
             data-testid="parent-squat-today"
           >
             {summary.todayPoints}
           </span>
-          <span className="text-[26px] font-extrabold tracking-[-0.02em] text-ink">P</span>
+          <span className="text-[28px] font-extrabold tracking-[-0.02em] text-ink">P</span>
         </div>
-        <p className="mt-3 text-[14px] font-semibold text-subink" data-testid="parent-squat-rule">
+        <p className="mt-2.5 text-[14px] font-semibold text-subink" data-testid="parent-squat-rule">
           {copy.rule}
         </p>
-        <p className="mt-1 text-[13px] font-medium text-muted">{copy.capNote}</p>
-        <p
-          className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-mint-soft px-3.5 py-1.5 text-[13px] font-bold text-mint-dark"
-          data-testid="parent-squat-badge"
-        >
-          {copy.badge}
-        </p>
-      </section>
 
-      {/* 오늘 진행도 — {reps}/100개 · 오늘 {todayPoints}/100P + 누적 포인트 */}
-      <section className="card card-pad" data-testid="parent-squat-progress-card">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-          <h2 className="section-title">{copy.progressLabel}</h2>
-          <span className="num text-[14px] font-extrabold text-ink" data-testid="parent-squat-progress">
-            {parentSquatProgressLine(summary)}
-          </span>
-        </div>
-        <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-100">
-          <div
-            className={`h-full rounded-full transition-all ${summary.capReached ? 'bg-warn' : 'cta-emerald'}`}
-            style={{ width: `${Math.round(summary.capProgress * 100)}%` }}
-          />
-        </div>
-        {summary.capReached ? (
-          <div className="mt-3.5 rounded-2xl bg-warn-soft px-4 py-3" data-testid="parent-squat-cap">
-            <p className="text-[15px] font-extrabold text-warn-dark">{copy.capReached}</p>
+        <div className="mt-5 border-t border-line pt-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+            <h2 className="text-[15px] font-bold text-ink">{copy.progressLabel}</h2>
+            <span className="num text-[15px] font-extrabold text-ink" data-testid="parent-squat-progress">
+              {parentSquatProgressLine(summary)}
+            </span>
           </div>
-        ) : (
-          <p className="mt-3 text-[13px] font-medium text-muted">
-            하루 상한까지 <span className="num font-bold text-subink">{summary.repsToCap}개</span> 남았어요 ·{' '}
-            {copy.capLeftNote}
-          </p>
-        )}
-        <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-4">
-          <span className="text-[13px] font-semibold text-muted">{copy.totalLabel}</span>
-          <span
-            className="num text-[18px] font-extrabold tracking-[-0.02em] text-mint-dark"
-            data-testid="parent-squat-total"
-          >
-            {summary.totalPoints}P
-          </span>
+          <div className="mt-2.5 h-3 overflow-hidden rounded-full bg-slate-100">
+            <div
+              className={`h-full rounded-full transition-all ${summary.capReached ? 'bg-warn' : 'cta-emerald'}`}
+              style={{ width: `${Math.round(summary.capProgress * 100)}%` }}
+            />
+          </div>
+          {summary.capReached ? (
+            <div className="mt-3.5 rounded-2xl bg-warn-soft px-4 py-3" data-testid="parent-squat-cap">
+              <p className="text-[16px] font-extrabold text-warn-dark">{copy.capReached}</p>
+            </div>
+          ) : (
+            <p className="mt-3 text-[14px] font-medium text-muted">
+              하루 상한까지 <span className="num font-bold text-subink">{summary.repsToCap}개</span> 남았어요 ·{' '}
+              {copy.capLeftNote}
+            </p>
+          )}
+          <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-4">
+            <span className="text-[13px] font-semibold text-muted">{copy.totalLabel}</span>
+            <span
+              className="num text-[18px] font-extrabold tracking-[-0.02em] text-mint-dark"
+              data-testid="parent-squat-total"
+            >
+              {summary.totalPoints}P
+            </span>
+          </div>
         </div>
       </section>
 

@@ -1,9 +1,6 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppState } from '../data/mockStore';
 import { GongbuyongMascot } from '../components/GongbuyongMascot';
-import { PrivacySheet } from '../components/PrivacySheet';
-import { PRIVACY_COPY } from '../lib/privacyCopy';
 import { APP_VERSION } from '../lib/version';
 
 const CHILD_MY_MENU = [
@@ -16,7 +13,6 @@ const CHILD_MY_MENU = [
 export function ChildMyPage() {
   const state = useAppState();
   const child = state.members.find((m) => m.role === 'child');
-  const [privacyOpen, setPrivacyOpen] = useState(false);
 
   return (
     <div className="space-y-5">
@@ -53,23 +49,6 @@ export function ChildMyPage() {
           ))}
         </ul>
       </section>
-
-      <section className="rounded-[24px] bg-slate-50 px-5 py-4" data-testid="child-my-privacy">
-        <h2 className="text-[15px] font-bold text-ink">카메라 개인정보 안내</h2>
-        <p className="mt-1.5 text-[14px] font-medium leading-relaxed text-subink">{PRIVACY_COPY.childMySummary}</p>
-        <div className="mt-2 flex items-center justify-between gap-3">
-          <p className="text-[13px] font-medium text-muted">{PRIVACY_COPY.summaryLine}</p>
-          <button
-            type="button"
-            onClick={() => setPrivacyOpen(true)}
-            className="shrink-0 text-[14px] font-bold text-mint-dark"
-          >
-            자세히 ›
-          </button>
-        </div>
-      </section>
-
-      <PrivacySheet open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
 
       <p className="pb-1 text-center text-[12px] font-medium text-muted" data-testid="app-version">
         {APP_VERSION}

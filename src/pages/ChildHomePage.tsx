@@ -3,9 +3,7 @@ import { Link } from 'react-router-dom';
 import { useAppState } from '../data/mockStore';
 import { AdSlot } from '../components/AdSlot';
 import { GongbuyongMascot } from '../components/GongbuyongMascot';
-import { PrivacySheet } from '../components/PrivacySheet';
 import { computeBalance } from '../lib/points';
-import { PRIVACY_COPY } from '../lib/privacyCopy';
 import { STUDY_GUIDE_COPY } from '../lib/studyGuide';
 import {
   SUBJECTS,
@@ -33,7 +31,6 @@ function readStoredSubject(): SubjectKey {
 export function ChildHomePage() {
   const state = useAppState();
   const [subject, setSubject] = useState<SubjectKey>(readStoredSubject);
-  const [privacyOpen, setPrivacyOpen] = useState(false);
 
   const now = new Date();
   const today = getTodaySummary(state.sessions, state.ledger, now);
@@ -180,14 +177,6 @@ export function ChildHomePage() {
               →
             </span>
           </Link>
-          <button
-            type="button"
-            onClick={() => setPrivacyOpen(true)}
-            data-testid="privacy-summary-button"
-            className="mt-2.5 w-full py-2 text-center text-[13px] font-medium text-muted hover:text-subink"
-          >
-            {PRIVACY_COPY.summaryLine}
-          </button>
         </div>
       </div>
 
@@ -222,7 +211,6 @@ export function ChildHomePage() {
       </section>
 
       <AdSlot placement="child-home" />
-      <PrivacySheet open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </div>
   );
 }

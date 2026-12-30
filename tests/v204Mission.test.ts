@@ -179,7 +179,7 @@ describe('v2.0.5 부모 미션용 (/parent/mission) — 10개당 10P · 하루 �
 describe('v2.0.5 공유 자세 판독기 패널 (SquatPosturePanel) — 온디바이스 카메라 + 접힌 수동 기록', () => {
   const panel = read('src/components/SquatPosturePanel.tsx');
 
-  it('카메라 OFF: 카메라 켜고 스쿼트 시작 버튼 · 한 줄 구도 안내 · 사족 문구 없음', () => {
+  it('카메라 OFF: 운동 시작 메인 버튼 · 한 줄 구도 안내 · 사족 문구 없음', () => {
     expect(panel).toContain('EXERCISE_COPY.setupCue');
     expect(panel).toContain('EXERCISE_COPY.cameraStart');
     expect(panel).toContain('EXERCISE_COPY.cameraStop');

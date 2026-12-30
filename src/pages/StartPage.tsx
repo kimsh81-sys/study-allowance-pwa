@@ -12,9 +12,7 @@ import {
 import { dataBackend } from '../lib/supabaseClient';
 import { formatKoreanDateTime } from '../lib/format';
 import { completeOnboarding } from '../lib/onboarding';
-import { PRIVACY_COPY } from '../lib/privacyCopy';
 import { GongbuyongMascot } from '../components/GongbuyongMascot';
-import { PrivacySheet } from '../components/PrivacySheet';
 import { RoleAvatar } from '../components/RoleAvatar';
 import type { FamilyInvite, Role } from '../types/v18';
 
@@ -37,7 +35,6 @@ export function StartPage({ onReplayOnboarding }: StartPageProps = {}) {
   const state = useAppState();
   const navigate = useNavigate();
   const [view, setView] = useState<'home' | 'invite'>('home');
-  const [privacyOpen, setPrivacyOpen] = useState(false);
   const [showPin, setShowPin] = useState(false);
   const [pin, setPin] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
@@ -353,9 +350,15 @@ export function StartPage({ onReplayOnboarding }: StartPageProps = {}) {
     <div className="min-h-[100dvh] bg-canvas">
       <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-6 pb-10 pt-12">
         <header className="text-center">
-          <GongbuyongMascot variant="reading" className="mx-auto h-28 w-28" labelled />
-          <p className="mt-4 text-[14px] font-bold text-mint-dark">공부하면 용돈줌</p>
-          <h1 className="hero-title mt-2 text-[28px]">
+          <div className="relative mx-auto flex h-40 w-40 items-center justify-center">
+            <span aria-hidden="true" className="absolute inset-0 rounded-full bg-mint-pale" />
+            <span aria-hidden="true" className="absolute inset-5 rounded-full bg-mint-soft blur-2xl" />
+            <GongbuyongMascot variant="reading" className="relative h-36 w-36" labelled />
+          </div>
+          <p className="mt-4 inline-flex items-center rounded-full bg-mint-soft px-3.5 py-1.5 text-[13px] font-bold leading-none text-mint-dark">
+            공부하면 용돈줌
+          </p>
+          <h1 className="hero-title mt-3 text-[30px]">
             집중한 만큼,
             <br />
             바로 용돈으로
@@ -363,7 +366,23 @@ export function StartPage({ onReplayOnboarding }: StartPageProps = {}) {
           <p className="mt-3 text-[15px] font-medium text-muted">어떤 역할로 시작할까요?</p>
         </header>
 
-        <section className="mt-9 space-y-4">
+        <section className="mt-8 space-y-4">
+          <button
+            type="button"
+            onClick={handleChildClick}
+            className="flex w-full items-center gap-4 rounded-[24px] border border-mint-line bg-mint-pale px-5 py-5 text-left shadow-card transition hover:border-mint focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
+            data-testid="role-child"
+          >
+            <RoleAvatar role="child" className="h-16 w-16" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[20px] font-extrabold tracking-[-0.02em] text-ink">용돈을 받을 학생</span>
+              <span className="mt-1 block text-[14px] font-medium text-subink">{childName} · 공부 · 기록 · 용돈</span>
+            </span>
+            <span aria-hidden="true" className="cta-emerald flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[18px] font-bold leading-none">
+              ›
+            </span>
+          </button>
+
           <button
             type="button"
             onClick={handleParentClick}
@@ -379,37 +398,12 @@ export function StartPage({ onReplayOnboarding }: StartPageProps = {}) {
               ›
             </span>
           </button>
-
-          <button
-            type="button"
-            onClick={handleChildClick}
-            className="card card-pad flex w-full items-center gap-4 text-left transition hover:border-mint-line focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
-            data-testid="role-child"
-          >
-            <RoleAvatar role="child" className="h-14 w-14" />
-            <span className="min-w-0 flex-1">
-              <span className="block text-[19px] font-extrabold tracking-[-0.02em] text-ink">용돈을 받을 학생</span>
-              <span className="mt-1 block text-[14px] font-medium text-muted">{childName} · 공부 · 기록 · 용돈</span>
-            </span>
-            <span aria-hidden="true" className="text-[22px] leading-none text-slate-400">
-              ›
-            </span>
-          </button>
         </section>
-
-        <p className="mt-4 px-1 text-center text-[13px] font-medium text-muted">
-          부모 화면은 PIN 재인증 · 공부 중엔 광고 없음
-        </p>
 
         <div className="mt-8 space-y-3">
           <button type="button" className="btn-ghost btn-lg" onClick={() => setView('invite')} data-testid="open-invite">
             초대코드로 참여하기
           </button>
-          <div className="text-center">
-            <button type="button" className="privacy-link" onClick={() => setPrivacyOpen(true)} data-testid="privacy-summary-button">
-              {PRIVACY_COPY.summaryLine}
-            </button>
-          </div>
         </div>
 
         <footer className="mt-auto pt-10">
@@ -437,7 +431,6 @@ export function StartPage({ onReplayOnboarding }: StartPageProps = {}) {
       </div>
 
       {pinModal}
-      <PrivacySheet open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </div>
   );
 }

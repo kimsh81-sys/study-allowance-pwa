@@ -16,7 +16,6 @@ import {
   formatSquatProgress,
   formatSquatRewardRateLabel,
   formatSquatRewardSubline,
-  formatSquatUnitNote,
   isZeroSquatReward,
   normalizeDailyCap,
   parseSquatLocalState,
@@ -52,6 +51,8 @@ function readLocal(todayKey: string): SquatLocalState {
  * · 보상은 10개당 금액(기본 예시 100원, 변경 가능 · 0원이면 기록만) — 실제 지급은 부모 확인 후 수동 송금.
  * · v2.0.5: 온디바이스 카메라 자세 판독(PoseLandmarker)으로 스쿼트 횟수를 자동으로 센다.
  *   사진 촬영·저장 없음.
+ * · v2.0.6: `오늘 쌓은 운동 용돈`·큰 금액·진행도를 하나의 카드로 통합하고, 가운데에
+ *   큼직한 `운동 시작` 메인 버튼(SquatPosturePanel)을 둔다. 중복된 설명 줄은 덜어낸다.
  */
 export function ChildMissionPage() {
   const [state, setState] = useState<SquatLocalState>(() => readLocal(toDateKey(new Date())));
@@ -165,82 +166,81 @@ export function ChildMissionPage() {
       <section className="flex items-start justify-between gap-3 px-1 pt-0.5">
         <div className="min-w-0">
           <p className="text-[13px] font-bold text-mint-dark">오늘의 미션</p>
-          <h1 className="hero-title mt-1.5 text-[30px]">{EXERCISE_COPY.title}</h1>
-          <p className="mt-2 text-[14px] font-medium text-muted">
-            오늘 <span className="num font-bold text-ink">{summary.reps}개</span> · {summary.doneSets}세트 인정
+          <h1 className="hero-title mt-1.5 text-[32px]">{EXERCISE_COPY.title}</h1>
+          <p className="mt-2 text-[15px] font-semibold text-subink">
+            오늘 <span className="num font-extrabold text-ink">{summary.reps}개</span> · {summary.doneSets}세트 인정
           </p>
         </div>
-        <GongbuyongMascot variant="goal" className="h-[84px] w-[84px] shrink-0" labelled />
+        <GongbuyongMascot variant="goal" className="h-[88px] w-[88px] shrink-0" labelled />
       </section>
 
-      {/* 오늘 쌓은 운동 용돈 + 실시간 하루 최대 금액 */}
-      <section>
-        <p className="text-[14px] font-semibold text-muted">오늘 쌓은 운동 용돈</p>
+      {/* 한 박스에: 오늘 쌓은 운동 용돈(큰 금액) + 진행도 */}
+      <section className="card card-pad" data-testid="squat-progress-card">
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
+          <p className="text-[15px] font-semibold text-muted">오늘 쌓은 운동 용돈</p>
+          <span className="inline-flex items-center gap-1 rounded-full bg-mint-soft px-3 py-1.5 text-[12px] font-bold leading-none text-mint-dark">
+            {isZeroSquatReward(state.rewardPer10) ? (
+              <span className="num" data-testid="squat-max-daily">
+                {formatSquatMaxDaily(summary, state.rewardPer10)}
+              </span>
+            ) : (
+              <>
+                <span>{EXERCISE_COPY.maxDailyLabel}</span>
+                <span className="num text-[13px]" data-testid="squat-max-daily">
+                  {formatWon(summary.maxDailyReward)}
+                </span>
+              </>
+            )}
+          </span>
+        </div>
         <div className="mt-1.5 flex items-baseline gap-1.5">
           <span
-            className="num text-[52px] font-extrabold leading-none tracking-[-0.045em] text-ink"
+            className="num text-[56px] font-extrabold leading-none tracking-[-0.045em] text-ink"
             data-testid="squat-earned"
           >
             {formatNumber(summary.earned)}
           </span>
-          <span className="text-[26px] font-extrabold tracking-[-0.02em] text-ink">원</span>
+          <span className="text-[28px] font-extrabold tracking-[-0.02em] text-ink">원</span>
         </div>
-        <p className="mt-3 text-[14px] font-semibold text-subink" data-testid="squat-reward-subline">
+        <p className="mt-2.5 text-[14px] font-semibold text-subink" data-testid="squat-reward-subline">
           {formatSquatRewardSubline(state.rewardPer10)}
         </p>
-        <p className="mt-1 text-[13px] font-medium text-muted" data-testid="squat-unit-note">
-          {formatSquatUnitNote(state.rewardPer10)}
-        </p>
-        <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-mint-soft px-3.5 py-1.5 text-[13px] font-bold text-mint-dark">
-          {isZeroSquatReward(state.rewardPer10) ? (
-            <span className="num text-[15px]" data-testid="squat-max-daily">
-              {formatSquatMaxDaily(summary, state.rewardPer10)}
-            </span>
-          ) : (
-            <>
-              <span>{EXERCISE_COPY.maxDailyLabel}</span>
-              <span className="num text-[15px]" data-testid="squat-max-daily">
-                {formatWon(summary.maxDailyReward)}
-              </span>
-            </>
-          )}
-        </p>
-      </section>
 
-      {/* 오늘 진행도 — {todayReps}/{capReps}개 · {todayEarned}/{maxDailyReward}원 */}
-      <section className="card card-pad" data-testid="squat-progress-card">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-          <h2 className="section-title">오늘 진행도</h2>
-          <span className="num text-[14px] font-extrabold text-ink" data-testid="squat-progress">
-            {formatSquatProgress(summary, state.rewardPer10)}
-          </span>
-        </div>
-        <div className="mt-3 h-2.5 overflow-hidden rounded-full bg-slate-100">
-          <div
-            className={`h-full rounded-full transition-all ${summary.capReached ? 'bg-warn' : 'cta-emerald'}`}
-            style={{ width: `${Math.round(summary.capProgress * 100)}%` }}
-          />
-        </div>
-        {summary.capReached ? (
-          <div className="mt-3.5 rounded-2xl bg-warn-soft px-4 py-3" data-testid="squat-cap-reached">
-            <p className="text-[15px] font-extrabold text-warn-dark">{EXERCISE_COPY.capReached}</p>
-            <p className="mt-1 text-[13px] font-medium leading-relaxed text-subink">
-              {isZeroSquatReward(state.rewardPer10)
-                ? '하루 상한을 채웠어요. 더 세어도 연습 기록만 남아요.'
-                : EXERCISE_COPY.capReachedNote}
-            </p>
+        {/* 오늘 진행도 — {todayReps}/{capReps}개 · {todayEarned}/{maxDailyReward}원 */}
+        <div className="mt-5 border-t border-line pt-4">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
+            <h2 className="text-[15px] font-bold text-ink">오늘 진행도</h2>
+            <span className="num text-[15px] font-extrabold text-ink" data-testid="squat-progress">
+              {formatSquatProgress(summary, state.rewardPer10)}
+            </span>
           </div>
-        ) : isZeroSquatReward(state.rewardPer10) ? (
-          <p className="mt-3 text-[13px] font-medium text-muted">
-            하루 상한까지 <span className="num font-bold text-subink">{summary.repsToCap}개</span> 남았어요 · 기록만 쌓여요
-          </p>
-        ) : (
-          <p className="mt-3 text-[13px] font-medium text-muted">
-            하루 상한까지 <span className="num font-bold text-subink">{summary.repsToCap}개</span> 남았어요 · 다음{' '}
-            <span className="num">{formatWon(state.rewardPer10)}</span>까지{' '}
-            <span className="num font-bold text-subink">{summary.repsToNext}개</span>
-          </p>
-        )}
+          <div className="mt-2.5 h-3 overflow-hidden rounded-full bg-slate-100">
+            <div
+              className={`h-full rounded-full transition-all ${summary.capReached ? 'bg-warn' : 'cta-emerald'}`}
+              style={{ width: `${Math.round(summary.capProgress * 100)}%` }}
+            />
+          </div>
+          {summary.capReached ? (
+            <div className="mt-3.5 rounded-2xl bg-warn-soft px-4 py-3" data-testid="squat-cap-reached">
+              <p className="text-[16px] font-extrabold text-warn-dark">{EXERCISE_COPY.capReached}</p>
+              <p className="mt-1 text-[13px] font-medium leading-relaxed text-subink">
+                {isZeroSquatReward(state.rewardPer10)
+                  ? '하루 상한을 채웠어요. 더 세어도 연습 기록만 남아요.'
+                  : EXERCISE_COPY.capReachedNote}
+              </p>
+            </div>
+          ) : isZeroSquatReward(state.rewardPer10) ? (
+            <p className="mt-3 text-[14px] font-medium text-muted">
+              하루 상한까지 <span className="num font-bold text-subink">{summary.repsToCap}개</span> 남았어요 · 기록만 쌓여요
+            </p>
+          ) : (
+            <p className="mt-3 text-[14px] font-medium text-muted">
+              하루 상한까지 <span className="num font-bold text-subink">{summary.repsToCap}개</span> 남았어요 · 다음{' '}
+              <span className="num">{formatWon(state.rewardPer10)}</span>까지{' '}
+              <span className="num font-bold text-subink">{summary.repsToNext}개</span>
+            </p>
+          )}
+        </div>
       </section>
 
       {/* 스쿼트 자세 판독기 — 부모 미션용과 같은 패널을 쓴다 (자녀 화면에는 사진 설정·저장 UI 없음) */}
@@ -271,8 +271,6 @@ export function ChildMissionPage() {
             {formatSquatRewardRateLabel(state.rewardPer10, state.dailyCapReps)}
           </span>
         </div>
-        <p className="mt-1.5 text-[13px] font-medium text-muted">{EXERCISE_COPY.ruleLead}</p>
-
         <div className="mt-4 grid grid-cols-5 gap-1.5" role="group" aria-label="10개당 보상 금액">
           {SQUAT_REWARD_OPTIONS.map((opt) => {
             const active = state.rewardPer10 === opt;
@@ -381,20 +379,20 @@ export function ChildMissionPage() {
           <p className="mt-2 text-[12px] font-medium text-muted">{EXERCISE_COPY.capNote}</p>
         </div>
 
-        {/* 실시간 최대 금액 안내 */}
-        <div className="mt-4 rounded-2xl bg-mint-pale px-4 py-3.5" data-testid="squat-max-daily-card">
-          <p className="num text-[12px] font-semibold text-mint-dark">
-            10개당 {formatNumber(state.rewardPer10)}원 · 하루 최대 {state.dailyCapReps}개 →
-          </p>
-          <p className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
-            <span className="text-[14px] font-bold text-subink">{EXERCISE_COPY.maxDailyLabel}</span>
+        {/* 실시간 최대 금액 — 설정을 바꾸는 즉시 바뀐다 */}
+        <div
+          className="mt-4 flex items-center justify-between gap-2 rounded-2xl bg-mint-pale px-4 py-3.5"
+          data-testid="squat-max-daily-card"
+        >
+          <span className="text-[14px] font-bold text-subink">{EXERCISE_COPY.maxDailyLabel}</span>
+          <span className="flex items-baseline gap-1.5">
             <span className="num text-[24px] font-extrabold leading-none tracking-[-0.02em] text-mint-dark">
               {formatWon(summary.maxDailyReward)}
             </span>
             {isZeroSquatReward(state.rewardPer10) && (
               <span className="text-[12px] font-semibold text-muted">(기록만)</span>
             )}
-          </p>
+          </span>
         </div>
       </section>
 

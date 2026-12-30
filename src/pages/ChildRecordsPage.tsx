@@ -1,9 +1,7 @@
 import { useMemo, useState } from 'react';
 import { setChildCollectionPaused, useAppState } from '../data/mockStore';
 import { AdSlot } from '../components/AdSlot';
-import { PrivacySheet } from '../components/PrivacySheet';
 import { SessionCard } from '../components/SessionCard';
-import { PRIVACY_COPY } from '../lib/privacyCopy';
 
 type RecordFilter = 'all' | 'needs_review' | 'pending';
 
@@ -17,7 +15,6 @@ const FILTERS: { key: RecordFilter; label: string }[] = [
 export function ChildRecordsPage() {
   const state = useAppState();
   const [filter, setFilter] = useState<RecordFilter>('all');
-  const [privacyOpen, setPrivacyOpen] = useState(false);
 
   const sessions = useMemo(() => {
     const sorted = [...state.sessions].sort((a, b) => b.ended_at.localeCompare(a.ended_at));
@@ -54,7 +51,7 @@ export function ChildRecordsPage() {
                 state.childCollectionPaused ? 'text-warn-dark' : 'text-mint-dark'
               }`}
             >
-              {state.childCollectionPaused ? '중단됨' : `켜짐 · ${PRIVACY_COPY.snapshotRetentionShort}`}
+              {state.childCollectionPaused ? '중단됨' : '켜짐'}
             </div>
           </div>
           <button
@@ -92,20 +89,6 @@ export function ChildRecordsPage() {
         </div>
       </section>
 
-      <section className="rounded-[24px] bg-slate-50 px-5 py-4" data-testid="child-privacy-note">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-[14px] font-medium text-subink">카메라는 기기 안에서만 판정하고, 영상은 저장하지 않아요.</p>
-          <button
-            type="button"
-            onClick={() => setPrivacyOpen(true)}
-            className="shrink-0 text-[14px] font-bold text-mint-dark"
-          >
-            자세히 ›
-          </button>
-        </div>
-        <p className="mt-1 text-[13px] font-medium text-muted">{PRIVACY_COPY.summaryLine}</p>
-      </section>
-
       <section className="space-y-4">
         {sessions.map((s) => (
           <SessionCard key={s.id} session={s} allowDeleteProof />
@@ -116,7 +99,6 @@ export function ChildRecordsPage() {
       </section>
 
       <AdSlot placement="child-records" />
-      <PrivacySheet open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </div>
   );
 }

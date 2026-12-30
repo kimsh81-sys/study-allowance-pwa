@@ -318,7 +318,7 @@ export function ParentReviewPage() {
       </section>
 
       <p className="px-1 text-center text-[12px] font-medium leading-relaxed text-muted">
-        수동 송금 기록 · 승인 후 토스/계좌로 직접 보내기 · 사진 7일 자동 삭제
+        수동 송금 기록 · 승인 후 토스/계좌로 직접 보내기
       </p>
 
       <button
@@ -363,7 +363,6 @@ export function ParentReviewPage() {
           <h2 className="section-title">송금 묶음</h2>
           <span className="num text-[14px] font-semibold text-muted">보낼 금액 {formatWon(totalToSend)}</span>
         </div>
-        <p className="px-1 text-[13px] font-medium leading-relaxed text-muted">{PRIVACY_COPY.aggregateShort}</p>
         {buckets.length === 0 ? (
           <div className="card card-pad py-10 text-center text-[14px] font-medium text-muted">보낼 금액이 없어요.</div>
         ) : (
