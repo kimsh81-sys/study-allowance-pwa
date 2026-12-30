@@ -14,6 +14,8 @@ import { formatKoreanDateTime } from '../lib/format';
 import { completeOnboarding } from '../lib/onboarding';
 import { PRIVACY_COPY } from '../lib/privacyCopy';
 import { GongbuyongAvatar } from '../components/GongbuyongMascot';
+import { PrivacySheet } from '../components/PrivacySheet';
+import { RoleAvatar } from '../components/RoleAvatar';
 import type { FamilyInvite, Role } from '../types/v18';
 
 type InviteTab = 'join' | 'create';
@@ -23,9 +25,19 @@ interface StartPageProps {
   onReplayOnboarding?: () => void;
 }
 
+function BackIcon() {
+  return (
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M15 5 8 12l7 7" />
+    </svg>
+  );
+}
+
 export function StartPage({ onReplayOnboarding }: StartPageProps = {}) {
   const state = useAppState();
   const navigate = useNavigate();
+  const [view, setView] = useState<'home' | 'invite'>('home');
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const [showPin, setShowPin] = useState(false);
   const [pin, setPin] = useState('');
   const [pinError, setPinError] = useState<string | null>(null);
@@ -127,69 +139,72 @@ export function StartPage({ onReplayOnboarding }: StartPageProps = {}) {
   const childName = state.members.find((m) => m.role === 'child')?.display_name ?? '학생';
   const parentName = state.members.find((m) => m.role === 'parent')?.display_name ?? '부모';
 
-  return (
-    <div className="min-h-[100dvh] bg-canvas">
-      <div className="mx-auto flex max-w-xl flex-col px-4 pb-10 pt-10 sm:pt-14">
-        <header className="text-center">
-          <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-mint-soft shadow-card">
-            <GongbuyongAvatar className="h-12 w-12" />
-          </div>
-          <h1 className="mt-4 text-2xl font-extrabold tracking-tight text-ink">공부하면 용돈줌</h1>
-          <p className="mt-1.5 text-sm text-subink">공부한 만큼 쌓이는 용돈</p>
-          <div className="mt-2 flex justify-center">
-            <span
-              className={`chip !text-[10px] ${
-                dataBackend === 'supabase' ? 'bg-info-soft text-blue-800' : 'bg-slate-100 text-subink'
-              }`}
-            >
-              {dataBackend === 'supabase' ? '연결됨' : '체험 모드'}
-            </span>
-          </div>
-        </header>
+  const pinModal = showPin && (
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true">
+      <button type="button" aria-label="닫기" className="absolute inset-0 bg-ink/50" onClick={() => setShowPin(false)} />
+      <form
+        className="relative w-full max-w-sm rounded-t-[28px] border border-line bg-white px-6 pb-8 pt-7 shadow-card sm:rounded-[28px]"
+        onSubmit={handlePinSubmit}
+      >
+        <h3 className="text-[22px] font-extrabold tracking-[-0.02em] text-ink">부모님 확인</h3>
+        <p className="mt-1.5 text-[14px] font-medium text-muted">PIN 4자리를 입력해 주세요.</p>
+        <label className="sr-only" htmlFor="parent-pin">
+          PIN 4자리
+        </label>
+        <input
+          id="parent-pin"
+          className="input num mt-5 text-center text-[24px] font-bold tracking-[0.5em]"
+          inputMode="numeric"
+          type="password"
+          maxLength={4}
+          autoFocus
+          value={pin}
+          onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
+          placeholder="••••"
+        />
+        {pinError && <p className="mt-3 text-[14px] font-semibold text-danger">{pinError}</p>}
+        <p className="mt-3 text-[13px] font-medium text-muted">체험 PIN 1234</p>
+        <button type="submit" className="btn-primary btn-lg mt-5" disabled={pin.length !== 4}>
+          확인
+        </button>
+        <button
+          type="button"
+          className="mt-2 w-full py-2.5 text-[14px] font-semibold text-muted hover:text-ink"
+          onClick={() => setShowPin(false)}
+        >
+          취소
+        </button>
+      </form>
+    </div>
+  );
 
-        {/* 역할 선택 */}
-        <section className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <button
-            type="button"
-            onClick={handleParentClick}
-            className="card card-pad text-left transition hover:border-info/40 focus:outline-none focus-visible:ring-2 focus-visible:ring-info/50"
-            data-testid="role-parent"
-          >
-            <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-info-soft text-xl">👩‍👧</span>
-              <div>
-                <div className="text-lg font-extrabold text-ink">부모</div>
-                <div className="text-xs text-muted">{parentName} · 규칙 · 송금 체크</div>
-              </div>
-            </div>
-            <div className="mt-4 text-[11px] font-semibold text-info">🔒 PIN 재인증</div>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleChildClick}
-            className="card card-pad text-left transition hover:border-okay/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-okay/50"
-            data-testid="role-child"
-          >
-            <div className="flex items-center gap-3">
-              <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-okay-soft text-xl">✏️</span>
-              <div>
-                <div className="text-lg font-extrabold text-ink">학생</div>
-                <div className="text-xs text-muted">{childName} · 공부 · 기록 · 용돈</div>
-              </div>
-            </div>
-            <div className="mt-4 text-[11px] font-semibold text-okay-dark">공부 중엔 광고 없음</div>
-          </button>
-        </section>
-
-        {/* 초대코드 */}
-        <section className="card card-pad mt-4">
-          <h2 className="section-title">초대코드</h2>
-          <div className="mt-3 grid grid-cols-2 rounded-xl bg-slate-100 p-1">
+  // ── 초대코드 화면 ──────────────────────────────────────────
+  if (view === 'invite') {
+    return (
+      <div className="min-h-[100dvh] bg-canvas">
+        <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-6 pb-10 pt-4">
+          <div>
             <button
               type="button"
-              className={`rounded-lg py-2 text-sm font-semibold transition ${
-                inviteTab === 'join' ? 'bg-white text-ink shadow-sm ring-1 ring-line' : 'text-muted'
+              onClick={() => setView('home')}
+              className="-ml-2 flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
+              aria-label="뒤로"
+              data-testid="invite-back"
+            >
+              <BackIcon />
+            </button>
+          </div>
+
+          <header className="mt-5">
+            <h1 className="hero-title text-[28px]">초대코드</h1>
+            <p className="mt-2 text-[15px] font-medium text-muted">부모님과 학생을 연결해요.</p>
+          </header>
+
+          <div className="mt-7 grid grid-cols-2 rounded-2xl bg-slate-50 p-1.5">
+            <button
+              type="button"
+              className={`min-h-[48px] rounded-xl text-[15px] font-bold transition ${
+                inviteTab === 'join' ? 'bg-white text-ink shadow-card' : 'text-muted'
               }`}
               onClick={() => setInviteTab('join')}
             >
@@ -197,8 +212,8 @@ export function StartPage({ onReplayOnboarding }: StartPageProps = {}) {
             </button>
             <button
               type="button"
-              className={`rounded-lg py-2 text-sm font-semibold transition ${
-                inviteTab === 'create' ? 'bg-white text-ink shadow-sm ring-1 ring-line' : 'text-muted'
+              className={`min-h-[48px] rounded-xl text-[15px] font-bold transition ${
+                inviteTab === 'create' ? 'bg-white text-ink shadow-card' : 'text-muted'
               }`}
               onClick={() => setInviteTab('create')}
             >
@@ -207,102 +222,112 @@ export function StartPage({ onReplayOnboarding }: StartPageProps = {}) {
           </div>
 
           {inviteTab === 'join' ? (
-            <form className="mt-4 space-y-3" onSubmit={handleJoin}>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setJoinRole('child')}
-                  className={`rounded-xl border px-3 py-2 text-sm font-semibold ${
-                    joinRole === 'child' ? 'border-okay bg-okay-soft text-okay-dark' : 'border-line bg-white text-subink'
-                  }`}
-                >
-                  학생
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setJoinRole('parent')}
-                  className={`rounded-xl border px-3 py-2 text-sm font-semibold ${
-                    joinRole === 'parent'
-                      ? 'border-info bg-info-soft text-blue-800'
-                      : 'border-line bg-white text-subink'
-                  }`}
-                >
-                  부모
-                </button>
+            <form className="mt-6 space-y-4" onSubmit={handleJoin}>
+              <div>
+                <span className="label">내 역할</span>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setJoinRole('child')}
+                    className={`min-h-[52px] rounded-2xl border-2 text-[15px] font-bold transition ${
+                      joinRole === 'child' ? 'border-mint bg-mint-pale text-mint-dark' : 'border-line bg-white text-subink'
+                    }`}
+                  >
+                    학생
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setJoinRole('parent')}
+                    className={`min-h-[52px] rounded-2xl border-2 text-[15px] font-bold transition ${
+                      joinRole === 'parent' ? 'border-mint bg-mint-pale text-mint-dark' : 'border-line bg-white text-subink'
+                    }`}
+                  >
+                    부모
+                  </button>
+                </div>
               </div>
-              <input
-                className="input"
-                aria-label="이름"
-                placeholder="이름"
-                value={joinName}
-                maxLength={12}
-                onChange={(e) => setJoinName(e.target.value)}
-              />
-              <input
-                className="input num uppercase tracking-wider"
-                aria-label="초대코드"
-                placeholder="초대코드"
-                value={joinCode}
-                onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
-              />
-              <p className="text-[11px] text-muted">
-                체험 코드 <b className="num">C-9B3T-6M4R</b> · <b className="num">P-4M8D-2X7N</b>
-              </p>
+              <div>
+                <label className="label" htmlFor="join-name">
+                  이름
+                </label>
+                <input
+                  id="join-name"
+                  className="input"
+                  placeholder="이름"
+                  value={joinName}
+                  maxLength={12}
+                  onChange={(e) => setJoinName(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="join-code">
+                  초대코드
+                </label>
+                <input
+                  id="join-code"
+                  className="input num uppercase tracking-wider"
+                  placeholder="초대코드"
+                  value={joinCode}
+                  onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
+                />
+              </div>
               {joinMessage && (
                 <p
-                  className={`rounded-xl px-3 py-2 text-xs font-medium ${
+                  className={`rounded-2xl px-4 py-3 text-[14px] font-semibold ${
                     joinMessage.tone === 'ok' ? 'bg-okay-soft text-okay-dark' : 'bg-danger-soft text-danger'
                   }`}
                 >
                   {joinMessage.text}
                 </p>
               )}
-              <button type="submit" className="btn-primary w-full">
+              <button type="submit" className="btn-primary btn-lg !mt-6">
                 참여하기
               </button>
+              <p className="text-center text-[13px] font-medium text-muted">
+                체험 코드 <b className="num text-subink">C-9B3T-6M4R</b> · <b className="num text-subink">P-4M8D-2X7N</b>
+              </p>
             </form>
           ) : (
-            <div className="mt-4 space-y-3">
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                <button type="button" className="btn-ghost !text-xs" onClick={() => handleCreateInvite('child')}>
+            <div className="mt-6 space-y-4">
+              <div className="grid grid-cols-2 gap-3">
+                <button type="button" className="btn-ghost" onClick={() => handleCreateInvite('child')}>
                   학생 초대
                 </button>
-                <button type="button" className="btn-ghost !text-xs" onClick={() => handleCreateInvite('parent')}>
+                <button type="button" className="btn-ghost" onClick={() => handleCreateInvite('parent')}>
                   부모 초대
                 </button>
               </div>
+
               {createdInvite && (
-                <div className="flex items-center justify-between gap-2 rounded-xl border border-okay/30 bg-okay-soft/50 px-3 py-2.5">
+                <div className="flex items-center justify-between gap-3 rounded-[24px] bg-mint-pale px-5 py-4">
                   <div>
-                    <div className="text-[11px] font-semibold text-okay-dark">
+                    <div className="text-[13px] font-semibold text-mint-dark">
                       {createdInvite.target_role === 'child' ? '학생' : '부모'} 코드 · 24시간
                     </div>
-                    <div className="num text-lg font-extrabold tracking-wider text-ink">{createdInvite.code}</div>
+                    <div className="num mt-1 text-[24px] font-extrabold tracking-wider text-ink">{createdInvite.code}</div>
                   </div>
                   <button
                     type="button"
-                    className="btn-ghost !px-2.5 !py-1.5 !text-xs"
+                    className="btn-ghost !min-h-[44px] !px-4 !py-2 !text-[14px]"
                     onClick={() => handleCopyCode(createdInvite.code)}
                   >
                     {copiedCode === createdInvite.code ? '복사됨 ✓' : '복사'}
                   </button>
                 </div>
               )}
-              <ul className="space-y-1.5">
+
+              <ul className="space-y-2.5">
                 {activeInvites.map((inv) => (
-                  <li
-                    key={inv.id}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-line bg-white px-3 py-2"
-                  >
+                  <li key={inv.id} className="flex items-center justify-between gap-3 rounded-2xl border border-line px-4 py-3.5">
                     <div className="min-w-0">
-                      <span className="num text-sm font-bold text-ink">{inv.code}</span>
-                      <span className="ml-2 text-[11px] text-muted">
+                      <div className="num text-[16px] font-bold text-ink">{inv.code}</div>
+                      <div className="mt-0.5 text-[13px] font-medium text-muted">
                         {inv.target_role === 'child' ? '학생' : '부모'} · {formatKoreanDateTime(inv.expires_at)}
-                      </span>
+                      </div>
                     </div>
                     <button
                       type="button"
-                      className="btn-soft shrink-0 whitespace-nowrap !px-2.5 !py-1.5 !text-[11px]"
+                      className="btn-soft !min-h-[44px] shrink-0 !px-4 !py-2 !text-[14px]"
                       onClick={() => handleCopyCode(inv.code)}
                     >
                       {copiedCode === inv.code ? '복사됨 ✓' : '복사'}
@@ -310,70 +335,111 @@ export function StartPage({ onReplayOnboarding }: StartPageProps = {}) {
                   </li>
                 ))}
                 {activeInvites.length === 0 && (
-                  <li className="rounded-xl border border-dashed border-line px-3 py-2 text-xs text-muted">
+                  <li className="rounded-2xl border border-dashed border-line px-4 py-6 text-center text-[14px] font-medium text-muted">
                     사용 가능한 코드가 없어요
                   </li>
                 )}
               </ul>
             </div>
           )}
+        </div>
+        {pinModal}
+      </div>
+    );
+  }
+
+  // ── 시작 홈 (역할 선택) ────────────────────────────────────
+  return (
+    <div className="min-h-[100dvh] bg-canvas">
+      <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-6 pb-10 pt-12">
+        <header className="text-center">
+          <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-mint-soft">
+            <GongbuyongAvatar className="h-16 w-16" />
+          </div>
+          <p className="mt-5 text-[14px] font-bold text-mint-dark">공부하면 용돈줌</p>
+          <h1 className="hero-title mt-2 text-[28px]">
+            집중한 만큼,
+            <br />
+            바로 용돈으로
+          </h1>
+          <p className="mt-3 text-[15px] font-medium text-muted">어떤 역할로 시작할까요?</p>
+        </header>
+
+        <section className="mt-9 space-y-4">
+          <button
+            type="button"
+            onClick={handleParentClick}
+            className="card card-pad flex w-full items-center gap-4 text-left transition hover:border-mint-line focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
+            data-testid="role-parent"
+          >
+            <RoleAvatar role="parent" className="h-14 w-14" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[19px] font-extrabold tracking-[-0.02em] text-ink">용돈을 줄 부모님</span>
+              <span className="mt-1 block text-[14px] font-medium text-muted">{parentName} · 기준 · 확인 · 송금</span>
+            </span>
+            <span aria-hidden="true" className="text-[22px] leading-none text-slate-400">
+              ›
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleChildClick}
+            className="card card-pad flex w-full items-center gap-4 text-left transition hover:border-mint-line focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
+            data-testid="role-child"
+          >
+            <RoleAvatar role="child" className="h-14 w-14" />
+            <span className="min-w-0 flex-1">
+              <span className="block text-[19px] font-extrabold tracking-[-0.02em] text-ink">용돈을 받을 학생</span>
+              <span className="mt-1 block text-[14px] font-medium text-muted">{childName} · 공부 · 기록 · 용돈</span>
+            </span>
+            <span aria-hidden="true" className="text-[22px] leading-none text-slate-400">
+              ›
+            </span>
+          </button>
         </section>
 
-        {/* 짧은 원칙 */}
-        <section className="mt-4 space-y-1.5 px-2 text-[11px] leading-relaxed text-muted">
-          <p>· 부모와 같은 기록을 봐요</p>
-          <p>· 벌점 없음 · 신뢰도 배지</p>
-          <p>· 광고는 학습 관련 문맥 광고만 (개인 추적 없음)</p>
-          {PRIVACY_COPY.startPrinciples.map((line) => (
-            <p key={line}>{line}</p>
-          ))}
-          <div className="flex items-center justify-between pt-1">
-            <span className="num">1시간 {state.rules.rate_per_hour.toLocaleString('ko-KR')}원</span>
-            <button type="button" className="font-semibold underline" onClick={handleReset}>
-              {resetDone ? '초기화됨 ✓' : '체험 데이터 초기화'}
+        <p className="mt-4 px-1 text-center text-[13px] font-medium text-muted">
+          부모 화면은 PIN 재인증 · 공부 중엔 광고 없음
+        </p>
+
+        <div className="mt-8 space-y-3">
+          <button type="button" className="btn-ghost btn-lg" onClick={() => setView('invite')} data-testid="open-invite">
+            초대코드로 참여하기
+          </button>
+          <div className="text-center">
+            <button type="button" className="privacy-link" onClick={() => setPrivacyOpen(true)} data-testid="privacy-summary-button">
+              {PRIVACY_COPY.summaryLine}
             </button>
           </div>
-          {onReplayOnboarding && (
-            <div className="pt-1 text-center">
-              <button type="button" className="font-semibold text-okay-dark underline" onClick={onReplayOnboarding}>
-                공부용 온보딩 다시 보기
+        </div>
+
+        <footer className="mt-auto pt-10">
+          <div className="flex items-center justify-center gap-2 text-[13px] font-medium text-muted">
+            <span
+              className={`rounded-full px-2.5 py-1 text-[12px] font-semibold ${
+                dataBackend === 'supabase' ? 'bg-mint-soft text-mint-dark' : 'bg-slate-50 text-subink'
+              }`}
+            >
+              {dataBackend === 'supabase' ? '연결됨' : '체험 모드'}
+            </span>
+            <span className="num">1시간 {state.rules.rate_per_hour.toLocaleString('ko-KR')}원</span>
+          </div>
+          <div className="mt-3 flex items-center justify-center gap-5 text-[13px] font-semibold text-muted">
+            <button type="button" className="py-1 underline decoration-slate-300 underline-offset-4" onClick={handleReset}>
+              {resetDone ? '초기화됨 ✓' : '체험 데이터 초기화'}
+            </button>
+            {onReplayOnboarding && (
+              <button type="button" className="py-1 underline decoration-slate-300 underline-offset-4" onClick={onReplayOnboarding}>
+                온보딩 다시 보기
               </button>
-            </div>
-          )}
-        </section>
+            )}
+          </div>
+        </footer>
       </div>
 
-      {showPin && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4" role="dialog" aria-modal="true">
-          <form className="card card-pad w-full max-w-sm" onSubmit={handlePinSubmit}>
-            <h3 className="text-base font-bold text-ink">부모 PIN</h3>
-            <label className="label mt-3" htmlFor="parent-pin">
-              PIN 4자리
-            </label>
-            <input
-              id="parent-pin"
-              className="input num text-center text-lg tracking-[0.5em]"
-              inputMode="numeric"
-              type="password"
-              maxLength={4}
-              autoFocus
-              value={pin}
-              onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
-              placeholder="••••"
-            />
-            {pinError && <p className="mt-2 text-xs font-medium text-danger">{pinError}</p>}
-            <p className="mt-2 text-[11px] text-muted">체험 PIN 1234</p>
-            <div className="mt-4 flex justify-end gap-2">
-              <button type="button" className="btn-soft !text-xs" onClick={() => setShowPin(false)}>
-                취소
-              </button>
-              <button type="submit" className="btn-blue !text-xs" disabled={pin.length !== 4}>
-                확인
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      {pinModal}
+      <PrivacySheet open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </div>
   );
 }

@@ -26,18 +26,18 @@ export function AdSlot({ placement }: { placement: AdPlacement }) {
         data-ad-slot={placement}
         data-ad-type="contextual"
         data-ad-tracking="none"
-        className="rounded-2xl border border-line bg-white/80 px-4 py-3"
+        className="rounded-[24px] border border-line bg-slate-50 px-5 py-4"
       >
-        <div className="flex items-center gap-1.5 text-[10px] font-bold text-muted">
-          <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[9px] tracking-wider text-subink">AD</span>
-          <span>문맥 광고</span>
+        <div className="flex items-center gap-1.5 text-[12px] font-bold text-muted">
+          <span className="rounded-md bg-white px-1.5 py-0.5 text-[10px] tracking-wider text-subink">AD</span>
+          <span>학습 문맥 광고 · 개인 추적 없음</span>
         </div>
-        <div className="mt-2 flex items-center justify-between gap-3">
+        <div className="mt-3 flex items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="truncate text-sm font-bold text-ink">{ad.title}</div>
-            <div className="mt-0.5 truncate text-xs text-muted">{ad.subtitle}</div>
+            <div className="truncate text-[15px] font-bold text-ink">{ad.title}</div>
+            <div className="mt-0.5 truncate text-[13px] font-medium text-muted">{ad.subtitle}</div>
           </div>
-          <span className="shrink-0 rounded-xl bg-okay-soft px-3 py-1.5 text-xs font-bold text-okay-dark">
+          <span className="shrink-0 rounded-xl bg-mint-soft px-3 py-2 text-[13px] font-bold text-mint-dark">
             {ad.cta}
           </span>
         </div>
@@ -50,10 +50,10 @@ export function AdSlot({ placement }: { placement: AdPlacement }) {
       aria-label="광고 자리 (비개인맞춤)"
       data-ad-slot={placement}
       data-ad-type="parent-non-personalized"
-      className="rounded-2xl border border-dashed border-line bg-white/70 px-4 py-3 text-center"
+      className="rounded-[24px] border border-dashed border-line bg-slate-50 px-5 py-4 text-center"
     >
-      <div className="text-[10px] font-bold uppercase tracking-wider text-muted">AD · 비개인맞춤</div>
-      <p className="mt-1 text-xs text-muted">부모 화면 광고 자리</p>
+      <div className="text-[11px] font-bold uppercase tracking-wider text-muted">AD · 비개인맞춤</div>
+      <p className="mt-1 text-[13px] font-medium text-muted">부모 화면 광고 자리</p>
     </aside>
   );
 }

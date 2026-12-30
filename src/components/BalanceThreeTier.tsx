@@ -6,7 +6,7 @@ interface BalanceThreeTierProps extends Omit<BalanceThreeTiers, 'paidOut'> {
   paidOut?: number;
 }
 
-/** 포인트 잔액 — 확정(송금 가능) / 확인 대기(부모 확인 전) */
+/** 포인트 잔액 — 확정(송금 가능) / 확인 대기(부모 확인 전) / 지급 완료 */
 export function BalanceThreeTier({
   confirmed,
   pending,
@@ -15,16 +15,16 @@ export function BalanceThreeTier({
 }: BalanceThreeTierProps) {
   if (variant === 'compact') {
     return (
-      <div className="grid grid-cols-2 gap-2" data-testid="balance-three-tier">
-        <div className="rounded-xl border border-okay/20 bg-okay-soft/70 px-3 py-2.5">
-          <div className="text-[11px] font-semibold text-subink">확정</div>
-          <div className="num mt-0.5 text-lg font-extrabold tracking-tight text-okay-dark">
+      <div className="grid grid-cols-2 gap-3" data-testid="balance-three-tier">
+        <div className="rounded-2xl bg-mint-pale px-4 py-3.5">
+          <div className="text-[13px] font-semibold text-mint-dark">확정</div>
+          <div className="num mt-1.5 text-[24px] font-extrabold leading-none tracking-[-0.02em] text-ink">
             {formatWon(confirmed)}
           </div>
         </div>
-        <div className="rounded-xl border border-info/20 bg-info-soft/70 px-3 py-2.5">
-          <div className="text-[11px] font-semibold text-subink">확인 대기</div>
-          <div className="num mt-0.5 text-lg font-extrabold tracking-tight text-blue-800">
+        <div className="rounded-2xl bg-slate-50 px-4 py-3.5">
+          <div className="text-[13px] font-semibold text-muted">확인 대기</div>
+          <div className="num mt-1.5 text-[24px] font-extrabold leading-none tracking-[-0.02em] text-subink">
             {formatWon(pending)}
           </div>
         </div>
@@ -33,24 +33,29 @@ export function BalanceThreeTier({
   }
 
   return (
-    <div className="space-y-2" data-testid="balance-three-tier">
-      <div className="grid grid-cols-2 gap-2 sm:gap-3">
-        <div className="rounded-2xl border border-okay/20 bg-okay-soft/70 px-4 py-4">
-          <div className="text-xs font-bold text-subink">확정</div>
-          <div className="num mt-1 text-2xl font-extrabold tracking-tight text-okay-dark sm:text-3xl">
-            {formatWon(confirmed)}
-          </div>
+    <div className="space-y-4" data-testid="balance-three-tier">
+      <div>
+        <div className="text-[14px] font-semibold text-muted">확정 용돈</div>
+        <div className="num mt-1.5 text-[40px] font-extrabold leading-none tracking-[-0.03em] text-ink">
+          {formatWon(confirmed)}
         </div>
-        <div className="rounded-2xl border border-info/20 bg-info-soft/70 px-4 py-4">
-          <div className="text-xs font-bold text-subink">확인 대기</div>
-          <div className="num mt-1 text-2xl font-extrabold tracking-tight text-blue-800 sm:text-3xl">
+      </div>
+      <div className={`grid gap-3 ${paidOut !== undefined ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <div className="rounded-2xl bg-slate-50 px-4 py-4">
+          <div className="text-[13px] font-semibold text-muted">확인 대기</div>
+          <div className="num mt-1.5 text-[20px] font-extrabold leading-none tracking-[-0.02em] text-subink">
             {formatWon(pending)}
           </div>
         </div>
+        {paidOut !== undefined && (
+          <div className="rounded-2xl bg-slate-50 px-4 py-4">
+            <div className="text-[13px] font-semibold text-muted">지급 완료</div>
+            <div className="num mt-1.5 text-[20px] font-extrabold leading-none tracking-[-0.02em] text-subink">
+              {formatWon(paidOut)}
+            </div>
+          </div>
+        )}
       </div>
-      {paidOut !== undefined && paidOut > 0 && (
-        <p className="num text-right text-[11px] text-muted">지금까지 받은 용돈 {formatWon(paidOut)}</p>
-      )}
     </div>
   );
 }

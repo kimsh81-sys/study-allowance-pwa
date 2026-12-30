@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAppState } from '../data/mockStore';
 import { GongbuyongAvatar } from '../components/GongbuyongMascot';
+import { PrivacySheet } from '../components/PrivacySheet';
 import { PRIVACY_COPY } from '../lib/privacyCopy';
 
 const CHILD_MY_MENU = [
@@ -13,18 +15,19 @@ const CHILD_MY_MENU = [
 export function ChildMyPage() {
   const state = useAppState();
   const child = state.members.find((m) => m.role === 'child');
+  const [privacyOpen, setPrivacyOpen] = useState(false);
 
   return (
-    <div className="space-y-4">
-      <section className="card card-pad flex items-center gap-4">
+    <div className="space-y-5">
+      <section className="flex items-center gap-4 px-1 pt-1">
         <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-mint-soft">
           <GongbuyongAvatar className="h-12 w-12" />
         </div>
         <div className="min-w-0">
-          <h1 className="truncate text-xl font-extrabold tracking-tight text-ink">
+          <h1 className="truncate text-[24px] font-extrabold tracking-[-0.02em] text-ink">
             {child?.display_name ?? '학생'}님
           </h1>
-          <p className="mt-0.5 text-xs text-muted">{state.family.name} · 학생</p>
+          <p className="mt-1 text-[14px] font-medium text-muted">{state.family.name} · 학생</p>
         </div>
       </section>
 
@@ -34,16 +37,16 @@ export function ChildMyPage() {
             <li key={item.to}>
               <Link
                 to={item.to}
-                className="flex min-h-[60px] items-center gap-3 px-4 py-3.5 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/60"
+                className="flex min-h-[68px] items-center gap-3.5 px-5 py-4 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-mint-pale text-lg">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-mint-pale text-[19px]">
                   {item.icon}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold text-ink">{item.label}</span>
-                  <span className="block text-[11px] text-muted">{item.desc}</span>
+                  <span className="block text-[16px] font-bold text-ink">{item.label}</span>
+                  <span className="mt-0.5 block text-[13px] font-medium text-muted">{item.desc}</span>
                 </span>
-                <span aria-hidden="true" className="text-muted">
+                <span aria-hidden="true" className="text-[20px] text-slate-400">
                   ›
                 </span>
               </Link>
@@ -51,12 +54,23 @@ export function ChildMyPage() {
           ))}
         </ul>
       </section>
-      <section className="card card-pad space-y-1.5" data-testid="child-my-privacy">
-        <h2 className="section-title">카메라 개인정보 안내</h2>
-        <p className="text-[11px] leading-relaxed text-subink">{PRIVACY_COPY.childMySummary}</p>
-        <p className="text-[11px] leading-relaxed text-subink">{PRIVACY_COPY.childMySummary2}</p>
-        <p className="text-[11px] leading-relaxed text-muted">{PRIVACY_COPY.snapshotConsentNote}</p>
+
+      <section className="rounded-[24px] bg-slate-50 px-5 py-4" data-testid="child-my-privacy">
+        <h2 className="text-[15px] font-bold text-ink">카메라 개인정보 안내</h2>
+        <p className="mt-1.5 text-[14px] font-medium leading-relaxed text-subink">{PRIVACY_COPY.childMySummary}</p>
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <p className="text-[13px] font-medium text-muted">{PRIVACY_COPY.summaryLine}</p>
+          <button
+            type="button"
+            onClick={() => setPrivacyOpen(true)}
+            className="shrink-0 text-[14px] font-bold text-mint-dark"
+          >
+            자세히 ›
+          </button>
+        </div>
       </section>
+
+      <PrivacySheet open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </div>
   );
 }

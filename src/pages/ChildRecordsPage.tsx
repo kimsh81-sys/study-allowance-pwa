@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { setChildCollectionPaused, useAppState } from '../data/mockStore';
 import { AdSlot } from '../components/AdSlot';
+import { PrivacySheet } from '../components/PrivacySheet';
 import { SessionCard } from '../components/SessionCard';
-import { PRIVACY_COPY, SNAPSHOT_RETENTION_DAYS } from '../lib/privacyCopy';
+import { PRIVACY_COPY } from '../lib/privacyCopy';
 
 type RecordFilter = 'all' | 'needs_review' | 'pending';
 
@@ -16,6 +17,7 @@ const FILTERS: { key: RecordFilter; label: string }[] = [
 export function ChildRecordsPage() {
   const state = useAppState();
   const [filter, setFilter] = useState<RecordFilter>('all');
+  const [privacyOpen, setPrivacyOpen] = useState(false);
 
   const sessions = useMemo(() => {
     const sorted = [...state.sessions].sort((a, b) => b.ended_at.localeCompare(a.ended_at));
@@ -37,20 +39,22 @@ export function ChildRecordsPage() {
   }, [state.sessions, state.ledger, filter]);
 
   return (
-    <div className="space-y-4">
-      <section className="card card-pad">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-xl font-extrabold tracking-tight text-ink">내 기록</h1>
-          <span className="text-[11px] text-muted">스냅샷 {SNAPSHOT_RETENTION_DAYS}일 자동 삭제</span>
-        </div>
+    <div className="space-y-5">
+      <section>
+        <h1 className="hero-title text-[28px]">내 기록</h1>
+        <p className="mt-2 text-[15px] font-medium text-muted">공부한 시간과 적립 내역을 모아 봐요.</p>
+      </section>
 
-        <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5">
-          <div>
-            <div className="text-xs font-bold text-ink">스냅샷 (선택 동의)</div>
-            <div className={`text-[11px] font-semibold ${state.childCollectionPaused ? 'text-warn-dark' : 'text-okay-dark'}`}>
-              {state.childCollectionPaused
-                ? '중단됨'
-                : `켜짐 · ${PRIVACY_COPY.snapshotRetentionShort}`}
+      <section className="card card-pad">
+        <div className="flex items-center justify-between gap-4">
+          <div className="min-w-0">
+            <div className="text-[15px] font-bold text-ink">스냅샷 (선택 동의)</div>
+            <div
+              className={`mt-1 text-[13px] font-semibold ${
+                state.childCollectionPaused ? 'text-warn-dark' : 'text-mint-dark'
+              }`}
+            >
+              {state.childCollectionPaused ? '중단됨' : `켜짐 · ${PRIVACY_COPY.snapshotRetentionShort}`}
             </div>
           </div>
           <button
@@ -59,27 +63,27 @@ export function ChildRecordsPage() {
             aria-label="스냅샷 수집 중단"
             aria-checked={state.childCollectionPaused}
             onClick={() => setChildCollectionPaused(!state.childCollectionPaused)}
-            className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-              state.childCollectionPaused ? 'bg-warn' : 'bg-okay'
+            className={`relative h-7 w-12 shrink-0 rounded-full transition ${
+              state.childCollectionPaused ? 'bg-warn' : 'bg-mint'
             }`}
             data-testid="child-collection-toggle"
           >
             <span
-              className={`switch-knob absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
-                state.childCollectionPaused ? 'left-[22px]' : 'left-0.5'
+              className={`switch-knob absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${
+                state.childCollectionPaused ? 'left-[26px]' : 'left-1'
               }`}
             />
           </button>
         </div>
 
-        <div className="mt-3 flex flex-wrap gap-1.5">
+        <div className="mt-4 flex flex-wrap gap-2">
           {FILTERS.map((f) => (
             <button
               key={f.key}
               type="button"
               onClick={() => setFilter(f.key)}
-              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-                filter === f.key ? 'bg-ink text-white' : 'bg-slate-100 text-subink hover:bg-slate-200'
+              className={`min-h-[44px] rounded-full px-4 text-[14px] font-semibold transition ${
+                filter === f.key ? 'bg-ink text-white' : 'bg-slate-50 text-subink hover:bg-slate-100'
               }`}
             >
               {f.label}
@@ -88,29 +92,31 @@ export function ChildRecordsPage() {
         </div>
       </section>
 
-      <section className="card card-pad" data-testid="child-privacy-note">
-        <h2 className="section-title">카메라·스냅샷 안내</h2>
-        <ul className="mt-2 space-y-1 text-[11px] leading-relaxed text-subink">
-          <li>{PRIVACY_COPY.childSeeLine}</li>
-          <li>{PRIVACY_COPY.childNoSaveLine}</li>
-          <li>{PRIVACY_COPY.childWhoSeesLine}</li>
-          <li>{PRIVACY_COPY.childWhenDeleteLine}</li>
-        </ul>
-        <p className="mt-2 text-[11px] leading-relaxed text-muted">{PRIVACY_COPY.childSnapshotLine}</p>
-        <p className="mt-1 text-[11px] leading-relaxed text-muted">{PRIVACY_COPY.aggregateShort}</p>
-        <p className="mt-1 text-[11px] leading-relaxed text-muted">{PRIVACY_COPY.childPendingLine}</p>
+      <section className="rounded-[24px] bg-slate-50 px-5 py-4" data-testid="child-privacy-note">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-[14px] font-medium text-subink">카메라는 기기 안에서만 판정하고, 영상은 저장하지 않아요.</p>
+          <button
+            type="button"
+            onClick={() => setPrivacyOpen(true)}
+            className="shrink-0 text-[14px] font-bold text-mint-dark"
+          >
+            자세히 ›
+          </button>
+        </div>
+        <p className="mt-1 text-[13px] font-medium text-muted">{PRIVACY_COPY.summaryLine}</p>
       </section>
 
-      <section className="space-y-3">
+      <section className="space-y-4">
         {sessions.map((s) => (
           <SessionCard key={s.id} session={s} allowDeleteProof />
         ))}
         {sessions.length === 0 && (
-          <div className="card card-pad text-center text-xs text-muted">기록이 없어요</div>
+          <div className="card card-pad py-10 text-center text-[14px] font-medium text-muted">기록이 없어요.</div>
         )}
       </section>
 
       <AdSlot placement="child-records" />
+      <PrivacySheet open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </div>
   );
 }

@@ -58,84 +58,83 @@ export function ParentLedgerPage() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      <section>
+        <p className="text-[13px] font-bold text-mint-dark">공부 원장</p>
+        <div className="mt-1.5 flex items-center justify-between gap-3">
+          <h1 className="hero-title text-[28px]">정산 원장</h1>
+          <span className="rounded-full bg-slate-50 px-3 py-1.5 text-[13px] font-semibold leading-none text-muted">
+            수정 불가
+          </span>
+        </div>
+      </section>
+
       <section className="card card-pad">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-xl font-extrabold tracking-tight text-ink">정산 원장</h1>
-          <span className="chip bg-slate-100 text-subink">수정 불가</span>
-        </div>
+        <BalanceThreeTier confirmed={balance.confirmed} pending={balance.pending} paidOut={balance.paidOut} />
 
-        <div className="mt-3">
-          <BalanceThreeTier
-            confirmed={balance.confirmed}
-            pending={balance.pending}
-            paidOut={balance.paidOut}
-          />
-        </div>
-
-        <div className="mt-3 grid grid-cols-2 gap-3">
+        <div className="mt-5 space-y-4">
           <div>
-            <div className="flex items-baseline justify-between text-[11px] font-semibold text-subink">
-              <span>이번 주</span>
+            <div className="flex items-baseline justify-between text-[13px] font-semibold text-subink">
+              <span>이번 주 한도</span>
               <span className="num">
                 {formatWon(usage.weekUsed)} / {formatWon(state.rules.weekly_cap)}
               </span>
             </div>
-            <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-okay" style={{ width: `${weekPct}%` }} />
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full rounded-full bg-mint" style={{ width: `${weekPct}%` }} />
             </div>
           </div>
           <div>
-            <div className="flex items-baseline justify-between text-[11px] font-semibold text-subink">
-              <span>이번 달</span>
+            <div className="flex items-baseline justify-between text-[13px] font-semibold text-subink">
+              <span>이번 달 한도</span>
               <span className="num">
                 {formatWon(usage.monthUsed)} / {formatWon(state.rules.monthly_cap)}
               </span>
             </div>
-            <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-info" style={{ width: `${monthPct}%` }} />
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full rounded-full bg-slate-400" style={{ width: `${monthPct}%` }} />
             </div>
           </div>
         </div>
       </section>
 
       <section className="card card-pad">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="section-title">포인트 원장</h2>
-          <div className="flex flex-wrap gap-1.5">
-            {BUCKET_FILTERS.map((f) => (
-              <button
-                key={f.key}
-                type="button"
-                onClick={() => setFilter(f.key)}
-                className={`rounded-full px-2.5 py-1 text-[11px] font-semibold transition ${
-                  filter === f.key ? 'bg-ink text-white' : 'bg-slate-100 text-subink hover:bg-slate-200'
-                }`}
-              >
-                {f.label}
-              </button>
-            ))}
-          </div>
+        </div>
+        <div className="no-scrollbar -mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1">
+          {BUCKET_FILTERS.map((f) => (
+            <button
+              key={f.key}
+              type="button"
+              onClick={() => setFilter(f.key)}
+              className={`min-h-[44px] shrink-0 rounded-full px-4 text-[14px] font-semibold transition ${
+                filter === f.key ? 'bg-ink text-white' : 'bg-slate-50 text-subink hover:bg-slate-100'
+              }`}
+            >
+              {f.label}
+            </button>
+          ))}
         </div>
 
-        <ul className="mt-1 divide-y divide-line">
+        <ul className="mt-2 divide-y divide-line">
           {ledger.map((e) => {
             const meta = BUCKET_META[e.bucket];
             return (
-              <li key={e.id} className="flex items-start justify-between gap-3 py-2">
+              <li key={e.id} className="flex items-start justify-between gap-3 py-3.5">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs font-semibold text-ink">{ENTRY_LABELS[e.entry_type]}</span>
-                    <span className={`chip !px-2 !py-0.5 !text-[10px] ${meta.cls}`}>{meta.label}</span>
+                    <span className="text-[15px] font-semibold text-ink">{ENTRY_LABELS[e.entry_type]}</span>
+                    <span className={`chip px-2.5 py-1 text-[12px] ${meta.cls}`}>{meta.label}</span>
                   </div>
-                  <div className="mt-0.5 text-[11px] text-muted">
+                  <div className="mt-1 text-[13px] font-medium text-muted">
                     {formatKoreanDateTime(e.created_at)}
                     {e.memo ? ` · ${e.memo}` : ''}
                   </div>
                 </div>
                 <span
-                  className={`num shrink-0 text-sm font-bold ${
-                    e.amount > 0 ? 'text-okay-dark' : e.amount < 0 ? 'text-danger' : 'text-muted'
+                  className={`num shrink-0 text-[16px] font-bold ${
+                    e.amount > 0 ? 'text-mint-dark' : e.amount < 0 ? 'text-danger' : 'text-muted'
                   }`}
                 >
                   {formatSignedWon(e.amount)}
@@ -143,50 +142,59 @@ export function ParentLedgerPage() {
               </li>
             );
           })}
-          {ledger.length === 0 && <li className="py-3 text-center text-xs text-muted">기록이 없어요</li>}
+          {ledger.length === 0 && (
+            <li className="py-8 text-center text-[14px] font-medium text-muted">기록이 없어요.</li>
+          )}
         </ul>
       </section>
 
       <section className="card card-pad">
         <h2 className="section-title">송금 이력</h2>
-        <ul className="mt-1 divide-y divide-line">
+        <ul className="mt-2 divide-y divide-line">
           {payouts.map((p) => (
-            <li key={p.id} className="flex items-center justify-between gap-2 py-2.5">
+            <li key={p.id} className="flex items-center justify-between gap-3 py-4">
               <div>
-                <div className="text-xs font-semibold text-ink">{p.period_label}</div>
-                <div className="text-[11px] text-muted">
+                <div className="text-[15px] font-semibold text-ink">{p.period_label}</div>
+                <div className="mt-1 text-[13px] font-medium text-muted">
                   {p.marked_sent_at ? formatKoreanDateTime(p.marked_sent_at) : '-'}
                   {p.transfer_ref ? ` · ${p.transfer_ref}` : ''}
                 </div>
               </div>
-              <span className="num text-sm font-bold text-ink">{formatWon(p.amount)}</span>
+              <span className="num text-[17px] font-bold text-ink">{formatWon(p.amount)}</span>
             </li>
           ))}
-          {payouts.length === 0 && <li className="py-3 text-center text-xs text-muted">송금 이력이 없어요</li>}
+          {payouts.length === 0 && (
+            <li className="py-8 text-center text-[14px] font-medium text-muted">송금 이력이 없어요.</li>
+          )}
         </ul>
       </section>
 
       <section className="card card-pad">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="section-title">지표</h2>
-          <span className="num chip bg-slate-100 text-subink">{state.metricsEvents.length}</span>
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-            <div className="text-[11px] text-muted">완료 세션</div>
-            <div className="num text-xl font-extrabold text-ink">{metrics.sessions}</div>
+        <h2 className="section-title">기록 지표</h2>
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-2xl bg-slate-50 px-4 py-4">
+            <div className="text-[13px] font-semibold text-muted">완료 세션</div>
+            <div className="num mt-1.5 text-[26px] font-extrabold leading-none tracking-[-0.02em] text-ink">
+              {metrics.sessions}
+            </div>
           </div>
-          <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-            <div className="text-[11px] text-muted">확인 필요</div>
-            <div className="num text-xl font-extrabold text-ink">{metrics.needsReview}</div>
+          <div className="rounded-2xl bg-slate-50 px-4 py-4">
+            <div className="text-[13px] font-semibold text-muted">확인 필요</div>
+            <div className="num mt-1.5 text-[26px] font-extrabold leading-none tracking-[-0.02em] text-ink">
+              {metrics.needsReview}
+            </div>
           </div>
-          <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-            <div className="text-[11px] text-muted">상한 도달</div>
-            <div className="num text-xl font-extrabold text-ink">{metrics.capReached}</div>
+          <div className="rounded-2xl bg-slate-50 px-4 py-4">
+            <div className="text-[13px] font-semibold text-muted">상한 도달</div>
+            <div className="num mt-1.5 text-[26px] font-extrabold leading-none tracking-[-0.02em] text-ink">
+              {metrics.capReached}
+            </div>
           </div>
-          <div className="rounded-xl bg-slate-50 px-3 py-2.5">
-            <div className="text-[11px] text-muted">송금 체크</div>
-            <div className="num text-xl font-extrabold text-ink">{metrics.payouts}</div>
+          <div className="rounded-2xl bg-slate-50 px-4 py-4">
+            <div className="text-[13px] font-semibold text-muted">송금 체크</div>
+            <div className="num mt-1.5 text-[26px] font-extrabold leading-none tracking-[-0.02em] text-ink">
+              {metrics.payouts}
+            </div>
           </div>
         </div>
       </section>

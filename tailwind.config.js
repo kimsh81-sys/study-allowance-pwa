@@ -1,6 +1,6 @@
 /**
- * 색 토큰은 CSS 변수(rgb 3채널) 기반 — src/index.css의 :root(라이트)와
- * @media (prefers-color-scheme: dark)(따뜻한 차콜 다크)에서 값이 바뀐다.
+ * 색 토큰은 CSS 변수(rgb 3채널) 기반 — src/index.css의 :root(라이트: White+Slate+Deep Teal)와
+ * @media (prefers-color-scheme: dark)(딥 차콜-슬레이트)에서 값이 바뀐다.
  * <alpha-value> 패턴이라 bg-okay-soft/70 같은 투명도 유틸도 그대로 동작한다.
  */
 const c = (name) => `rgb(var(--c-${name}) / <alpha-value>)`;
@@ -11,13 +11,12 @@ export default {
   theme: {
     extend: {
       colors: {
-        // 공부용 v1.8.3 디자인 시스템 — 따뜻한 크림 아이보리 + 민트 그린 + 다크 브라운 타이포
+        // 공부하면 용돈줌 v1.9 디자인 시스템 — White + Slate + Deep Teal(#0D9488)
         canvas: c('canvas'),
         ink: c('ink'),
         subink: c('subink'),
         muted: c('muted'),
         line: c('line'),
-        // 기존 slate 유틸(bg-slate-50/100 …)을 따뜻한 뉴트럴 톤으로 재매핑
         slate: {
           50: c('slate-50'),
           100: c('slate-100'),
@@ -30,7 +29,6 @@ export default {
           800: c('slate-800'),
           900: c('slate-900'),
         },
-        // 공부용 브랜드 민트
         mint: {
           DEFAULT: c('mint'),
           soft: c('mint-soft'),
@@ -73,8 +71,8 @@ export default {
         ],
       },
       boxShadow: {
-        card: '0 1px 2px rgba(63, 50, 38, 0.04), 0 6px 16px rgba(63, 50, 38, 0.05)',
-        mint: '0 6px 16px rgba(69, 181, 166, 0.28)',
+        card: '0 1px 2px rgba(15, 23, 42, 0.04), 0 8px 24px rgba(15, 23, 42, 0.06)',
+        mint: '0 8px 20px rgba(13, 148, 136, 0.24)',
       },
       borderRadius: {
         xl2: '1.25rem',

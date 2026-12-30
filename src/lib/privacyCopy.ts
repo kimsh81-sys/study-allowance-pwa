@@ -19,6 +19,11 @@ export const AGGREGATE_LOG_FIELDS = [
 ] as const;
 
 export const PRIVACY_COPY = {
+  // ── 한 줄 요약 (탭하면 상세 시트가 열린다) ──
+  summaryLine: '기기 내 판정 · 마이크 미요청 · 스냅샷 7일 삭제',
+  privacySheetTitle: '개인정보 보호 안내',
+  privacySheetIntro: '카메라는 공부 화면 인증에만 쓰고, 아래 원칙을 지켜요.',
+
   // ── 자녀 공부 화면(웹캠 패널) — 짧은 한 줄 안내 ──
   cameraSubtitle: '고개 방향만 · 영상 저장 안 함 · 마이크 안 씀',
   cameraOnDeviceLine: '기기 안에서만 처리 후 폐기 · 영상 전송 없음 · 마이크 안 씀',
@@ -84,6 +89,8 @@ export const PRIVACY_COPY = {
 /** 화면에 실제로 쓰는 개인정보 안내 문구 전부 (테스트·금지 문구 검사용) */
 export function collectPrivacyCopy(): string[] {
   return [
+    PRIVACY_COPY.summaryLine,
+    PRIVACY_COPY.privacySheetIntro,
     PRIVACY_COPY.cameraSubtitle,
     PRIVACY_COPY.cameraOnDeviceLine,
     PRIVACY_COPY.cameraOffDeviceLine,

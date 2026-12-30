@@ -4,7 +4,7 @@ import { useAppState, verifyParentPin } from '../data/mockStore';
 import { getPayoutBuckets } from '../data/mockStore';
 import { AdSlot } from './AdSlot';
 import { BottomNav } from './BottomNav';
-import { GongbuyongAvatar } from './GongbuyongMascot';
+import { GongbuyongAvatar, GongbuyongMascot } from './GongbuyongMascot';
 
 /**
  * 자녀 레이아웃 — 하단 탭: 홈 · 공부용 · 운동용(곧 오픈) · 마이
@@ -15,29 +15,34 @@ export function ChildLayout() {
   const child = state.members.find((m) => m.role === 'child');
   return (
     <div className="min-h-[100dvh] bg-canvas">
-      <header className="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-4 py-2.5">
-          <Link to="/child" className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-mint-soft">
-              <GongbuyongAvatar className="h-7 w-7" />
+      <header className="sticky top-0 z-20 border-b border-line/80 bg-white/90 backdrop-blur">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-5 py-3">
+          <Link to="/child" className="flex items-center gap-2.5">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-mint-soft">
+              <GongbuyongAvatar className="h-8 w-8" />
             </span>
             <div className="leading-tight">
-              <div className="text-sm font-extrabold tracking-tight text-ink">공부하면 용돈줌</div>
-              <div className="text-[11px] text-muted">{state.family.name}</div>
+              <div className="text-[15px] font-extrabold tracking-[-0.02em] text-ink">공부하면 용돈줌</div>
+              <div className="mt-0.5 text-[12px] font-medium text-muted">{state.family.name}</div>
             </div>
           </Link>
-          <div className="flex items-center gap-2">
-            <span className="chip bg-mint-soft text-mint-dark">{child?.display_name ?? '학생'}</span>
-            <Link to="/start" className="btn-ghost !px-2.5 !py-1.5 !text-[11px]">
+          <div className="flex items-center gap-1.5">
+            <span className="rounded-full bg-slate-50 px-3 py-1.5 text-[13px] font-semibold leading-none text-subink">
+              {child?.display_name ?? '학생'}
+            </span>
+            <Link
+              to="/start"
+              className="rounded-xl px-2.5 py-2 text-[13px] font-semibold text-muted hover:bg-slate-50 hover:text-ink"
+            >
               전환
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-4 pb-28 pt-4 sm:pt-5">
+      <main className="mx-auto max-w-3xl px-5 pb-32 pt-5 sm:pt-6">
         <Outlet />
-        <p className="mt-6 text-center text-[11px] text-muted">부모님도 같은 기록을 봐요</p>
+        <p className="mt-10 text-center text-[13px] font-medium text-muted">부모님도 같은 기록을 봐요</p>
       </main>
 
       <BottomNav role="child" />
@@ -64,29 +69,34 @@ export function ParentLayout() {
 
   return (
     <div className="min-h-[100dvh] bg-canvas">
-      <header className="sticky top-0 z-20 border-b border-line bg-white/90 backdrop-blur">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-4 py-2.5">
-          <Link to="/parent/payouts" className="flex items-center gap-2">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-mint-soft">
-              <GongbuyongAvatar className="h-7 w-7" />
+      <header className="sticky top-0 z-20 border-b border-line/80 bg-white/90 backdrop-blur">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-5 py-3">
+          <Link to="/parent/payouts" className="flex items-center gap-2.5">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-mint-soft">
+              <GongbuyongAvatar className="h-8 w-8" />
             </span>
             <div className="leading-tight">
-              <div className="text-sm font-extrabold tracking-tight text-ink">공부하면 용돈줌</div>
-              <div className="text-[11px] text-muted">{state.family.name}</div>
+              <div className="text-[15px] font-extrabold tracking-[-0.02em] text-ink">공부하면 용돈줌</div>
+              <div className="mt-0.5 text-[12px] font-medium text-muted">{state.family.name}</div>
             </div>
           </Link>
-          <div className="flex items-center gap-2">
-            <span className="chip bg-info-soft text-blue-800">{parent?.display_name ?? '부모'}</span>
-            <Link to="/start" className="btn-ghost !px-2.5 !py-1.5 !text-[11px]">
+          <div className="flex items-center gap-1.5">
+            <span className="rounded-full bg-slate-50 px-3 py-1.5 text-[13px] font-semibold leading-none text-subink">
+              {parent?.display_name ?? '부모'}
+            </span>
+            <Link
+              to="/start"
+              className="rounded-xl px-2.5 py-2 text-[13px] font-semibold text-muted hover:bg-slate-50 hover:text-ink"
+            >
               전환
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl px-4 pb-32 pt-4 sm:pt-5">
+      <main className="mx-auto max-w-5xl px-5 pb-32 pt-5 sm:pt-6">
         <Outlet />
-        <div className="mt-6">
+        <div className="mt-10">
           <AdSlot placement="parent-footer" />
         </div>
       </main>
@@ -115,18 +125,20 @@ export function ParentReauthGate({ children }: { children: ReactNode }) {
   };
 
   return (
-    <div className="flex min-h-[100dvh] items-center justify-center bg-canvas p-4">
-      <form className="card card-pad w-full max-w-sm" onSubmit={submit}>
-        <div className="flex items-center gap-2">
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-mint-soft text-lg">🔒</span>
-          <h2 className="text-base font-bold text-ink">부모 PIN</h2>
+    <div className="flex min-h-[100dvh] items-center justify-center bg-canvas px-6 py-10">
+      <form className="w-full max-w-sm text-center" onSubmit={submit}>
+        <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-mint-soft">
+          <GongbuyongMascot variant="shield" className="h-14 w-14" />
         </div>
-        <label className="label mt-4" htmlFor="gate-pin">
+        <h2 className="hero-title mt-5 text-[26px]">부모님 확인</h2>
+        <p className="mt-2 text-[15px] font-medium text-muted">PIN 4자리를 입력해 주세요.</p>
+
+        <label className="sr-only" htmlFor="gate-pin">
           PIN 4자리
         </label>
         <input
           id="gate-pin"
-          className="input num text-center text-lg tracking-[0.5em]"
+          className="input num mt-7 text-center text-[24px] font-bold tracking-[0.5em]"
           type="password"
           inputMode="numeric"
           maxLength={4}
@@ -135,16 +147,15 @@ export function ParentReauthGate({ children }: { children: ReactNode }) {
           onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))}
           placeholder="••••"
         />
-        {error && <p className="mt-2 text-xs font-medium text-danger">{error}</p>}
-        <p className="mt-2 text-[11px] text-muted">체험 PIN 1234</p>
-        <div className="mt-4 flex justify-end gap-2">
-          <Link to="/start" className="btn-soft !text-xs">
-            뒤로
-          </Link>
-          <button type="submit" className="btn-primary !text-xs" disabled={pin.length !== 4}>
-            확인
-          </button>
-        </div>
+        {error && <p className="mt-3 text-[14px] font-semibold text-danger">{error}</p>}
+        <p className="mt-3 text-[13px] font-medium text-muted">체험 PIN 1234</p>
+
+        <button type="submit" className="btn-primary btn-lg mt-6" disabled={pin.length !== 4}>
+          확인
+        </button>
+        <Link to="/start" className="mt-3 inline-block px-4 py-2 text-[14px] font-semibold text-muted hover:text-ink">
+          뒤로
+        </Link>
       </form>
     </div>
   );

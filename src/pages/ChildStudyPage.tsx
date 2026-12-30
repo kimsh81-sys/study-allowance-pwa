@@ -181,44 +181,9 @@ export function ChildStudyPage() {
   const lectureModeActive = timer ? timer.lecture_mode : lectureOn && rules.lecture_mode_enabled;
 
   return (
-    <div className="space-y-4">
-      {/* 포인트 + 상한 */}
-      <section className="card card-pad">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="section-title">내 포인트</h2>
-          <span className="text-[11px] text-muted">끝나면 자동 적립</span>
-        </div>
-        <div className="mt-3">
-          <BalanceThreeTier variant="compact" confirmed={balance.confirmed} pending={balance.pending} />
-        </div>
-        <div className="mt-3 grid grid-cols-2 gap-3">
-          <div>
-            <div className="flex items-baseline justify-between text-[11px] font-semibold text-subink">
-              <span>이번 주</span>
-              <span className="num">
-                {formatWon(usage.weekUsed)} / {formatWon(rules.weekly_cap)}
-              </span>
-            </div>
-            <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-okay" style={{ width: `${weekPct}%` }} />
-            </div>
-          </div>
-          <div>
-            <div className="flex items-baseline justify-between text-[11px] font-semibold text-subink">
-              <span>이번 달</span>
-              <span className="num">
-                {formatWon(usage.monthUsed)} / {formatWon(rules.monthly_cap)}
-              </span>
-            </div>
-            <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-info" style={{ width: `${monthPct}%` }} />
-            </div>
-          </div>
-        </div>
-      </section>
-
+    <div className="space-y-5">
       {lastEnded && !timer && (
-        <section className="space-y-2">
+        <section className="space-y-3">
           <h2 className="section-title">방금 끝난 공부</h2>
           <SessionCard session={lastEnded} highlight allowDeleteProof />
         </section>
@@ -228,34 +193,47 @@ export function ChildStudyPage() {
       <section className="card card-pad">
         {!timer ? (
           <>
-            <h2 className="section-title">공부 타이머</h2>
+            <p className="text-[13px] font-bold text-mint-dark">공부 타이머</p>
 
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-5">
+            <div className="mt-5 text-center">
+              <div className="num text-[56px] font-extrabold leading-none tracking-[-0.04em] text-ink">
+                {formatClock(clockSec)}
+              </div>
+              <p className="mt-3 text-[14px] font-medium text-muted">
+                {selectedMode === 'free'
+                  ? '시간 제한 없이 계속 쌓여요'
+                  : selectedMode === 'custom'
+                    ? `집중 ${customFocusMin}분 · 쉬기 ${customBreakMin}분`
+                    : `${preset.focusMin}분 집중 · ${preset.breakMin}분 쉬기`}
+              </p>
+            </div>
+
+            <div className="mt-7 grid grid-cols-5 gap-2" role="group" aria-label="타이머 모드">
               {TIMER_PRESETS.map((p) => {
                 const active = selectedMode === p.mode;
+                const short = p.mode === 'custom' ? '직접' : p.mode === 'free' ? '자유' : p.label;
                 return (
                   <button
                     key={p.mode}
                     type="button"
                     onClick={() => setSelectedMode(p.mode)}
-                    className={`rounded-xl border px-2 py-3 text-center transition ${
+                    aria-label={p.label}
+                    aria-pressed={active}
+                    className={`min-h-[48px] rounded-2xl border-2 px-1 text-[13px] font-bold transition ${
                       active
-                        ? 'border-okay bg-okay-soft text-okay-dark'
+                        ? 'border-mint bg-mint-pale text-mint-dark'
                         : 'border-line bg-white text-subink hover:bg-slate-50'
                     }`}
                     data-testid={`timer-mode-${p.mode}`}
                   >
-                    <div className="text-sm font-bold">{p.label}</div>
-                    <div className="mt-0.5 text-[10px] opacity-75">
-                      {p.mode === 'free' ? '스톱워치' : p.mode === 'custom' ? '직접 입력' : `${p.focusMin}/${p.breakMin}`}
-                    </div>
+                    {short}
                   </button>
                 );
               })}
             </div>
 
             {selectedMode === 'custom' && (
-              <div className="mt-3 grid grid-cols-2 gap-3">
+              <div className="mt-4 grid grid-cols-2 gap-3">
                 <div>
                   <label className="label" htmlFor="custom-focus">
                     집중 (분)
@@ -287,10 +265,10 @@ export function ChildStudyPage() {
               </div>
             )}
 
-            <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-slate-50 px-3 py-2.5">
-              <div>
-                <div className="text-sm font-bold text-ink">PC 인강 모드</div>
-                <div className="text-[11px] text-muted">화면 정면(인강)도 순공으로</div>
+            <div className="mt-5 flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-4">
+              <div className="min-w-0">
+                <div className="text-[15px] font-bold text-ink">PC 인강 모드</div>
+                <div className="mt-0.5 text-[13px] font-medium text-muted">화면을 보며 강의를 들어도 순공이에요</div>
               </div>
               <button
                 type="button"
@@ -299,24 +277,24 @@ export function ChildStudyPage() {
                 aria-checked={lectureOn}
                 disabled={!rules.lecture_mode_enabled}
                 onClick={handleToggleLecture}
-                className={`relative h-6 w-11 shrink-0 rounded-full transition ${
-                  lectureOn ? 'bg-info' : 'bg-slate-300'
+                className={`relative h-7 w-12 shrink-0 rounded-full transition ${
+                  lectureOn ? 'bg-mint' : 'bg-slate-300'
                 } disabled:opacity-40`}
                 data-testid="lecture-toggle"
               >
                 <span
-                  className={`switch-knob absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${
-                    lectureOn ? 'left-[22px]' : 'left-0.5'
+                  className={`switch-knob absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all ${
+                    lectureOn ? 'left-[26px]' : 'left-1'
                   }`}
                 />
               </button>
             </div>
             {lectureOn && (
-              <div className="mt-2 flex items-center justify-between gap-2">
-                <span className="text-[11px] text-muted">화면 공유 (선택)</span>
+              <div className="mt-3 flex items-center justify-between gap-3 px-1">
+                <span className="text-[13px] font-medium text-muted">화면 공유 (선택)</span>
                 <button
                   type="button"
-                  className={`btn !px-3 !py-1.5 !text-[11px] ${
+                  className={`rounded-xl px-4 py-2 text-[13px] font-bold ${
                     screenShare ? 'bg-info text-white' : 'border border-line bg-white text-subink'
                   }`}
                   onClick={handleToggleShare}
@@ -325,68 +303,90 @@ export function ChildStudyPage() {
                 </button>
               </div>
             )}
-            {!rules.lecture_mode_enabled && <p className="mt-1.5 text-[11px] text-warn-dark">부모님이 꺼 두었어요</p>}
-            {shareError && <p className="mt-1.5 text-[11px] text-danger">{shareError}</p>}
+            {!rules.lecture_mode_enabled && (
+              <p className="mt-2 px-1 text-[13px] font-medium text-warn-dark">부모님이 꺼 두었어요.</p>
+            )}
+            {shareError && <p className="mt-2 px-1 text-[13px] font-medium text-danger">{shareError}</p>}
 
-            <button type="button" className="btn-primary mt-4 w-full !py-3.5 !text-base" onClick={handleStart} data-testid="start-study">
-              공부 시작
+            <button type="button" className="btn-primary btn-lg mt-6" onClick={handleStart} data-testid="start-study">
+              공부 시작하기
             </button>
           </>
         ) : (
           <>
             <div className="flex items-center justify-between gap-2">
-              <h2 className="section-title">{timer.phase === 'focus' ? '집중 시간' : '쉬는 시간'}</h2>
-              <div className="flex flex-wrap items-center justify-end gap-1.5">
-                <span className="chip bg-slate-100 text-subink">{getTimerPreset(timer.mode).label}</span>
-                {timer.lecture_mode && <span className="chip bg-info-soft text-blue-800">PC 인강</span>}
-                {timer.screen_share_enabled && <span className="chip bg-info-soft text-blue-800">공유 중</span>}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {timer.phase === 'break' ? (
+                  <span className="chip bg-info-soft text-blue-800" data-testid="study-status-chip">
+                    쉬는 시간
+                  </span>
+                ) : timer.running ? (
+                  <span className="chip bg-okay-soft text-okay-dark" data-testid="study-status-chip">
+                    집중 확인 중 · 적립 중
+                  </span>
+                ) : (
+                  <span className="chip bg-warn-soft text-warn-dark" data-testid="study-status-chip">
+                    잠시 멈춤 · 제외됨
+                  </span>
+                )}
               </div>
+              <button
+                type="button"
+                className="shrink-0 px-1 py-1 text-[13px] font-semibold text-muted underline decoration-slate-300 underline-offset-4"
+                onClick={() => {
+                  if (window.confirm('타이머를 취소할까요?')) cancelTimer();
+                }}
+              >
+                취소
+              </button>
             </div>
 
-            <div className="mt-5 text-center">
+            <div className="mt-6 text-center">
               <div
-                className={`num text-6xl font-extrabold tracking-tight sm:text-7xl ${
+                className={`num text-[64px] font-extrabold leading-none tracking-[-0.04em] sm:text-[76px] ${
                   timer.phase === 'break' ? 'text-info' : 'text-ink'
                 }`}
                 data-testid="timer-clock"
               >
                 {formatClock(clockSec)}
               </div>
-              <div className="mt-2 text-xs text-muted">
-                {timer.phase === 'break'
-                  ? '쉬는 시간이에요'
-                  : timer.running
-                    ? '집중 중'
-                    : '잠깐 쉬는 중'}
-              </div>
+              <p className="mt-3 text-[14px] font-medium text-muted">
+                {timer.phase === 'break' ? '쉬는 시간이에요' : timer.running ? '집중 시간이 흐르고 있어요' : '잠깐 쉬는 중이에요'}
+              </p>
               {segmentProgress != null && (
-                <div className="mx-auto mt-3 h-2.5 max-w-sm overflow-hidden rounded-full bg-slate-100">
+                <div className="mx-auto mt-5 h-2.5 max-w-sm overflow-hidden rounded-full bg-slate-100">
                   <div
-                    className={`h-full rounded-full ${timer.phase === 'break' ? 'bg-info' : 'bg-okay'}`}
+                    className={`h-full rounded-full ${timer.phase === 'break' ? 'bg-info' : 'bg-mint'}`}
                     style={{ width: `${Math.round(segmentProgress * 100)}%` }}
                   />
                 </div>
               )}
-              <div className="num mt-2 text-[11px] text-muted">
+              <div className="num mt-3 text-[13px] font-medium text-muted">
                 총 집중 {formatDuration(Math.floor(getFocusElapsedMs(timer, now) / 1000))}
                 {timer.paused_ms > 0 ? ` · 쉬기 ${formatDuration(Math.floor(timer.paused_ms / 1000))}` : ''}
               </div>
             </div>
 
+            <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+              <span className="chip bg-slate-100 text-subink">{getTimerPreset(timer.mode).label}</span>
+              {timer.lecture_mode && <span className="chip bg-info-soft text-blue-800">PC 인강</span>}
+              {timer.screen_share_enabled && <span className="chip bg-info-soft text-blue-800">공유 중</span>}
+            </div>
+
             {timer.phase === 'break' ? (
-              <div className="mt-4 grid grid-cols-2 gap-2">
-                <button type="button" className="btn-blue !py-3" onClick={() => skipBreak(Date.now())}>
+              <div className="mt-5 grid grid-cols-2 gap-3">
+                <button type="button" className="btn-blue !min-h-[56px]" onClick={() => skipBreak(Date.now())}>
                   건너뛰기
                 </button>
-                <button type="button" className="btn-primary !py-3" onClick={handleFinish} data-testid="finish-study">
+                <button type="button" className="btn-primary !min-h-[56px]" onClick={handleFinish} data-testid="finish-study">
                   공부 끝내기
                 </button>
               </div>
             ) : timer.running ? (
-              <div className="mt-4 grid grid-cols-2 gap-2">
+              <div className="mt-5 grid grid-cols-2 gap-3">
                 <button
                   type="button"
-                  className="btn-amber !py-3"
+                  className="btn-ghost !min-h-[56px]"
                   onClick={() => {
                     pauseTimer(Date.now());
                     setNow(Date.now());
@@ -395,15 +395,15 @@ export function ChildStudyPage() {
                 >
                   잠깐 쉬기
                 </button>
-                <button type="button" className="btn-primary !py-3" onClick={handleFinish} data-testid="finish-study">
+                <button type="button" className="btn-primary !min-h-[56px]" onClick={handleFinish} data-testid="finish-study">
                   공부 끝내기
                 </button>
               </div>
             ) : (
-              <div className="mt-4 grid grid-cols-2 gap-2">
+              <div className="mt-5 grid grid-cols-2 gap-3">
                 <button
                   type="button"
-                  className="btn-blue !py-3"
+                  className="btn-blue !min-h-[56px]"
                   onClick={() => {
                     resumeTimer(Date.now());
                     setNow(Date.now());
@@ -412,24 +412,13 @@ export function ChildStudyPage() {
                 >
                   계속하기
                 </button>
-                <button type="button" className="btn-primary !py-3" onClick={handleFinish} data-testid="finish-study">
+                <button type="button" className="btn-primary !min-h-[56px]" onClick={handleFinish} data-testid="finish-study">
                   공부 끝내기
                 </button>
               </div>
             )}
 
-            <div className="mt-3 flex items-center justify-between gap-2 text-[11px] text-muted">
-              <span>끝나면 바로 자동 적립</span>
-              <button
-                type="button"
-                className="shrink-0 font-semibold underline"
-                onClick={() => {
-                  if (window.confirm('타이머를 취소할까요?')) cancelTimer();
-                }}
-              >
-                취소
-              </button>
-            </div>
+            <p className="mt-4 text-center text-[13px] font-medium text-muted">끝나면 바로 자동 적립돼요.</p>
           </>
         )}
       </section>
@@ -443,6 +432,41 @@ export function ChildStudyPage() {
           focusMetricsRef.current = agg;
         }}
       />
+
+      {/* 포인트 + 상한 */}
+      <section className="card card-pad">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="section-title">내 용돈</h2>
+          <span className="text-[13px] font-medium text-muted">끝나면 자동 적립</span>
+        </div>
+        <div className="mt-4">
+          <BalanceThreeTier variant="compact" confirmed={balance.confirmed} pending={balance.pending} />
+        </div>
+        <div className="mt-5 space-y-4">
+          <div>
+            <div className="flex items-baseline justify-between text-[13px] font-semibold text-subink">
+              <span>이번 주 한도</span>
+              <span className="num">
+                {formatWon(usage.weekUsed)} / {formatWon(rules.weekly_cap)}
+              </span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full rounded-full bg-mint" style={{ width: `${weekPct}%` }} />
+            </div>
+          </div>
+          <div>
+            <div className="flex items-baseline justify-between text-[13px] font-semibold text-subink">
+              <span>이번 달 한도</span>
+              <span className="num">
+                {formatWon(usage.monthUsed)} / {formatWon(rules.monthly_cap)}
+              </span>
+            </div>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full rounded-full bg-slate-400" style={{ width: `${monthPct}%` }} />
+            </div>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

@@ -37,38 +37,38 @@ export function SessionCard({ session, allowDeleteProof = false, highlight = fal
 
   return (
     <article
-      className={`card card-pad ${highlight ? 'border-okay/50 ring-2 ring-okay/15' : ''}`}
+      className={`card card-pad ${highlight ? 'border-mint/40 ring-2 ring-mint/10' : ''}`}
       data-testid="session-card"
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-xs text-muted">
+          <div className="text-[14px] font-medium text-muted">
             {formatKoreanDateTime(session.ended_at)} · {formatDuration(session.active_seconds)}
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
-            <span className="chip bg-slate-100 text-subink">{preset.label}</span>
-            {session.lecture_mode && <span className="chip bg-info-soft text-blue-800">PC 인강</span>}
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+            <span className="chip bg-slate-100 px-2.5 py-1 text-[12px] text-subink">{preset.label}</span>
+            {session.lecture_mode && <span className="chip bg-info-soft px-2.5 py-1 text-[12px] text-blue-800">PC 인강</span>}
             <ConfidenceBadge level={session.confidence_level} reason={session.confidence_reason} size="sm" />
-            <span className={`chip ${stateMeta.cls}`}>{stateMeta.label}</span>
+            <span className={`chip px-2.5 py-1 text-[12px] ${stateMeta.cls}`}>{stateMeta.label}</span>
           </div>
         </div>
         <div className="shrink-0 text-right">
-          <div className="num text-xl font-extrabold tracking-tight text-ink">
+          <div className="num text-[22px] font-extrabold leading-none tracking-[-0.02em] text-ink">
             {formatWon(session.credited_amount)}
           </div>
           {session.capped_amount > 0 && (
-            <div className="num text-[11px] font-medium text-warn-dark">
+            <div className="num mt-1.5 text-[13px] font-semibold text-warn-dark">
               상한 초과 {formatWon(session.capped_amount)}
             </div>
           )}
         </div>
       </div>
 
-      <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5">
+      <div className="mt-4 rounded-2xl bg-slate-50 px-4 py-3">
         {proof && !proof.deleted_at ? (
           <div>
             <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0 text-xs text-ink">
+              <div className="min-w-0 text-[14px] font-medium text-ink">
                 <span className="mr-1" aria-hidden="true">
                   {proof.proof_type === 'photo' ? '📷' : '📝'}
                 </span>
@@ -81,7 +81,7 @@ export function SessionCard({ session, allowDeleteProof = false, highlight = fal
               {allowDeleteProof && (
                 <button
                   type="button"
-                  className="shrink-0 text-[11px] font-semibold text-muted underline hover:text-danger"
+                  className="shrink-0 text-[13px] font-semibold text-muted underline hover:text-danger"
                   onClick={handleDeleteProof}
                 >
                   삭제
@@ -92,31 +92,31 @@ export function SessionCard({ session, allowDeleteProof = false, highlight = fal
               <img
                 src={proof.photo_data_url}
                 alt="결과 인증 사진"
-                className="mt-2 max-h-40 rounded-lg border border-line object-contain"
+                className="mt-2 max-h-40 rounded-xl border border-line object-contain"
               />
             )}
-            <div className="num mt-1.5 text-[11px] text-muted">
+            <div className="num mt-1.5 text-[13px] text-muted">
               {isExpired ? '삭제 예정' : `${formatDotDate(proof.expires_at)} 삭제`}
             </div>
           </div>
         ) : proof && proof.deleted_at ? (
-          <div className="text-xs text-muted">인증이 삭제됐어요</div>
+          <div className="text-[14px] font-medium text-muted">인증이 삭제됐어요</div>
         ) : session.screen_verified ? (
-          <div className="text-xs text-ink" data-testid="session-focus-metrics">
+          <div className="text-[14px] font-medium text-ink" data-testid="session-focus-metrics">
             <span className="mr-1" aria-hidden="true">
               📷
             </span>
             {session.focus_metrics ? formatFocusMetrics(session.focus_metrics) : '화면 인증으로 확인'}
           </div>
         ) : session.focus_metrics ? (
-          <div className="text-xs text-warn-dark" data-testid="session-focus-metrics">
+          <div className="text-[14px] font-medium text-warn-dark" data-testid="session-focus-metrics">
             <span className="mr-1" aria-hidden="true">
               📷
             </span>
             {formatFocusMetrics(session.focus_metrics)}
           </div>
         ) : (
-          <div className="text-xs text-warn-dark">결과 인증 없음</div>
+          <div className="text-[14px] font-medium text-warn-dark">결과 인증 없음</div>
         )}
       </div>
     </article>

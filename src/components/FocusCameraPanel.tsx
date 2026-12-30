@@ -11,6 +11,7 @@ import {
   type Pose,
 } from '../lib/focusPose';
 import { PRIVACY_COPY } from '../lib/privacyCopy';
+import { PrivacySheet } from './PrivacySheet';
 
 const MEDIAPIPE_VERSION = '0.10.14';
 const VISION_BUNDLE_URL = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${MEDIAPIPE_VERSION}/vision_bundle.mjs`;
@@ -101,6 +102,7 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onM
   const [calibration, setCalibration] = useState<Pose | null>(null);
   const [warnCount, setWarnCount] = useState(0);
   const [awayCount, setAwayCount] = useState(0);
+  const [privacyOpen, setPrivacyOpen] = useState(false);
 
   const device = useMemo(() => {
     if (typeof navigator === 'undefined') return 'pc' as const;
@@ -352,31 +354,31 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onM
 
   return (
     <section className="card card-pad" data-testid="focus-camera-panel">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="section-title">화면 인증</h2>
-          <p className="mt-0.5 text-[11px] text-muted">{PRIVACY_COPY.cameraSubtitle}</p>
+          <p className="mt-1 text-[13px] font-medium text-muted">{PRIVACY_COPY.cameraSubtitle}</p>
         </div>
         <button
           type="button"
-          className={`shrink-0 !px-3 !py-1.5 !text-xs ${cameraOn ? 'btn-ghost' : 'btn-primary'}`}
+          className={`shrink-0 !min-h-[48px] !px-4 !py-2.5 !text-[14px] ${cameraOn ? 'btn-ghost' : 'btn-primary'}`}
           onClick={toggleCamera}
           disabled={starting && !cameraOn}
           data-testid="camera-toggle"
         >
-          {starting ? '카메라 켜는 중…' : cameraOn ? '웹캠 끄기' : '📷 웹캠 켜기'}
+          {starting ? '카메라 켜는 중…' : cameraOn ? '웹캠 끄기' : '웹캠 켜기'}
         </button>
       </div>
 
       {cameraError && (
-        <p className="mt-2 rounded-xl bg-danger-soft px-3 py-2 text-[11px] font-medium text-danger" data-testid="camera-error">
+        <p className="mt-3 rounded-2xl bg-danger-soft px-4 py-3 text-[14px] font-medium text-danger" data-testid="camera-error">
           {cameraError}
         </p>
       )}
 
       {cameraOn ? (
         <>
-          <div className="relative mt-3 overflow-hidden rounded-2xl bg-slate-900" style={{ aspectRatio: '4 / 3' }}>
+          <div className="relative mt-4 overflow-hidden rounded-2xl bg-slate-900" style={{ aspectRatio: '4 / 3' }}>
             <video
               ref={videoRef}
               className="h-full w-full -scale-x-100 object-cover"
@@ -385,41 +387,46 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onM
               muted
               data-testid="camera-preview"
             />
-            <div className="absolute inset-x-2 top-2 flex flex-wrap items-start justify-between gap-1.5">
+            <div className="absolute inset-x-3 top-3 flex flex-wrap items-start justify-between gap-1.5">
               <span
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold shadow ${verdictTone}`}
+                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-bold shadow ${verdictTone}`}
                 data-testid="focus-verdict"
               >
                 {verdictText}
               </span>
               {lectureMode && (
-                <span className="rounded-full bg-info px-2.5 py-1 text-[11px] font-bold text-white shadow">
+                <span className="rounded-full bg-info px-3 py-1.5 text-[13px] font-bold text-white shadow">
                   PC 인강 모드
                 </span>
               )}
             </div>
           </div>
 
-          <p className="mt-1.5 text-[11px] text-muted" data-testid="camera-privacy-note">
-            {PRIVACY_COPY.cameraOnDeviceLine}
-          </p>
+          <button
+            type="button"
+            className="privacy-link -ml-4 mt-1 text-left"
+            onClick={() => setPrivacyOpen(true)}
+            data-testid="camera-privacy-note"
+          >
+            {PRIVACY_COPY.summaryLine}
+          </button>
 
           {aiState === 'error' && (
-            <p className="mt-2 text-[11px] text-warn-dark">
+            <p className="mt-1 text-[13px] font-medium text-warn-dark">
               AI 모델을 불러오지 못했어요. 타이머는 그대로 쓸 수 있고, 끝나면 확인 대기로 적립돼요.
             </p>
           )}
 
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="num text-[11px] text-muted" data-testid="pose-readout">
+            <div className="num text-[13px] font-medium text-muted" data-testid="pose-readout">
               {pose
                 ? `좌우 ${pose.yaw >= 0 ? '+' : ''}${pose.yaw.toFixed(2)} · 상하 ${pose.pitch.toFixed(2)}`
                 : '얼굴이 잡히면 방향이 표시돼요'}
             </div>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                className="btn-ghost !px-2.5 !py-1 !text-[11px]"
+                className="btn-ghost !min-h-[40px] !px-3 !py-2 !text-[13px]"
                 onClick={handleCalibrate}
                 disabled={!pose}
                 data-testid="calibrate-pose"
@@ -429,7 +436,7 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onM
               {calibration && (
                 <button
                   type="button"
-                  className="btn-soft !px-2.5 !py-1 !text-[11px]"
+                  className="btn-soft !min-h-[40px] !px-3 !py-2 !text-[13px]"
                   onClick={() => setCalibration(null)}
                   data-testid="reset-calibration"
                 >
@@ -440,14 +447,14 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onM
           </div>
 
           {calibration && (
-            <p className="mt-1.5 text-[11px] text-mint-dark" data-testid="calibration-note">
+            <p className="mt-2 text-[13px] font-medium text-mint-dark" data-testid="calibration-note">
               기준 저장됨 · 좌우 {calibration.yaw >= 0 ? '+' : ''}
               {calibration.yaw.toFixed(2)}, 상하 {calibration.pitch.toFixed(2)} 주변을 순공으로 봐요
             </p>
           )}
 
           {sessionActive && (
-            <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+            <div className="mt-3 flex flex-wrap items-center gap-2">
               <span className="chip bg-slate-100 text-subink" data-testid="warn-count">
                 정면 경고 {warnCount}회
               </span>
@@ -461,18 +468,20 @@ export function FocusCameraPanel({ lectureMode, focusRunning, sessionActive, onM
           )}
         </>
       ) : (
-        <div className="mt-2 rounded-xl bg-slate-50 px-3 py-2.5 text-[11px] leading-relaxed text-subink" data-testid="camera-off-guide">
-          <p>
+        <div className="mt-4 rounded-2xl bg-slate-50 px-4 py-4" data-testid="camera-off-guide">
+          <p className="text-[14px] font-medium leading-relaxed text-subink">
             켜 두고 공부한 만큼 화면 인증으로 인정돼요. 꺼 두고 타이머만 써도 돼요.
-            <br />
-            기본은 <b>아래(책)·옆 = 순공</b>, <b>정면 = 경고</b>이고 인강 모드면 정면도 OK예요.
           </p>
-          <p className="mt-1.5 text-muted">{PRIVACY_COPY.cameraOffDeviceLine}</p>
-          <p className="text-muted">{PRIVACY_COPY.cameraOffMicLine}</p>
-          <p className="text-muted">{PRIVACY_COPY.cameraOffSnapshotLine}</p>
-          <p className="text-muted">{PRIVACY_COPY.cameraOffPendingLine}</p>
+          <p className="mt-1.5 text-[13px] font-medium leading-relaxed text-muted">
+            기본은 아래(책)·옆 = 순공, 정면 = 경고예요. PC 인강 모드면 정면도 OK예요.
+          </p>
+          <button type="button" className="privacy-link -ml-4 mt-1.5" onClick={() => setPrivacyOpen(true)}>
+            {PRIVACY_COPY.summaryLine}
+          </button>
         </div>
       )}
+
+      <PrivacySheet open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </section>
   );
 }

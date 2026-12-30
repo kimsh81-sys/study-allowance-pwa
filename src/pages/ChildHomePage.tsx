@@ -3,8 +3,9 @@ import { useAppState } from '../data/mockStore';
 import { AdSlot } from '../components/AdSlot';
 import { BalanceThreeTier } from '../components/BalanceThreeTier';
 import { ConfidenceBadge } from '../components/ConfidenceBadge';
+import { GongbuyongMascot } from '../components/GongbuyongMascot';
 import { RuleHistoryList } from '../components/RuleHistoryList';
-import { computeBalance, describePayoutCycle, getSessionPointState } from '../lib/points';
+import { computeBalance, getSessionPointState } from '../lib/points';
 import { PRIVACY_COPY } from '../lib/privacyCopy';
 import {
   formatDuration,
@@ -26,63 +27,75 @@ export function ChildHomePage() {
   const recent = [...state.sessions].sort((a, b) => b.ended_at.localeCompare(a.ended_at)).slice(0, 3);
 
   return (
-    <div className="space-y-4">
-      <section className="card card-pad">
-        <div className="text-xs font-semibold text-mint-dark">{formatKoreanDate(new Date())}</div>
-        <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight text-ink">
-          {child?.display_name ?? '학생'}님, 안녕하세요!
-        </h1>
-        <p className="num mt-1.5 text-sm text-muted">
-          오늘 {formatDuration(todaySeconds)} · {formatWon(todayCredited)}
-        </p>
-
-        <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-3">
-          <Link to="/child/study" className="btn-primary !py-3 !text-sm">
-            ✏️ 공부 시작하기
-          </Link>
-          <Link to="/child/records" className="btn-ghost !py-3 !text-sm">
-            📒 기록
-          </Link>
-          <Link to="/child/wallet" className="btn-ghost !py-3 !text-sm">
-            💰 용돈
-          </Link>
+    <div className="space-y-5">
+      {/* 오늘의 기록 히어로 */}
+      <section className="rounded-[24px] bg-slate-50 px-6 pb-6 pt-7">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[13px] font-bold text-mint-dark">{formatKoreanDate(new Date())}</p>
+            <h1 className="mt-2 text-[27px] font-extrabold leading-[1.24] tracking-[-0.03em] text-ink">
+              {child?.display_name ?? '학생'}님, 오늘도
+              <br />
+              시작해 볼까요?
+            </h1>
+          </div>
+          <GongbuyongMascot variant="reading" className="h-16 w-16 shrink-0" labelled />
         </div>
+
+        <div className="mt-7 flex items-end justify-between gap-4">
+          <div>
+            <p className="text-[13px] font-semibold text-muted">오늘 집중한 시간</p>
+            <p className="num mt-1.5 text-[40px] font-extrabold leading-none tracking-[-0.03em] text-ink">
+              {formatDuration(todaySeconds)}
+            </p>
+          </div>
+          <div className="shrink-0 text-right">
+            <p className="text-[13px] font-semibold text-muted">오늘 쌓인 용돈</p>
+            <p className="num mt-1.5 text-[22px] font-extrabold leading-none tracking-[-0.02em] text-mint-dark">
+              {formatWon(todayCredited)}
+            </p>
+          </div>
+        </div>
+
+        <Link to="/child/study" className="btn-primary btn-lg mt-7">
+          공부 시작하기
+        </Link>
       </section>
 
+      {/* 내 용돈 */}
       <section className="card card-pad">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="section-title">내 포인트</h2>
-          <span className="text-[11px] text-muted">{describePayoutCycle(state.rules)}</span>
+          <h2 className="section-title">내 용돈</h2>
+          <Link to="/child/wallet" className="text-[14px] font-semibold text-mint-dark">
+            내역 ›
+          </Link>
         </div>
-        <div className="mt-3">
-          <BalanceThreeTier
-            confirmed={balance.confirmed}
-            pending={balance.pending}
-            paidOut={balance.paidOut}
-          />
+        <div className="mt-5">
+          <BalanceThreeTier confirmed={balance.confirmed} pending={balance.pending} paidOut={balance.paidOut} />
         </div>
-        <p className="mt-2 text-[11px] text-muted">{PRIVACY_COPY.childPendingLine}</p>
+        <p className="mt-5 text-[13px] font-medium leading-relaxed text-muted">{PRIVACY_COPY.childPendingLine}</p>
       </section>
 
+      {/* 최근 공부 */}
       <section className="card card-pad">
         <div className="flex items-center justify-between gap-2">
           <h2 className="section-title">최근 공부</h2>
-          <Link to="/child/records" className="text-[11px] font-semibold text-info underline">
-            전체
+          <Link to="/child/records" className="text-[14px] font-semibold text-mint-dark">
+            전체 ›
           </Link>
         </div>
-        <ul className="mt-1 divide-y divide-line">
+        <ul className="mt-2 divide-y divide-line">
           {recent.map((s) => {
             const st = getSessionPointState(state.ledger, s);
             return (
-              <li key={s.id} className="flex items-center justify-between gap-2 py-2.5">
+              <li key={s.id} className="flex items-center justify-between gap-3 py-4">
                 <div className="min-w-0">
-                  <div className="text-xs font-semibold text-ink">
+                  <div className="text-[15px] font-semibold text-ink">
                     {formatKoreanDateTime(s.ended_at)} · {formatDuration(s.active_seconds)}
                   </div>
-                  <div className="mt-1 flex items-center gap-1.5">
+                  <div className="mt-2 flex items-center gap-2">
                     <ConfidenceBadge level={s.confidence_level} reason={s.confidence_reason} size="sm" />
-                    <span className="text-[11px] text-muted">
+                    <span className="text-[13px] font-medium text-muted">
                       {st === 'pending'
                         ? '확인 대기'
                         : st === 'paid_out'
@@ -93,16 +106,19 @@ export function ChildHomePage() {
                     </span>
                   </div>
                 </div>
-                <span className="num shrink-0 text-sm font-bold text-ink">{formatWon(s.credited_amount)}</span>
+                <span className="num shrink-0 text-[17px] font-bold text-ink">{formatWon(s.credited_amount)}</span>
               </li>
             );
           })}
-          {recent.length === 0 && <li className="py-3 text-xs text-muted">아직 기록이 없어요</li>}
+          {recent.length === 0 && (
+            <li className="py-5 text-center text-[14px] font-medium text-muted">아직 기록이 없어요.</li>
+          )}
         </ul>
       </section>
 
+      {/* 규칙 변경 */}
       <section className="card card-pad">
-        <h2 className="section-title">규칙 변경</h2>
+        <h2 className="section-title">최근 바뀐 규칙</h2>
         <div className="mt-2">
           <RuleHistoryList limit={2} />
         </div>

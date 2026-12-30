@@ -8,13 +8,13 @@ import {
   type BottomNavKey,
 } from '../lib/onboarding';
 import type { Role } from '../types/v18';
-import { GongbuyongAvatar } from './GongbuyongMascot';
+import { GongbuyongMascot } from './GongbuyongMascot';
 
 function NavIcon({ name }: { name: BottomNavKey }) {
   const stroke = 'currentColor';
   const common = {
-    width: 22,
-    height: 22,
+    width: 24,
+    height: 24,
     viewBox: '0 0 24 24',
     fill: 'none',
     stroke,
@@ -58,13 +58,13 @@ function NavIcon({ name }: { name: BottomNavKey }) {
 }
 
 function navClass(active: boolean, comingSoon: boolean): string {
-  return `relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/60 ${
-    active ? 'text-mint-dark' : comingSoon ? 'text-muted' : 'text-muted hover:text-subink'
+  return `relative flex min-h-[62px] flex-col items-center justify-center gap-1 py-2 text-[12px] font-semibold leading-none transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${
+    active ? 'text-mint-dark' : comingSoon ? 'text-slate-400' : 'text-muted hover:text-subink'
   }`;
 }
 
 /**
- * 공부용 하단 내비게이션 — 홈 · 공부용 · 운동용(곧 오픈) · 마이
+ * 공부하면 용돈줌 하단 내비게이션 — 홈 · 공부용 · 운동용(곧 오픈) · 마이
  * 기존 라우트(/child/records·wallet, /parent/ledger·rules)는 마이·공부용 아래로 이어진다.
  */
 export function BottomNav({
@@ -87,7 +87,7 @@ export function BottomNav({
         data-testid="bottom-nav"
         className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"
       >
-        <div className={`mx-auto grid ${maxW} grid-cols-4`}>
+        <div className={`mx-auto grid ${maxW} grid-cols-4 px-2`}>
           {items.map((item) => {
             const active = isBottomNavActive(item, location.pathname, role);
             if (item.comingSoon || !item.href) {
@@ -100,13 +100,13 @@ export function BottomNav({
                   data-testid={`nav-${item.key}`}
                   aria-haspopup="dialog"
                 >
+                  {item.badge && (
+                    <span className="absolute right-3 top-1.5 whitespace-nowrap rounded-full bg-slate-100 px-1.5 py-[3px] text-[9px] font-bold leading-none text-muted">
+                      {item.badge}
+                    </span>
+                  )}
                   <span className="relative flex items-center justify-center">
                     <NavIcon name={item.key} />
-                    {item.badge && (
-                      <span className="absolute -right-8 -top-1.5 whitespace-nowrap rounded-full bg-warn px-1.5 py-[2px] text-[9px] font-bold leading-none text-white">
-                        {item.badge}
-                      </span>
-                    )}
                   </span>
                   {item.label}
                 </button>
@@ -125,7 +125,7 @@ export function BottomNav({
                 <span className="relative flex items-center justify-center">
                   <NavIcon name={item.key} />
                   {count > 0 && (
-                    <span className="num absolute -right-4 -top-1.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold leading-none text-white">
+                    <span className="num absolute -right-4 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold leading-none text-white">
                       {count > 9 ? '9+' : count}
                     </span>
                   )}
@@ -138,25 +138,30 @@ export function BottomNav({
       </nav>
 
       {sheetOpen && (
-        <div className="fixed inset-0 z-40 flex items-end justify-center" role="dialog" aria-modal="true" aria-labelledby="exercise-coming-soon-title">
-          <button
-            type="button"
-            aria-label="닫기"
-            className="absolute inset-0 bg-ink/40"
-            onClick={() => setSheetOpen(false)}
-          />
+        <div
+          className="fixed inset-0 z-40 flex items-end justify-center"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="exercise-coming-soon-title"
+        >
+          <button type="button" aria-label="닫기" className="absolute inset-0 bg-ink/40" onClick={() => setSheetOpen(false)} />
           <div
             data-testid="exercise-coming-soon"
-            className="relative w-full max-w-md rounded-t-3xl border border-line bg-white px-6 pb-8 pt-6 shadow-card"
+            className="relative w-full max-w-md rounded-t-[28px] border border-line bg-white px-6 pb-8 pt-7 shadow-card"
           >
-            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-mint-soft">
-              <GongbuyongAvatar className="h-12 w-12" />
+            <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-mint-pale">
+              <GongbuyongMascot variant="goal" className="h-14 w-14" />
             </div>
-            <h2 id="exercise-coming-soon-title" className="mt-3 text-center text-lg font-extrabold tracking-tight text-ink">
+            <h2
+              id="exercise-coming-soon-title"
+              className="mt-4 text-center text-[22px] font-extrabold tracking-[-0.02em] text-ink"
+            >
               {EXERCISE_COMING_SOON.title}
             </h2>
-            <p className="mt-2 text-center text-sm leading-relaxed text-subink">{EXERCISE_COMING_SOON.body}</p>
-            <button type="button" className="btn-primary mt-5 w-full !py-3" onClick={() => setSheetOpen(false)}>
+            <p className="mt-2 text-center text-[15px] font-medium leading-relaxed text-muted">
+              {EXERCISE_COMING_SOON.body}
+            </p>
+            <button type="button" className="btn-primary btn-lg mt-6" onClick={() => setSheetOpen(false)}>
               {EXERCISE_COMING_SOON.confirm}
             </button>
           </div>

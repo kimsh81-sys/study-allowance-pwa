@@ -13,14 +13,16 @@ export function ParentMyPage() {
   const parent = state.members.find((m) => m.role === 'parent');
 
   return (
-    <div className="space-y-4">
-      <section className="card card-pad flex items-center gap-4">
-        <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-mint-soft text-2xl">👩🏻</span>
+    <div className="space-y-5">
+      <section className="flex items-center gap-4 px-1 pt-1">
+        <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-mint-soft text-[26px]">
+          👩🏻
+        </span>
         <div className="min-w-0">
-          <h1 className="truncate text-xl font-extrabold tracking-tight text-ink">
+          <h1 className="truncate text-[24px] font-extrabold tracking-[-0.02em] text-ink">
             {parent?.display_name ?? '부모님'}님
           </h1>
-          <p className="mt-0.5 text-xs text-muted">{state.family.name} · 부모님</p>
+          <p className="mt-1 text-[14px] font-medium text-muted">{state.family.name} · 부모님</p>
         </div>
       </section>
 
@@ -30,16 +32,16 @@ export function ParentMyPage() {
             <li key={item.to}>
               <Link
                 to={item.to}
-                className="flex min-h-[60px] items-center gap-3 px-4 py-3.5 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/60"
+                className="flex min-h-[68px] items-center gap-3.5 px-5 py-4 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
               >
-                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-mint-pale text-lg">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-mint-pale text-[19px]">
                   {item.icon}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-bold text-ink">{item.label}</span>
-                  <span className="block text-[11px] text-muted">{item.desc}</span>
+                  <span className="block text-[16px] font-bold text-ink">{item.label}</span>
+                  <span className="mt-0.5 block text-[13px] font-medium text-muted">{item.desc}</span>
                 </span>
-                <span aria-hidden="true" className="text-muted">
+                <span aria-hidden="true" className="text-[20px] text-slate-400">
                   ›
                 </span>
               </Link>
@@ -48,7 +50,7 @@ export function ParentMyPage() {
         </ul>
       </section>
 
-      <p className="px-2 text-center text-[11px] text-muted">부모 화면은 PIN 재인증으로 보호돼요</p>
+      <p className="text-center text-[13px] font-medium text-muted">부모 화면은 PIN 재인증으로 보호돼요.</p>
     </div>
   );
 }

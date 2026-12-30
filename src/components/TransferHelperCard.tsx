@@ -93,37 +93,40 @@ export function TransferHelperCard({
   };
 
   return (
-    <div className="rounded-2xl border border-okay/25 bg-okay-soft/30 p-4" data-testid="transfer-helper">
-      <div className="flex items-start justify-between gap-2">
+    <div className="rounded-[24px] border border-mint-line bg-mint-pale px-5 py-5 sm:px-6" data-testid="transfer-helper">
+      <div className="flex items-start justify-between gap-3">
         <div>
-          <div className="text-[11px] font-bold text-okay-dark">{periodLabel}</div>
-          <div className="num mt-0.5 text-3xl font-extrabold tracking-tight text-ink">
+          <div className="text-[14px] font-bold text-mint-dark">{periodLabel}</div>
+          <div className="num mt-1.5 text-[34px] font-extrabold leading-none tracking-[-0.03em] text-ink">
             {formatWon(amount)}
           </div>
-          <div className="text-xs text-muted">세션 {sessionCount}개</div>
+          <div className="mt-2 text-[13px] font-medium text-muted">세션 {sessionCount}개 · 직접 송금</div>
         </div>
-        <span className="chip bg-okay-soft text-okay-dark">직접 송금</span>
       </div>
 
-      <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-line bg-white/90 px-3 py-2.5">
+      <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl bg-white px-4 py-3">
         <div className="min-w-0">
-          <div className="text-[11px] text-muted">받는 분</div>
-          <div className="truncate text-sm font-semibold text-ink">
+          <div className="text-[12px] font-semibold text-muted">받는 분</div>
+          <div className="mt-0.5 truncate text-[15px] font-semibold text-ink">
             {bank} <span className="num">{accountNumber}</span>
           </div>
         </div>
-        <button type="button" className="btn-ghost shrink-0 !px-2.5 !py-1.5 !text-xs" onClick={handleCopyAccount}>
+        <button
+          type="button"
+          className="btn-ghost !min-h-[44px] shrink-0 !px-4 !py-2 !text-[14px]"
+          onClick={handleCopyAccount}
+        >
           {copied === 'account' ? '복사됨 ✓' : '계좌 복사'}
         </button>
       </div>
 
-      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
-        <button type="button" className="btn-ghost !text-xs" onClick={handleCopyAmount}>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <button type="button" className="btn-ghost !min-h-[52px]" onClick={handleCopyAmount}>
           {copied === 'amount' ? '복사됨 ✓' : '금액 복사'}
         </button>
         <a
           href={deepLink}
-          className="btn-blue !text-xs"
+          className="btn-blue !min-h-[52px]"
           onClick={(e) => {
             if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
               e.preventDefault();
@@ -133,9 +136,14 @@ export function TransferHelperCard({
         >
           토스로 보내기
         </a>
+      </div>
+
+      {error && <p className="mt-3 text-[14px] font-semibold text-danger">{error}</p>}
+
+      {!confirming && (
         <button
           type="button"
-          className="btn-primary !text-xs"
+          className="btn-primary btn-lg mt-3"
           onClick={() => {
             setError(null);
             setConfirming(true);
@@ -144,28 +152,26 @@ export function TransferHelperCard({
         >
           송금 완료 체크
         </button>
-      </div>
-
-      {error && <p className="mt-2 text-xs font-medium text-danger">{error}</p>}
+      )}
 
       {confirming && (
-        <div className="mt-3 rounded-xl border border-line bg-white p-3">
-          <p className="text-sm font-bold text-ink">보냈어요?</p>
-          <p className="num mt-1 text-[11px] text-muted">{formatWon(amount)} · 자녀 화면에 표시돼요</p>
+        <div className="mt-3 rounded-2xl bg-white p-5">
+          <p className="text-[17px] font-extrabold tracking-[-0.02em] text-ink">보냈어요?</p>
+          <p className="num mt-1 text-[14px] font-medium text-muted">{formatWon(amount)} · 자녀 화면에 표시돼요</p>
           <input
             id="transfer-ref"
             aria-label="송금 메모"
-            className="input mt-2"
+            className="input mt-3"
             placeholder="메모 (선택) 예: 토스"
             value={transferRef}
             maxLength={30}
             onChange={(e) => setTransferRef(e.target.value)}
           />
-          <div className="mt-2 grid grid-cols-2 gap-2">
-            <button type="button" className="btn-soft !text-xs" onClick={() => setConfirming(false)}>
+          <div className="mt-3 grid grid-cols-2 gap-3">
+            <button type="button" className="btn-soft !min-h-[48px]" onClick={() => setConfirming(false)}>
               취소
             </button>
-            <button type="button" className="btn-primary !text-xs" onClick={handleConfirm} data-testid="confirm-sent-button">
+            <button type="button" className="btn-primary !min-h-[48px]" onClick={handleConfirm} data-testid="confirm-sent-button">
               네, 보냈어요
             </button>
           </div>

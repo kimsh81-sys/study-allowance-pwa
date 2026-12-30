@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { enterRole } from '../data/mockStore';
 import { dataBackend, supabase } from '../lib/supabaseClient';
 import { GongbuyongAvatar, GongbuyongMascot } from '../components/GongbuyongMascot';
+import { PrivacySheet } from '../components/PrivacySheet';
 import { RoleAvatar } from '../components/RoleAvatar';
 import {
   LANGUAGE_OPTIONS,
@@ -24,7 +25,7 @@ const SPLASH_MS = 1700;
 
 function BackIcon() {
   return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <path d="M15 5 8 12l7 7" />
     </svg>
   );
@@ -70,10 +71,8 @@ const PROVIDER_CLASS: Record<SocialProvider['id'], string> = {
 };
 
 /**
- * 공부용 시작 흐름 — 스플래시 → 간편 로그인 → 역할 선택 → 온보딩 카드(자녀 3장 / 부모 4장) → 홈 진입.
+ * 공부하면 용돈줌 시작 흐름 — 스플래시 → 간편 로그인 → 역할 선택 → 온보딩 카드 → 홈 진입.
  * 완료 여부는 localStorage(onboarding.ts)에 남겨 재방문 사용자는 기존 시작 화면(StartPage)으로 이어진다.
- * Supabase Auth 가 설정된 배포에서는 Google·카카오 버튼이 OAuth 로 연결되고,
- * 체험 모드(또는 네이버)에서는 기존 mock/초대 흐름으로 이어진다.
  */
 export function WelcomeFlowPage() {
   const navigate = useNavigate();
@@ -81,6 +80,7 @@ export function WelcomeFlowPage() {
   const [role, setRole] = useState<Role | null>(null);
   const [cardIndex, setCardIndex] = useState(0);
   const [language, setLanguage] = useState<AppLanguage>('ko');
+  const [privacyOpen, setPrivacyOpen] = useState(false);
   const touchStartX = useRef<number | null>(null);
 
   // 스플래시 자동 전환 (탭하면 바로 넘어감)
@@ -152,28 +152,21 @@ export function WelcomeFlowPage() {
   if (stage === 'splash') {
     return (
       <div className="min-h-[100dvh] bg-canvas" data-testid="splash">
-        <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col items-center px-6 pb-10 pt-16 text-center">
-          <h1 className="text-[40px] font-extrabold leading-[1.15] tracking-tight text-ink">
-            공부하면
-            <br />
-            용돈줌
-          </h1>
-          <div className="mt-2 flex flex-1 items-center justify-center">
-            <GongbuyongMascot variant="reading" className="h-64 w-64 sm:h-72 sm:w-72" labelled />
+        <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-6 pb-8 pt-14">
+          <div className="flex flex-1 flex-col items-center justify-center text-center">
+            <GongbuyongMascot variant="reading" className="h-60 w-60 sm:h-72 sm:w-72" labelled />
+            <p className="mt-8 text-[15px] font-bold tracking-[-0.01em] text-mint-dark">공부하면 용돈줌</p>
+            <h1 className="hero-title mt-3 text-[32px]">
+              집중한 만큼,
+              <br />
+              바로 용돈으로
+            </h1>
+            <p className="mt-4 text-[15px] font-medium leading-relaxed text-muted">
+              책상 앞 집중 시간만 자동으로 쌓여요.
+            </p>
           </div>
-          <div className="relative text-3xl font-extrabold tracking-tight text-ink">
-            공부용
-            <span aria-hidden="true" className="absolute -right-5 -top-2 text-mint">
-              ✦
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setStage('login')}
-            className="mt-5 rounded-full px-3 py-1.5 text-[11px] font-semibold text-muted hover:text-subink focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/60"
-            aria-label="공부하면 용돈줌 시작 화면 넘기기"
-          >
-            탭해서 시작
+          <button type="button" className="btn-primary btn-lg" onClick={() => setStage('login')}>
+            시작하기
           </button>
         </div>
       </div>
@@ -184,7 +177,7 @@ export function WelcomeFlowPage() {
   if (stage === 'login') {
     return (
       <div className="min-h-[100dvh] bg-canvas">
-        <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-6 pb-10 pt-5">
+        <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-6 pb-8 pt-5">
           <div className="flex justify-end">
             <div className="relative inline-flex items-center">
               <select
@@ -196,7 +189,7 @@ export function WelcomeFlowPage() {
                   writeOnboardingState({ language: next });
                 }}
                 data-testid="language-select"
-                className="appearance-none rounded-full border border-line bg-white py-1.5 pl-3 pr-7 text-xs font-semibold text-subink shadow-card focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/60"
+                className="appearance-none rounded-full border border-line bg-white py-2 pl-4 pr-8 text-[13px] font-semibold text-subink focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
               >
                 {LANGUAGE_OPTIONS.map((opt) => (
                   <option key={opt.value} value={opt.value} disabled={!opt.available}>
@@ -204,51 +197,63 @@ export function WelcomeFlowPage() {
                   </option>
                 ))}
               </select>
-              <span aria-hidden="true" className="pointer-events-none absolute right-2.5 text-[9px] text-muted">
+              <span aria-hidden="true" className="pointer-events-none absolute right-3 text-[10px] text-muted">
                 ▼
               </span>
             </div>
           </div>
 
-          <div className="mt-10 flex flex-col items-center text-center">
+          <div className="flex flex-1 flex-col items-center justify-center text-center">
             <div className="flex h-24 w-24 items-center justify-center rounded-full bg-mint-soft">
               <GongbuyongAvatar className="h-20 w-20" />
             </div>
-            <h1 className="mt-5 text-2xl font-extrabold leading-snug tracking-tight text-ink">
-              공부하면 용돈 받는,
+            <h1 className="hero-title mt-7">
+              집중한 만큼,
               <br />
-              <span className="text-okay">공부용!</span>
+              바로 용돈으로
             </h1>
-            <p className="mt-2 text-sm text-subink">간편하게 시작해요</p>
+            <p className="mt-4 text-[15px] font-medium leading-relaxed text-muted">
+              책상 앞 집중 시간만 자동으로 쌓여요.
+            </p>
           </div>
 
-          <div className="mt-auto w-full space-y-2.5 pt-10">
-            {SOCIAL_PROVIDERS.map((provider) => (
-              <button
-                key={provider.id}
-                type="button"
-                onClick={() => void handleProvider(provider)}
-                className={`flex min-h-[52px] w-full items-center justify-center gap-2.5 rounded-2xl px-4 py-3.5 text-sm font-bold shadow-card transition active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/60 ${PROVIDER_CLASS[provider.id]}`}
-                data-testid={`social-${provider.id}`}
-              >
-                <ProviderMark id={provider.id} />
-                {provider.label}
-              </button>
-            ))}
-            <p className="pt-2 text-center">
+          <div className="w-full pt-8">
+            <p className="mb-4 text-center text-[15px] font-bold text-ink">간편하게 시작하기</p>
+            <div className="space-y-3">
+              {SOCIAL_PROVIDERS.map((provider) => (
+                <button
+                  key={provider.id}
+                  type="button"
+                  onClick={() => void handleProvider(provider)}
+                  className={`flex min-h-[56px] w-full items-center justify-center gap-3 rounded-2xl px-5 py-3.5 text-[16px] font-bold transition active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${PROVIDER_CLASS[provider.id]}`}
+                  data-testid={`social-${provider.id}`}
+                >
+                  <ProviderMark id={provider.id} />
+                  {provider.label}
+                </button>
+              ))}
+            </div>
+
+            <p className="mt-5 text-center">
               <Link
                 to="/start/account"
-                className="text-xs font-medium text-subink underline decoration-line underline-offset-4 hover:text-ink"
+                className="inline-block px-4 py-2 text-[14px] font-semibold text-subink underline decoration-slate-300 underline-offset-4 hover:text-ink"
                 data-testid="existing-account-link"
               >
                 이미 계정이 있어요? 로그인
               </Link>
             </p>
             {dataBackend === 'mock' && (
-              <p className="text-center text-[11px] text-muted">체험 모드에서는 바로 역할 선택으로 이어져요</p>
+              <p className="mt-1 text-center text-[13px] font-medium text-muted">체험 모드에서는 바로 역할 선택으로 이어져요</p>
             )}
+            <div className="mt-4 text-center">
+              <button type="button" className="privacy-link" onClick={() => setPrivacyOpen(true)} data-testid="privacy-summary-button">
+                {PRIVACY_COPY.summaryLine}
+              </button>
+            </div>
           </div>
         </div>
+        <PrivacySheet open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
       </div>
     );
   }
@@ -257,12 +262,12 @@ export function WelcomeFlowPage() {
   if (stage === 'role') {
     return (
       <div className="min-h-[100dvh] bg-canvas">
-        <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-5 pb-8 pt-5">
+        <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-6 pb-8 pt-4">
           <div>
             <button
               type="button"
               onClick={() => setStage('login')}
-              className="-ml-1 flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-slate-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/60"
+              className="-ml-2 flex h-11 w-11 items-center justify-center rounded-full text-ink hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
               aria-label="뒤로"
               data-testid="role-back"
             >
@@ -270,12 +275,15 @@ export function WelcomeFlowPage() {
             </button>
           </div>
 
-          <header className="mt-3 text-center">
-            <h1 className="text-[22px] font-extrabold tracking-tight text-ink">어떤 역할로 시작할까요?</h1>
-            <p className="mt-1.5 text-sm text-subink">나에게 맞는 역할을 선택해 주세요</p>
+          <header className="mt-5">
+            <h1 className="hero-title text-[28px]">
+              어떤 역할로
+              <br />
+              시작할까요?
+            </h1>
           </header>
 
-          <div className="mt-7 space-y-3" role="radiogroup" aria-label="역할 선택">
+          <div className="mt-8 space-y-4" role="radiogroup" aria-label="역할 선택">
             {ROLE_OPTIONS.map((opt) => {
               const selected = role === opt.role;
               return (
@@ -286,18 +294,18 @@ export function WelcomeFlowPage() {
                   aria-checked={selected}
                   onClick={() => setRole(opt.role)}
                   data-testid={`role-card-${opt.role}`}
-                  className={`relative flex min-h-[148px] w-full flex-col items-center justify-center gap-1 rounded-3xl border-2 px-5 py-6 text-center transition focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/60 ${
+                  className={`relative flex min-h-[168px] w-full flex-col items-center justify-center gap-1 rounded-[24px] border-2 px-6 py-7 text-center transition focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${
                     selected
-                      ? 'border-okay bg-mint-pale shadow-mint ring-4 ring-mint/15'
+                      ? 'border-mint bg-mint-pale shadow-mint'
                       : 'border-line bg-white shadow-card hover:border-mint-line'
                   }`}
                 >
-                  <RoleAvatar role={opt.role} className="h-16 w-16" />
-                  <span className="mt-2 text-base font-extrabold text-ink">{opt.title}</span>
-                  <span className="text-xs text-muted">{opt.desc}</span>
+                  <RoleAvatar role={opt.role} className="h-20 w-20" />
+                  <span className="mt-3 text-[19px] font-extrabold tracking-[-0.02em] text-ink">{opt.title}</span>
+                  <span className="mt-1 text-[14px] font-medium text-muted">{opt.desc}</span>
                   {selected && (
-                    <span className="absolute right-4 top-4 flex h-6 w-6 items-center justify-center rounded-full bg-okay text-white">
-                      <CheckIcon className="h-3.5 w-3.5" />
+                    <span className="absolute right-5 top-5 flex h-7 w-7 items-center justify-center rounded-full bg-mint text-white">
+                      <CheckIcon className="h-4 w-4" />
                     </span>
                   )}
                 </button>
@@ -308,7 +316,7 @@ export function WelcomeFlowPage() {
           <div className="mt-auto pt-8">
             <button
               type="button"
-              className="btn-primary min-h-[52px] w-full !py-3.5 !text-base"
+              className="btn-primary btn-lg"
               disabled={!role}
               onClick={handleRoleNext}
               data-testid="role-next"
@@ -325,10 +333,16 @@ export function WelcomeFlowPage() {
   if (!currentCard) return null;
 
   const isLast = cardIndex === cards.length - 1;
+  const privacyNote =
+    currentCard.id === 'child-3'
+      ? PRIVACY_COPY.onboardingChildNote
+      : currentCard.id === 'parent-4'
+        ? PRIVACY_COPY.onboardingParentNote
+        : null;
 
   return (
     <div className="min-h-[100dvh] bg-canvas">
-      <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-5 pb-8 pt-5">
+      <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-6 pb-8 pt-5">
         <div className="flex items-center justify-between">
           <span className="chip bg-mint-soft text-mint-dark">
             <GongbuyongAvatar className="h-4 w-4" />
@@ -337,7 +351,7 @@ export function WelcomeFlowPage() {
           <button
             type="button"
             onClick={finish}
-            className="rounded-full px-3 py-1.5 text-xs font-semibold text-muted hover:text-subink focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/60"
+            className="rounded-full px-3 py-2 text-[14px] font-semibold text-muted hover:text-subink focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
             data-testid="onboarding-skip"
           >
             건너뛰기
@@ -345,7 +359,7 @@ export function WelcomeFlowPage() {
         </div>
 
         <div
-          className="flex flex-1 flex-col items-center justify-center py-6 text-center"
+          className="flex flex-1 flex-col items-center justify-center py-8 text-center"
           onTouchStart={(e) => {
             touchStartX.current = e.touches[0]?.clientX ?? null;
           }}
@@ -367,30 +381,28 @@ export function WelcomeFlowPage() {
           aria-label={`${cardIndex + 1} / ${cards.length}`}
           data-testid="onboarding-card"
         >
-          <div
-            key={currentCard.id}
-            className="flex flex-col items-center"
-            data-testid={`onboarding-${currentCard.id}`}
-          >
-            <div className="flex h-56 w-56 items-center justify-center rounded-full bg-mint-pale sm:h-64 sm:w-64">
+          <div key={currentCard.id} className="flex flex-col items-center" data-testid={`onboarding-${currentCard.id}`}>
+            <div className="flex h-60 w-60 items-center justify-center rounded-full bg-mint-pale sm:h-72 sm:w-72">
               <GongbuyongMascot variant={currentCard.mascot} className="h-48 w-48 sm:h-56 sm:w-56" labelled />
             </div>
-            <h1 className="mt-6 text-[22px] font-extrabold leading-snug tracking-tight text-ink">{currentCard.title}</h1>
-            <p className="mt-2 max-w-[17rem] text-sm leading-relaxed text-subink">{currentCard.body}</p>
-            {currentCard.id === 'child-3' && (
-              <p className="mt-2 max-w-[17rem] text-[11px] leading-relaxed text-muted" data-testid="onboarding-privacy-note">
-                {PRIVACY_COPY.onboardingChildNote}
-              </p>
-            )}
-            {currentCard.id === 'parent-4' && (
-              <p className="mt-2 max-w-[17rem] text-[11px] leading-relaxed text-muted" data-testid="onboarding-privacy-note">
-                {PRIVACY_COPY.onboardingParentNote}
-              </p>
+            <h1 className="mt-9 max-w-[19rem] text-[26px] font-extrabold leading-[1.25] tracking-[-0.03em] text-ink">
+              {currentCard.title}
+            </h1>
+            <p className="mt-3 max-w-[18rem] text-[15px] font-medium leading-relaxed text-muted">{currentCard.body}</p>
+            {privacyNote && (
+              <button
+                type="button"
+                onClick={() => setPrivacyOpen(true)}
+                className="mt-4 max-w-[18rem] text-[13px] font-medium leading-relaxed text-muted underline decoration-slate-300 underline-offset-4"
+                data-testid="onboarding-privacy-note"
+              >
+                {privacyNote}
+              </button>
             )}
           </div>
         </div>
 
-        <div className="flex items-center justify-center gap-1.5" role="tablist" aria-label="온보딩 카드 위치">
+        <div className="flex items-center justify-center gap-2" role="tablist" aria-label="온보딩 카드 위치">
           {cards.map((card, i) => (
             <button
               key={card.id}
@@ -399,23 +411,19 @@ export function WelcomeFlowPage() {
               aria-selected={i === cardIndex}
               aria-label={`${i + 1}번째 카드`}
               onClick={() => setCardIndex(i)}
-              className={`h-1.5 rounded-full transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/60 ${
-                i === cardIndex ? 'w-5 bg-okay' : 'w-1.5 bg-line'
+              className={`h-2 rounded-full transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${
+                i === cardIndex ? 'w-6 bg-mint' : 'w-2 bg-slate-200'
               }`}
               data-testid={`onboarding-dot-${i}`}
             />
           ))}
         </div>
 
-        <button
-          type="button"
-          className="btn-primary mt-5 min-h-[52px] w-full !py-3.5 !text-base"
-          onClick={goNextCard}
-          data-testid="onboarding-next"
-        >
+        <button type="button" className="btn-primary btn-lg mt-6" onClick={goNextCard} data-testid="onboarding-next">
           {isLast ? '시작하기' : '다음'}
         </button>
       </div>
+      <PrivacySheet open={privacyOpen} onClose={() => setPrivacyOpen(false)} />
     </div>
   );
 }

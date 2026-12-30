@@ -31,34 +31,31 @@ export function ChildWalletPage() {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
+      <section>
+        <h1 className="hero-title text-[28px]">내 용돈</h1>
+        <p className="mt-2 text-[15px] font-medium text-muted">{describePayoutCycle(state.rules)} · 쌓인 만큼 받아요.</p>
+      </section>
+
       <section className="card card-pad">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-xl font-extrabold tracking-tight text-ink">내 용돈</h1>
-          <span className="text-[11px] text-muted">{describePayoutCycle(state.rules)}</span>
-        </div>
-        <div className="mt-3">
-          <BalanceThreeTier
-            confirmed={balance.confirmed}
-            pending={balance.pending}
-            paidOut={balance.paidOut}
-          />
-        </div>
+        <BalanceThreeTier confirmed={balance.confirmed} pending={balance.pending} paidOut={balance.paidOut} />
       </section>
 
       <section className="card card-pad">
         <h2 className="section-title">보낼 용돈</h2>
         {buckets.length === 0 ? (
-          <p className="mt-2 text-xs text-muted">아직 보낼 용돈이 없어요</p>
+          <p className="mt-4 text-[14px] font-medium text-muted">아직 보낼 용돈이 없어요.</p>
         ) : (
-          <ul className="mt-2 space-y-2">
+          <ul className="mt-3 space-y-3">
             {buckets.map((b) => (
-              <li key={b.key} className="flex items-center justify-between gap-2 rounded-xl border border-line px-3 py-2.5">
+              <li key={b.key} className="flex items-center justify-between gap-3 rounded-2xl bg-slate-50 px-4 py-4">
                 <div>
-                  <div className="text-xs font-semibold text-ink">{b.period_label}</div>
-                  <div className="text-[11px] text-muted">세션 {b.sessions.length}개</div>
+                  <div className="text-[15px] font-bold text-ink">{b.period_label}</div>
+                  <div className="mt-0.5 text-[13px] font-medium text-muted">세션 {b.sessions.length}개</div>
                 </div>
-                <span className="num text-lg font-extrabold text-okay-dark">{formatWon(b.amount)}</span>
+                <span className="num text-[22px] font-extrabold tracking-[-0.02em] text-mint-dark">
+                  {formatWon(b.amount)}
+                </span>
               </li>
             ))}
           </ul>
@@ -68,19 +65,19 @@ export function ChildWalletPage() {
       <section className="card card-pad">
         <h2 className="section-title">받은 용돈</h2>
         {payouts.length === 0 ? (
-          <p className="mt-2 text-xs text-muted">아직 받은 용돈이 없어요</p>
+          <p className="mt-4 text-[14px] font-medium text-muted">아직 받은 용돈이 없어요.</p>
         ) : (
-          <ul className="mt-1 divide-y divide-line">
+          <ul className="mt-2 divide-y divide-line">
             {payouts.map((p) => (
-              <li key={p.id} className="flex items-center justify-between gap-2 py-2.5">
+              <li key={p.id} className="flex items-center justify-between gap-3 py-4">
                 <div>
-                  <div className="text-xs font-semibold text-ink">{p.period_label}</div>
-                  <div className="text-[11px] text-muted">
+                  <div className="text-[15px] font-semibold text-ink">{p.period_label}</div>
+                  <div className="mt-1 text-[13px] font-medium text-muted">
                     {p.marked_sent_at ? formatKoreanDateTime(p.marked_sent_at) : '대기'}
                     {p.transfer_ref ? ` · ${p.transfer_ref}` : ''}
                   </div>
                 </div>
-                <span className="num text-sm font-bold text-ink">{formatWon(p.amount)}</span>
+                <span className="num text-[17px] font-bold text-ink">{formatWon(p.amount)}</span>
               </li>
             ))}
           </ul>
@@ -90,26 +87,26 @@ export function ChildWalletPage() {
       <section className="card card-pad">
         <div className="flex items-center justify-between gap-2">
           <h2 className="section-title">포인트 원장</h2>
-          <span className="chip bg-slate-100 text-subink">수정 불가</span>
+          <span className="text-[13px] font-semibold text-muted">수정 불가</span>
         </div>
-        <ul className="mt-1 divide-y divide-line">
+        <ul className="mt-2 divide-y divide-line">
           {ledger.map((e) => {
             const meta = BUCKET_LABELS[e.bucket];
             return (
-              <li key={e.id} className="flex items-start justify-between gap-2 py-2">
+              <li key={e.id} className="flex items-start justify-between gap-3 py-3.5">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs font-semibold text-ink">{ENTRY_LABELS[e.entry_type]}</span>
-                    <span className={`chip !px-2 !py-0.5 !text-[10px] ${meta.cls}`}>{meta.label}</span>
+                    <span className="text-[15px] font-semibold text-ink">{ENTRY_LABELS[e.entry_type]}</span>
+                    <span className={`chip px-2.5 py-1 text-[12px] ${meta.cls}`}>{meta.label}</span>
                   </div>
-                  <div className="mt-0.5 text-[11px] text-muted">
+                  <div className="mt-1 text-[13px] font-medium text-muted">
                     {formatKoreanDateTime(e.created_at)}
                     {e.memo ? ` · ${e.memo}` : ''}
                   </div>
                 </div>
                 <span
-                  className={`num shrink-0 text-sm font-bold ${
-                    e.amount > 0 ? 'text-okay-dark' : e.amount < 0 ? 'text-danger' : 'text-muted'
+                  className={`num shrink-0 text-[16px] font-bold ${
+                    e.amount > 0 ? 'text-mint-dark' : e.amount < 0 ? 'text-danger' : 'text-muted'
                   }`}
                 >
                   {formatSignedWon(e.amount)}

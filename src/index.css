@@ -2,59 +2,61 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ── 공부용 디자인 토큰 ─────────────────────────────────────
-   tailwind.config.js 의 색상은 모두 rgb(var(--c-*)) 기반이다.
-   라이트 팔레트는 기존 값 그대로(1px도 바뀌지 않게), 다크는 따뜻한 차콜. */
+/* ── 공부하면 용돈줌 디자인 토큰 (v1.9) ─────────────────────────
+   White + Slate + Deep Teal(#0D9488) 파운데이션.
+   tailwind.config.js 색상은 rgb(var(--c-*)) 기반이며,
+   prefers-color-scheme: dark 에서 딥 차콜-슬레이트로 전환된다. */
 :root {
   color-scheme: light dark;
 
-  /* 라이트 — 따뜻한 크림 아이보리 + 민트 그린 + 다크 브라운 타이포 */
-  --c-canvas: 250 247 242; /* #FAF7F2 */
-  --c-ink: 63 50 38; /* #3F3226 */
-  --c-subink: 110 94 78; /* #6E5E4E */
-  --c-muted: 156 140 122; /* #9C8C7A */
-  --c-line: 236 226 212; /* #ECE2D4 */
+  /* 라이트 — 순백 캔버스 + 쿨 슬레이트 서피스 + 딥 틸 */
+  --c-canvas: 255 255 255; /* #FFFFFF */
+  --c-ink: 17 24 39; /* #111827 charcoal ink */
+  --c-subink: 51 65 85; /* #334155 */
+  --c-muted: 100 116 139; /* #64748B slate-500 */
+  --c-line: 229 233 238; /* #E5E9EE hairline */
 
-  --c-slate-50: 251 248 243; /* #FBF8F3 */
-  --c-slate-100: 245 239 230; /* #F5EFE6 */
-  --c-slate-200: 236 227 215; /* #ECE3D7 */
-  --c-slate-300: 220 208 192; /* #DCD0C0 */
-  --c-slate-400: 185 169 150; /* #B9A996 */
-  --c-slate-500: 156 140 122; /* #9C8C7A */
-  --c-slate-600: 125 108 91; /* #7D6C5B */
-  --c-slate-700: 94 79 64; /* #5E4F40 */
-  --c-slate-800: 67 54 43; /* #43362B */
-  --c-slate-900: 44 34 25; /* #2C2219 */
+  --c-slate-50: 244 246 248; /* #F4F6F8 surface */
+  --c-slate-100: 238 241 245; /* #EEF1F5 */
+  --c-slate-200: 229 233 238; /* #E5E9EE */
+  --c-slate-300: 203 213 225; /* #CBD5E1 */
+  --c-slate-400: 148 163 184; /* #94A3B8 */
+  --c-slate-500: 100 116 139; /* #64748B */
+  --c-slate-600: 71 85 105; /* #475569 */
+  --c-slate-700: 51 65 85; /* #334155 */
+  --c-slate-800: 30 41 59; /* #1E293B */
+  --c-slate-900: 15 23 42; /* #0F172A */
 
-  --c-mint: 69 181 166; /* #45B5A6 */
-  --c-mint-soft: 227 244 239; /* #E3F4EF */
-  --c-mint-pale: 241 250 247; /* #F1FAF7 */
-  --c-mint-dark: 44 139 126; /* #2C8B7E */
-  --c-mint-line: 191 229 220; /* #BFE5DC */
+  /* 브랜드 딥 틸 */
+  --c-mint: 13 148 136; /* #0D9488 teal-600 */
+  --c-mint-soft: 204 251 241; /* #CCFBF1 teal-100 */
+  --c-mint-pale: 240 253 250; /* #F0FDFA teal-50 */
+  --c-mint-dark: 15 118 110; /* #0F766E teal-700 */
+  --c-mint-line: 153 246 228; /* #99F6E4 teal-200 */
 
-  --c-okay: 69 181 166; /* #45B5A6 */
-  --c-okay-soft: 227 244 239; /* #E3F4EF */
-  --c-okay-dark: 44 139 126; /* #2C8B7E */
+  --c-okay: 13 148 136; /* #0D9488 */
+  --c-okay-soft: 204 251 241; /* #CCFBF1 */
+  --c-okay-dark: 15 118 110; /* #0F766E */
 
-  --c-warn: 217 139 43; /* #D98B2B */
-  --c-warn-soft: 252 239 217; /* #FCEFD9 */
-  --c-warn-dark: 154 99 23; /* #9A6317 */
+  --c-warn: 217 119 6; /* #D97706 */
+  --c-warn-soft: 254 243 199; /* #FEF3C7 */
+  --c-warn-dark: 180 83 9; /* #B45309 */
 
-  --c-danger: 217 83 79; /* #D9534F */
-  --c-danger-soft: 251 229 227; /* #FBE5E3 */
+  --c-danger: 220 38 38; /* #DC2626 */
+  --c-danger-soft: 254 226 226; /* #FEE2E2 */
 
-  --c-info: 78 134 198; /* #4E86C6 */
-  --c-info-soft: 232 240 250; /* #E8F0FA */
+  --c-info: 37 99 235; /* #2563EB */
+  --c-info-soft: 219 234 254; /* #DBEAFE */
 
-  --c-blue-700: 62 110 159; /* #3E6E9F */
-  --c-blue-800: 47 88 127; /* #2F587F */
+  --c-blue-700: 29 78 216; /* #1D4ED8 */
+  --c-blue-800: 30 64 175; /* #1E40AF */
 
-  /* 버튼 표면 — 라이트에서는 기존 흰색/슬레이트 그대로, 다크에서는 따뜻한 차콜 */
-  --c-card: 255 255 255; /* 카드·bg-white 버튼 표면 (라이트 #FFFFFF / 다크 #272320) */
-  --c-ghost: 255 255 255; /* btn-ghost (라이트 #FFFFFF / 다크 #2E2925) */
-  --c-ghost-hover: 251 248 243; /* hover:bg-slate-50 (라이트 #FBF8F3 / 다크 #38322D) */
-  --c-soft: 245 239 230; /* btn-soft (라이트 slate-100 #F5EFE6 / 다크 #2E2925) */
-  --c-soft-hover: 236 227 215; /* hover:bg-slate-200 (라이트 #ECE3D7 / 다크 #3A332E) */
+  /* 버튼·입력 표면 (라이트 #FFFFFF / 다크 딥 슬레이트) */
+  --c-card: 255 255 255;
+  --c-ghost: 255 255 255;
+  --c-ghost-hover: 244 246 248;
+  --c-soft: 244 246 248;
+  --c-soft-hover: 229 233 238;
 }
 
 @layer base {
@@ -63,28 +65,30 @@
     -webkit-tap-highlight-color: transparent;
   }
   body {
-    @apply bg-canvas text-ink font-sans;
+    @apply bg-canvas text-ink font-sans antialiased;
     min-height: 100vh;
     min-height: 100dvh;
+    word-break: keep-all;
+    overflow-wrap: break-word;
   }
   button {
     touch-action: manipulation;
   }
   ::selection {
-    background: #BFE5DC;
-    color: #2C2219;
+    background: #ccfbf1;
+    color: #0f172a;
   }
 }
 
 @layer components {
   .card {
-    @apply rounded-2xl bg-white border border-line shadow-card;
+    @apply rounded-[24px] bg-white border border-line shadow-card;
   }
   .card-pad {
-    @apply p-4 sm:p-5;
+    @apply p-5 sm:p-6;
   }
   .btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-2xl px-4 py-2.5 text-sm font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/60;
+    @apply inline-flex min-h-[48px] items-center justify-center gap-2 rounded-2xl px-5 py-3 text-[15px] font-bold leading-none transition active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50;
   }
   .btn-primary {
     @apply btn bg-okay text-white hover:bg-okay-dark active:bg-okay-dark shadow-mint;
@@ -99,22 +103,31 @@
     @apply btn bg-danger text-white hover:bg-red-700;
   }
   .btn-ghost {
-    @apply btn bg-white border border-line text-subink hover:bg-slate-50;
+    @apply btn bg-white border border-line text-ink hover:bg-slate-50;
   }
   .btn-soft {
-    @apply btn bg-slate-100 text-subink hover:bg-slate-200;
+    @apply btn bg-slate-50 text-subink hover:bg-slate-100;
+  }
+  .btn-lg {
+    @apply min-h-[56px] w-full px-6 text-[16px];
   }
   .chip {
-    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold;
+    @apply inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[13px] font-semibold leading-none;
   }
   .input {
-    @apply w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm text-ink placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-mint/40 focus:border-mint;
+    @apply w-full rounded-2xl border border-line bg-white px-4 py-3.5 text-[16px] font-medium text-ink placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-mint/30 focus:border-mint;
   }
   .label {
-    @apply block text-xs font-semibold text-subink mb-1.5;
+    @apply block text-[13px] font-semibold text-subink mb-2;
   }
   .section-title {
-    @apply text-base font-bold text-ink tracking-tight;
+    @apply text-[19px] font-bold leading-snug tracking-[-0.02em] text-ink;
+  }
+  .hero-title {
+    @apply text-[30px] font-extrabold leading-[1.22] tracking-[-0.03em] text-ink;
+  }
+  .privacy-link {
+    @apply inline-flex items-center justify-center gap-1 rounded-full px-4 py-2 text-[13px] font-medium text-muted underline decoration-slate-300 underline-offset-4 hover:text-subink focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50;
   }
   .num {
     font-variant-numeric: tabular-nums;
@@ -132,170 +145,164 @@
   }
 }
 
-/* ── 🌙 진짜 다크모드 — 따뜻한 차콜 팔레트 (순검정 금지) ─────────────
-   폰의 강제 다크(색 반전)에 기대지 않고, prefers-color-scheme: dark 에서
-   직접 색을 바꾼다. 공룡 마스코트 SVG 는 color-scheme: light only 로 고정. */
+/* ── 🌙 다크모드 — 딥 차콜-슬레이트 (순검정 금지) ─────────────────
+   폰의 강제 다크(색 반전)에 기대지 않고 prefers-color-scheme: dark 에서
+   직접 색을 바꾼다. */
 @media (prefers-color-scheme: dark) {
   :root {
-    --c-canvas: 28 25 23; /* #1C1917 warm stone */
-    --c-ink: 245 240 232; /* #F5F0E8 */
-    --c-subink: 199 189 176; /* #C7BDB0 */
-    --c-muted: 158 147 134; /* #9E9386 */
-    --c-line: 58 51 46; /* #3A332E */
+    --c-canvas: 15 20 25; /* #0F1419 */
+    --c-ink: 241 245 249; /* #F1F5F9 */
+    --c-subink: 203 213 225; /* #CBD5E1 */
+    --c-muted: 148 163 184; /* #94A3B8 */
+    --c-line: 41 53 66; /* #293542 */
 
-    --c-slate-50: 34 30 27; /* #221E1B */
-    --c-slate-100: 46 41 37; /* #2E2925 */
-    --c-slate-200: 58 51 46; /* #3A332E */
-    --c-slate-300: 74 66 59; /* #4A423B */
-    --c-slate-400: 138 126 114; /* #8A7E72 */
-    --c-slate-500: 158 147 134; /* #9E9386 */
-    --c-slate-600: 199 189 176; /* #C7BDB0 */
-    --c-slate-700: 220 210 197; /* #DCD2C5 */
-    --c-slate-800: 234 226 214; /* #EAE2D6 */
-    --c-slate-900: 16 14 13; /* #100E0D — 카메라 화면 뒷배경 */
+    --c-slate-50: 21 28 36; /* #151C24 */
+    --c-slate-100: 30 40 51; /* #1E2833 */
+    --c-slate-200: 41 53 66; /* #293542 */
+    --c-slate-300: 58 74 90; /* #3A4A5A */
+    --c-slate-400: 100 116 139; /* #64748B */
+    --c-slate-500: 148 163 184; /* #94A3B8 */
+    --c-slate-600: 203 213 225; /* #CBD5E1 */
+    --c-slate-700: 226 232 240; /* #E2E8F0 */
+    --c-slate-800: 241 245 249; /* #F1F5F9 */
+    --c-slate-900: 11 16 21; /* #0B1015 — 카메라 화면 뒷배경 */
 
-    /* 민트 포인트는 다크에서도 선명하고 따뜻하게 */
-    --c-mint: 87 191 176; /* #57BFB0 */
-    --c-mint-soft: 31 50 46; /* #1F322E */
-    --c-mint-pale: 24 42 39; /* #182A27 */
-    --c-mint-dark: 127 211 197; /* #7FD3C5 */
-    --c-mint-line: 47 90 83; /* #2F5A53 */
+    --c-mint: 45 212 191; /* #2DD4BF */
+    --c-mint-soft: 17 54 52; /* #113634 */
+    --c-mint-pale: 14 42 41; /* #0E2A29 */
+    --c-mint-dark: 94 234 212; /* #5EEAD4 */
+    --c-mint-line: 22 78 74; /* #164E4A */
 
-    --c-okay: 69 181 166; /* #45B5A6 */
-    --c-okay-soft: 31 50 46; /* #1F322E */
-    --c-okay-dark: 53 156 142; /* #359C8E — 호버 배경용 */
+    --c-okay: 20 184 166; /* #14B8A6 */
+    --c-okay-soft: 17 54 52; /* #113634 */
+    --c-okay-dark: 94 234 212; /* #5EEAD4 */
 
-    --c-warn: 217 139 43; /* #D98B2B */
-    --c-warn-soft: 58 44 26; /* #3A2C1A */
-    --c-warn-dark: 179 116 32; /* #B37420 */
+    --c-warn: 245 158 11; /* #F59E0B */
+    --c-warn-soft: 60 42 12; /* #3C2A0C */
+    --c-warn-dark: 252 211 77; /* #FCD34D */
 
-    --c-danger: 217 83 79; /* #D9534F */
-    --c-danger-soft: 58 34 31; /* #3A221F */
+    --c-danger: 220 38 38; /* #DC2626 */
+    --c-danger-soft: 58 26 26; /* #3A1A1A */
 
-    --c-info: 78 134 198; /* #4E86C6 */
-    --c-info-soft: 30 42 56; /* #1E2A38 */
+    --c-info: 59 130 246; /* #3B82F6 */
+    --c-info-soft: 23 37 64; /* #172540 */
 
-    --c-blue-700: 52 94 134; /* #345E86 */
-    --c-blue-800: 168 200 238; /* #A8C8EE — 어두운 info-soft 위 글씨 */
+    --c-blue-700: 37 99 235; /* #2563EB */
+    --c-blue-800: 147 197 253; /* #93C5FD */
 
-    /* 버튼 표면 (따뜻한 차콜) */
-    --c-card: 39 35 32; /* #272320 */
-    --c-ghost: 46 41 37; /* #2E2925 */
-    --c-ghost-hover: 56 50 46; /* #38322D */
-    --c-soft: 46 41 37; /* #2E2925 */
-    --c-soft-hover: 58 51 46; /* #3A332E */
+    --c-card: 25 33 42; /* #19212A */
+    --c-ghost: 30 40 51; /* #1E2833 */
+    --c-ghost-hover: 41 53 66; /* #293542 */
+    --c-soft: 30 40 51; /* #1E2833 */
+    --c-soft-hover: 41 53 66; /* #293542 */
   }
 
-  /* 표면: 카드(.card), bg-white 계열, 반투명 헤더/탭바 */
   .card {
-    background-color: #272320;
-    border-color: #3A332E;
+    background-color: #19212a;
+    border-color: #293542;
   }
-  /* <button class="card"> / <button class="bg-white"> 도 같은 따뜻한 차콜 표면으로
-     (일부 브라우저가 button 기본 배경(ButtonFace)을 덧데지 않도록 명시) */
   button.card,
   button.bg-white {
-    background-color: #272320;
-    border-color: #3A332E;
+    background-color: #19212a;
+    border-color: #293542;
   }
   .bg-white {
-    background-color: #272320;
+    background-color: #19212a;
   }
   .bg-white\/95 {
-    background-color: rgb(39 35 32 / 0.95);
+    background-color: rgb(25 33 42 / 0.95);
   }
   .bg-white\/90 {
-    background-color: rgb(39 35 32 / 0.9);
+    background-color: rgb(25 33 42 / 0.9);
   }
   .bg-white\/80 {
-    background-color: rgb(39 35 32 / 0.8);
+    background-color: rgb(25 33 42 / 0.8);
   }
   .bg-white\/70 {
-    background-color: rgb(39 35 32 / 0.7);
+    background-color: rgb(25 33 42 / 0.7);
   }
   /* 토글 손잡이·소셜 로고 원은 흰색 유지 */
   .bg-white.switch-knob {
-    background-color: #F5F0E8;
+    background-color: #f8fafc;
   }
   .bg-white.provider-mark {
-    background-color: #FFFFFF;
+    background-color: #ffffff;
   }
 
-  /* 버튼·입력창 */
   .btn-primary {
-    background-color: #45B5A6;
+    background-color: #0d9488;
   }
   .btn-primary:hover,
   .btn-primary:active {
-    background-color: #38A493;
+    background-color: #0f766e;
   }
   .btn-ghost {
-    background-color: #2E2925;
-    border-color: #443C36;
-    color: #F5F0E8;
+    background-color: #1e2833;
+    border-color: #33414f;
+    color: #f1f5f9;
   }
   .btn-ghost:hover {
-    background-color: #38322D;
+    background-color: #293542;
   }
   .btn-soft {
-    background-color: #2E2925;
-    color: #F5F0E8;
+    background-color: #1e2833;
+    color: #e2e8f0;
   }
   .btn-soft:hover {
-    background-color: #3A332E;
+    background-color: #293542;
   }
   .input {
-    background-color: #2E2925;
-    border-color: #443C36;
-    color: #F5F0E8;
+    background-color: #151c24;
+    border-color: #33414f;
+    color: #f1f5f9;
   }
 
-  /* 어두운 소프트 배경 위 글씨 — 밝은 톤으로 */
-  .text-okay-dark {
-    color: #7FD3C5;
+  /* 어두운 소프트 배경 위 글씨 — 밝은 틸 톤으로 */
+  .text-okay-dark,
+  .text-mint-dark {
+    color: #5eead4;
   }
   .text-warn-dark {
-    color: #F3B968;
+    color: #fcd34d;
   }
   .text-danger {
-    color: #F08A85;
+    color: #f87171;
   }
   .text-info {
-    color: #8AB8F0;
+    color: #93c5fd;
   }
 
   /* bg-ink: 활성 필터 칩은 밝은 칩으로 뒤집고, 반투명 오버레이는 어둡게 */
   .bg-ink {
-    background-color: #F5F0E8;
+    background-color: #f1f5f9;
   }
   .bg-ink.text-white {
-    color: #1C1917;
+    color: #0f1419;
   }
   .bg-ink\/75 {
-    background-color: rgb(12 10 9 / 0.75);
+    background-color: rgb(5 8 11 / 0.78);
   }
   .bg-ink\/60 {
-    background-color: rgb(12 10 9 / 0.6);
+    background-color: rgb(5 8 11 / 0.6);
   }
   .bg-ink\/50 {
-    background-color: rgb(12 10 9 / 0.5);
+    background-color: rgb(5 8 11 / 0.55);
   }
   .bg-ink\/40 {
-    background-color: rgb(12 10 9 / 0.4);
+    background-color: rgb(5 8 11 / 0.45);
   }
 
   /* 공룡 마스코트(PNG <img>): 다크에서는 은은한 드롭섀도만 */
   .gb-mascot-img {
-    filter: drop-shadow(0 6px 14px rgb(0 0 0 / 0.35));
+    filter: drop-shadow(0 8px 18px rgb(0 0 0 / 0.35));
   }
 }
 
 /* ── 🩹 삼성 인터넷 강제 다크(스마트 다크모드) 대응: 버튼 표면은 그라디언트로 칠한다 ──
    삼성 인터넷의 '웹페이지 자동 다크'가 켜져 있으면 prefers-color-scheme 이 light 로 보고되어
    이 파일의 다크 테마(@media)가 아예 적용되지 않고, 브라우저가 '라이트 테마'를 자체 색 변환으로 어둡게 만든다.
-   (실측: 갤럭시 삼성 인터넷 — 흰 카드 #1F1F1F, 크림 배경 #201D18 로 어두워졌는데 버튼만 #4A4A4A 회색)
-   이 변환에서 <button>/<select> 의 background-color 는 명도 0.15~0.29 밴드로 고정되어 흰 버튼이 칙칙한 회색으로 뜨지만,
-   그라디언트(background-image)로 칠한 배경은 0.02~0.12 밴드로 변환되어 다른 표면과 같은 어두운 톤으로 통일된다.
+   이 변환에서 <button>/<select> 의 background-color 는 회색 밴드로 고정되지만,
+   그라디언트(background-image)로 칠한 배경은 다른 표면과 같은 어두운 톤으로 통일된다.
    일반 브라우저(라이트·다크 모두)에서는 같은 색을 그라디언트로 칠한 것뿐이라 화면이 달라지지 않는다.
    ※ 진한 강조 버튼(btn-primary/btn-blue/btn-amber, bg-okay/info/warn)은 강제 다크에서도 고유 색이 살아남으므로 그대로 둔다. */
 button.card,
@@ -334,11 +341,16 @@ button.bg-info-soft\/60 {
 button.bg-mint-pale {
   background-image: linear-gradient(rgb(var(--c-mint-pale)), rgb(var(--c-mint-pale)));
 }
+button.bg-mint-soft {
+  background-image: linear-gradient(rgb(var(--c-mint-soft)), rgb(var(--c-mint-soft)));
+}
 button.bg-slate-50 {
   background-image: linear-gradient(rgb(var(--c-slate-50)), rgb(var(--c-slate-50)));
+  background-color: rgb(var(--c-slate-50));
 }
 button.bg-slate-100 {
   background-image: linear-gradient(rgb(var(--c-slate-100)), rgb(var(--c-slate-100)));
+  background-color: rgb(var(--c-slate-100));
 }
 button.bg-slate-100[class~='hover:bg-slate-200']:hover {
   background-image: linear-gradient(rgb(var(--c-slate-200)), rgb(var(--c-slate-200)));

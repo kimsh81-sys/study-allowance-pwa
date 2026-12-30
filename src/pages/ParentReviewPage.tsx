@@ -7,7 +7,6 @@ import {
   markPayoutSentAction,
   useAppState,
 } from '../data/mockStore';
-import { BalanceThreeTier } from '../components/BalanceThreeTier';
 import { ConfidenceBadge } from '../components/ConfidenceBadge';
 import { TransferHelperCard } from '../components/TransferHelperCard';
 import { computeBalance, getTimerPreset } from '../lib/points';
@@ -51,21 +50,21 @@ function ReviewCard({ session }: { session: StudySession }) {
     <article className="card card-pad" data-testid="review-card">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-xs text-muted">
+          <div className="text-[14px] font-medium text-muted">
             {formatKoreanDateTime(session.ended_at)} · {formatDuration(session.active_seconds)} · {preset.label}
             {session.lecture_mode ? ' · PC 인강' : ''}
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-1.5">
+          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             <ConfidenceBadge level={session.confidence_level} reason={session.confidence_reason} size="sm" />
-            <span className="chip bg-info-soft text-blue-800">확인 대기</span>
+            <span className="chip bg-info-soft px-2.5 py-1 text-[12px] text-blue-800">확인 대기</span>
           </div>
         </div>
-        <div className="num shrink-0 text-right text-xl font-extrabold text-ink">
+        <div className="num shrink-0 text-right text-[22px] font-extrabold leading-none tracking-[-0.02em] text-ink">
           {formatWon(session.credited_amount)}
         </div>
       </div>
 
-      <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2.5 text-xs">
+      <div className="mt-4 rounded-2xl bg-slate-50 px-4 py-3 text-[14px] font-medium">
         {proof && !proof.deleted_at ? (
           <div className="text-ink">
             <span className="mr-1">{proof.proof_type === 'photo' ? '📷' : '📝'}</span>
@@ -92,16 +91,16 @@ function ReviewCard({ session }: { session: StudySession }) {
         )}
       </div>
 
-      {done && <p className="mt-2 rounded-xl bg-okay-soft px-3 py-2 text-xs font-medium text-okay-dark">{done}</p>}
-      {error && <p className="mt-2 rounded-xl bg-danger-soft px-3 py-2 text-xs font-medium text-danger">{error}</p>}
+      {done && <p className="mt-3 rounded-2xl bg-okay-soft px-4 py-3 text-[14px] font-semibold text-okay-dark">{done}</p>}
+      {error && <p className="mt-3 rounded-2xl bg-danger-soft px-4 py-3 text-[14px] font-semibold text-danger">{error}</p>}
 
       {!done && pendingNet > 0 && (
-        <div className="mt-3">
+        <div className="mt-4">
           {mode !== 'deduct' ? (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
-                className="btn-primary !text-xs"
+                className="btn-primary !min-h-[52px]"
                 onClick={() => run(() => approveSessionAction(session.id), '승인했어요')}
                 data-testid="approve-session"
               >
@@ -109,7 +108,7 @@ function ReviewCard({ session }: { session: StudySession }) {
               </button>
               <button
                 type="button"
-                className="btn-ghost !text-xs"
+                className="btn-ghost !min-h-[52px]"
                 onClick={() => {
                   setMode('deduct');
                   setDeductAmount(0);
@@ -121,7 +120,7 @@ function ReviewCard({ session }: { session: StudySession }) {
               </button>
             </div>
           ) : (
-            <div className="rounded-xl border border-line bg-slate-50 p-3">
+            <div className="rounded-2xl bg-slate-50 p-4">
               <label className="label" htmlFor={`deduct-${session.id}`}>
                 차감 금액 (최대 {formatWon(maxDeduct)})
               </label>
@@ -136,7 +135,7 @@ function ReviewCard({ session }: { session: StudySession }) {
                 placeholder="0"
                 onChange={(e) => setDeductAmount(Math.max(0, Math.min(maxDeduct, Number(e.target.value) || 0)))}
               />
-              <label className="label mt-2" htmlFor={`deduct-memo-${session.id}`}>
+              <label className="label mt-3" htmlFor={`deduct-memo-${session.id}`}>
                 사유
               </label>
               <input
@@ -147,13 +146,13 @@ function ReviewCard({ session }: { session: StudySession }) {
                 value={memo}
                 onChange={(e) => setMemo(e.target.value)}
               />
-              <div className="mt-2 grid grid-cols-2 gap-2">
-                <button type="button" className="btn-soft !text-xs" onClick={() => setMode('idle')}>
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                <button type="button" className="btn-soft !min-h-[48px]" onClick={() => setMode('idle')}>
                   취소
                 </button>
                 <button
                   type="button"
-                  className="btn-amber !text-xs"
+                  className="btn-amber !min-h-[48px]"
                   disabled={deductAmount <= 0}
                   onClick={() =>
                     run(
@@ -206,58 +205,72 @@ export function ParentReviewPage() {
   };
 
   return (
-    <div className="space-y-4">
-      <section className="card card-pad">
-        <div className="flex flex-wrap items-start justify-between gap-2">
+    <div className="space-y-5">
+      <section>
+        <div className="flex items-end justify-between gap-3">
           <div>
-            <h1 className="text-xl font-extrabold tracking-tight text-ink">송금 대기</h1>
-            <p className="num mt-0.5 text-xs text-muted">
-              확인 필요 {reviewSessions.length} · 묶음 {buckets.length}
-            </p>
+            <p className="text-[13px] font-bold text-mint-dark">부모님 홈</p>
+            <h1 className="hero-title mt-1.5 text-[28px]">송금 대기</h1>
           </div>
-          <Link to="/parent/rules" className="btn-ghost !px-3 !py-1.5 !text-[11px]">
-            송금 주기
+          <Link
+            to="/parent/rules"
+            className="shrink-0 rounded-xl border border-line px-3.5 py-2.5 text-[14px] font-semibold text-subink hover:bg-slate-50"
+          >
+            규칙 설정
           </Link>
         </div>
-
-        <div className="mt-3">
-          <BalanceThreeTier variant="compact" confirmed={balance.confirmed} pending={balance.pending} />
-        </div>
-        <p className="mt-2 text-[11px] leading-relaxed text-muted">{PRIVACY_COPY.aggregateShort}</p>
-
-        <div className="mt-3 rounded-2xl bg-okay-soft/60 px-4 py-3.5">
-          <div className="text-[11px] font-semibold text-okay-dark">보낼 금액</div>
-          <div className="num mt-0.5 text-3xl font-extrabold tracking-tight text-ink">
-            {formatWon(totalToSend)}
-          </div>
-          <div className="mt-1 text-[11px] text-subink">직접 송금 후 체크</div>
-        </div>
-
-        {sentNotice && (
-          <p className="mt-2 rounded-xl bg-okay-soft px-3 py-2 text-xs font-semibold text-okay-dark">{sentNotice}</p>
-        )}
-        {sendError && <p className="mt-2 rounded-xl bg-danger-soft px-3 py-2 text-xs font-semibold text-danger">{sendError}</p>}
       </section>
 
-      <section className="space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="section-title">확인 필요</h2>
-          <span className="num text-[11px] text-muted">{reviewSessions.length}건</span>
+      <section className="card card-pad">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-[14px] font-semibold text-muted">지금까지 확정된 용돈</span>
+          <span className="num text-[13px] font-medium text-muted">
+            확인 필요 {reviewSessions.length} · 묶음 {buckets.length}
+          </span>
         </div>
-        <p className="px-1 text-[11px] leading-relaxed text-muted" data-testid="parent-pending-note">
+        <div className="num mt-2 text-[40px] font-extrabold leading-none tracking-[-0.03em] text-ink">
+          {formatWon(balance.confirmed)}
+        </div>
+        <div className="mt-5 flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-4">
+          <span className="text-[14px] font-semibold text-muted">확인 대기</span>
+          <span className="num text-[22px] font-extrabold leading-none tracking-[-0.02em] text-subink">
+            {formatWon(balance.pending)}
+          </span>
+        </div>
+        <p className="mt-4 text-[13px] font-medium leading-relaxed text-muted">{PRIVACY_COPY.aggregateShort}</p>
+      </section>
+
+      <section className="rounded-[24px] bg-mint-pale px-6 py-6">
+        <div className="text-[14px] font-semibold text-mint-dark">이번에 보낼 금액</div>
+        <div className="num mt-2 text-[40px] font-extrabold leading-none tracking-[-0.03em] text-ink">
+          {formatWon(totalToSend)}
+        </div>
+        <div className="mt-2 text-[14px] font-medium text-muted">직접 송금한 뒤 체크해 주세요.</div>
+        {sentNotice && (
+          <p className="mt-4 rounded-2xl bg-white px-4 py-3 text-[14px] font-semibold text-mint-dark">{sentNotice}</p>
+        )}
+        {sendError && <p className="mt-4 rounded-2xl bg-white px-4 py-3 text-[14px] font-semibold text-danger">{sendError}</p>}
+      </section>
+
+      <section className="space-y-4">
+        <div className="flex items-center justify-between gap-2 px-1">
+          <h2 className="section-title">확인 필요</h2>
+          <span className="num text-[14px] font-semibold text-muted">{reviewSessions.length}건</span>
+        </div>
+        <p className="px-1 text-[14px] font-medium leading-relaxed text-muted" data-testid="parent-pending-note">
           {PRIVACY_COPY.parentPendingNote}
         </p>
         {reviewSessions.length === 0 ? (
-          <div className="card card-pad text-center text-xs text-muted">확인할 세션이 없어요</div>
+          <div className="card card-pad py-10 text-center text-[14px] font-medium text-muted">확인할 세션이 없어요.</div>
         ) : (
           reviewSessions.map((s) => <ReviewCard key={s.id} session={s} />)
         )}
       </section>
 
-      <section className="space-y-3">
-        <h2 className="section-title">송금 묶음</h2>
+      <section className="space-y-4">
+        <h2 className="section-title px-1">송금 묶음</h2>
         {buckets.length === 0 ? (
-          <div className="card card-pad text-center text-xs text-muted">보낼 금액이 없어요</div>
+          <div className="card card-pad py-10 text-center text-[14px] font-medium text-muted">보낼 금액이 없어요.</div>
         ) : (
           buckets.map((b) => (
             <TransferHelperCard
@@ -278,17 +291,17 @@ export function ParentReviewPage() {
       {sentHistory.length > 0 && (
         <section className="card card-pad">
           <h2 className="section-title">최근 송금</h2>
-          <ul className="mt-1 divide-y divide-line">
+          <ul className="mt-2 divide-y divide-line">
             {sentHistory.map((p) => (
-              <li key={p.id} className="flex items-center justify-between gap-2 py-2.5">
+              <li key={p.id} className="flex items-center justify-between gap-3 py-4">
                 <div>
-                  <div className="text-xs font-semibold text-ink">{p.period_label}</div>
-                  <div className="text-[11px] text-muted">
+                  <div className="text-[15px] font-semibold text-ink">{p.period_label}</div>
+                  <div className="mt-1 text-[13px] font-medium text-muted">
                     {p.marked_sent_at ? formatKoreanDateTime(p.marked_sent_at) : '-'}
                     {p.transfer_ref ? ` · ${p.transfer_ref}` : ''}
                   </div>
                 </div>
-                <span className="num text-sm font-bold text-ink">{formatWon(p.amount)}</span>
+                <span className="num text-[17px] font-bold text-ink">{formatWon(p.amount)}</span>
               </li>
             ))}
           </ul>

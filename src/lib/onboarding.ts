@@ -18,24 +18,24 @@ export interface OnboardingCard {
   mascot: GongbuyongMascotVariant;
 }
 
-/** 자녀 온보딩 3장 — 간결·당당한 톤 */
+/** 자녀 온보딩 3장 — 담백하고 자신감 있는 톤 */
 export const CHILD_ONBOARDING_CARDS: OnboardingCard[] = [
   {
     id: 'child-1',
-    title: '매번 용돈 사정해야 할까요?',
-    body: '당당하게 공부하고 직접 받아요!',
+    title: '공부한 만큼, 직접 벌어요',
+    body: '용돈을 달라고 하지 말고, 집중해서 받아요.',
     mascot: 'trophy',
   },
   {
     id: 'child-2',
-    title: '주별·월별 목표를 세워요!',
-    body: '계획 있게 공부하고, 초과 달성 보너스도!',
+    title: '목표를 세우면 보너스까지',
+    body: '주별·월별 목표를 세우고, 넘기면 보너스가 쌓여요.',
     mascot: 'goal',
   },
   {
     id: 'child-3',
-    title: 'AI로 순공% 확인!',
-    body: '문제집도 인강도 OK · 절전 모드 · 화면 인증만으로 자동 적립!',
+    title: '집중한 시간만 인정해요',
+    body: '딴짓은 빼고, 책상 앞 집중 시간만 차곡차곡 적립돼요.',
     mascot: 'ai',
   },
 ];
@@ -44,26 +44,26 @@ export const CHILD_ONBOARDING_CARDS: OnboardingCard[] = [
 export const PARENT_ONBOARDING_CARDS: OnboardingCard[] = [
   {
     id: 'parent-1',
-    title: '용돈, 그냥 주고 계셨나요?',
-    body: '노력해서 받는 용돈이 돈의 가치를 알려줘요.',
+    title: '용돈, 그냥 주지 마세요',
+    body: '스스로 벌어 쓰는 습관이 돈의 가치를 알려줘요.',
     mascot: 'piggy',
   },
   {
     id: 'parent-2',
-    title: '목표 설정부터 특별 포상까지!',
-    body: '앱 이탈은 자동 감지! 세뱃돈·칭찬 포상도 한 번에 기록해요.',
+    title: '기준은 부모님이 정해요',
+    body: '시간당 단가와 주·월 한도, 지급 주기를 직접 정해요.',
     mascot: 'goal',
   },
   {
     id: 'parent-3',
-    title: '돈을 앱에 맡기지 않아요!',
-    body: '공부 기록만 투명하게 쌓고, 용돈은 부모님이 확인 후 직접 보내세요.',
+    title: '돈은 앱에 맡기지 않아요',
+    body: '기록만 쌓고, 용돈은 부모님이 확인 후 직접 보내요.',
     mascot: 'shield',
   },
   {
     id: 'parent-4',
-    title: 'AI가 순공%를 확인해요!',
-    body: '아이의 한 시간을 5초 만에 확인하고, 클릭 한 번으로 승인해요.',
+    title: '집중 기록, 한눈에 확인',
+    body: '공부 결과를 보고, 한 번에 승인하거나 조정해요.',
     mascot: 'ai',
   },
 ];
@@ -98,11 +98,12 @@ export function collectOnboardingCopy(): string[] {
   return [
     '공부하면 용돈줌',
     '공부용',
-    '공부하면 용돈 받는, 공부용!',
-    '간편하게 시작해요',
+    '집중한 만큼, 바로 용돈으로',
+    '책상 앞 집중 시간만 자동으로 쌓여요.',
+    '간편하게 시작하기',
+    '시작하기',
     '이미 계정이 있어요? 로그인',
     '어떤 역할로 시작할까요?',
-    '나에게 맞는 역할을 선택해 주세요',
     ...ROLE_OPTIONS.flatMap((r) => [r.title, r.desc]),
     ...SOCIAL_PROVIDERS.map((p) => p.label),
     ...cards.flatMap((c) => [c.title, c.body]),
@@ -118,8 +119,8 @@ export interface RoleOption {
 }
 
 export const ROLE_OPTIONS: RoleOption[] = [
-  { role: 'parent', title: '용돈을 줄 부모님', desc: '자녀의 공부 습관을 관리하고 용돈을 줘요' },
-  { role: 'child', title: '용돈을 받을 학생', desc: '공부 목표를 달성하고 용돈을 받아요' },
+  { role: 'parent', title: '용돈을 줄 부모님', desc: '기준을 정하고, 확인 후 직접 보내요' },
+  { role: 'child', title: '용돈을 받을 학생', desc: '집중한 만큼 용돈을 받아요' },
 ];
 
 export type SocialProviderId = 'google' | 'naver' | 'kakao';
