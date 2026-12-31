@@ -9,6 +9,7 @@ import {
 import { AdSlot } from '../components/AdSlot';
 import { PrivacySheet } from '../components/PrivacySheet';
 import { RuleHistoryList } from '../components/RuleHistoryList';
+import { SquatRewardSettingCard } from '../components/SquatRewardSettingCard';
 import { formatKoreanDateTime, formatWon } from '../lib/format';
 import { PRIVACY_COPY, SNAPSHOT_RETENTION_DAYS } from '../lib/privacyCopy';
 import type { PayoutCycle } from '../types/v18';
@@ -271,6 +272,9 @@ export function ParentRulesPage() {
           {dirty ? '변경 사항 저장' : '저장됨'}
         </button>
       </form>
+
+      {/* v2.0.9 — 학생 미션용 화면에 있던 스쿼트 보상 조건 설정을 부모 규칙으로 이전 */}
+      <SquatRewardSettingCard />
 
       <section className="card card-pad">
         <h2 className="section-title">규칙 변경</h2>

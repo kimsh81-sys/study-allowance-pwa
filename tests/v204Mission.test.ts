@@ -95,21 +95,21 @@ describe('v2.0.5 스쿼트 스냅샷 완전 제거', () => {
     expect(visible).not.toContain('카메라 자동 인식은 아직');
   });
 
-  it('자녀 미션용의 v2.0.4 기능은 그대로다: 0원(기록만) · 하루 상한 · 직접 입력 · 심부름 준비 중 · 공유 자세 판독기', () => {
+  it('자녀 미션용은 v2.0.9에서도 읽기 전용 기준 안내 · 심부름 준비 중 · 공유 자세 판독기를 유지한다 (설정 UI는 부모 규칙으로 이전)', () => {
     const child = read('src/pages/ChildMissionPage.tsx');
     expect(child).toContain('SquatPosturePanel');
     expect(child).toContain('data-testid="squat-progress-card"');
     expect(child).toContain('data-testid="squat-earned"');
-    expect(child).toContain('data-testid="squat-reward-subline"');
-    expect(child).toContain('data-testid="squat-reward-input"');
-    expect(child).toContain('data-testid="squat-cap-input"');
-    expect(child).toContain('data-testid="squat-max-daily-card"');
+    expect(child).toContain('data-testid="squat-applied-rule"');
     expect(child).toContain('data-testid="mission-chore-slot"');
-    expect(child).toContain('reward-${opt}');
-    expect(child).toContain('기록만');
-    expect(child).toContain('formatSquatMaxDaily');
+    expect(child).toContain('formatSquatAppliedRule');
     expect(child).toContain('isZeroSquatReward');
     expect(child).toContain('EXERCISE_COPY.localNote');
+    // v2.0.9 — 설정 컨트롤은 학생 화면에 남아 있지 않는다
+    expect(child).not.toContain('data-testid="squat-reward-input"');
+    expect(child).not.toContain('data-testid="squat-cap-input"');
+    expect(child).not.toContain('data-testid="squat-max-daily-card"');
+    expect(child).not.toContain('reward-${opt}');
   });
 });
 

@@ -248,3 +248,33 @@ export function formatSquatRewardRateLabel(rewardPer10: number, capReps: number)
     ? `용돈 없음 · 하루 ${capReps}개`
     : `10개당 ${formatWon(rewardPer10)} · 하루 ${capReps}개`;
 }
+
+/**
+ * 학생 화면의 읽기 전용 적용 기준 한 줄 — 부모 규칙의 단가·하루 상한을 그대로 반영한다.
+ * · 100원/100개 → '10개당 100원 · 하루 최대 1,000원'
+ * · 0원 → '기록만 · 용돈 없음'
+ */
+export function formatSquatAppliedRule(
+  rewardPer10: number = DEFAULT_SQUAT_REWARD_PER_10,
+  capReps: number = DEFAULT_DAILY_CAP_REPS,
+): string {
+  const cap = normalizeDailyCap(capReps);
+  const rate = toSafeReward(rewardPer10, 0);
+  if (isZeroSquatReward(rate)) return '기록만 · 용돈 없음';
+  return `10개당 ${formatWon(rate)} · 하루 최대 ${formatWon(calcMaxDailyReward(cap, rate))}`;
+}
+
+/**
+ * 부모 규칙 화면의 실시간 미리보기 — 단가·하루 상한을 바꾸는 즉시 최대 금액까지 보여 준다.
+ * · 100원/100개 → '10개당 100원 · 하루 최대 100개 → 하루 최대 1,000원'
+ * · 0원 → '기록만 · 용돈 지급 없음'
+ */
+export function formatSquatRulePreview(
+  rewardPer10: number = DEFAULT_SQUAT_REWARD_PER_10,
+  capReps: number = DEFAULT_DAILY_CAP_REPS,
+): string {
+  const cap = normalizeDailyCap(capReps);
+  const rate = toSafeReward(rewardPer10, 0);
+  if (isZeroSquatReward(rate)) return '기록만 · 용돈 지급 없음';
+  return `10개당 ${formatWon(rate)} · 하루 최대 ${cap}개 → 하루 최대 ${formatWon(calcMaxDailyReward(cap, rate))}`;
+}
