@@ -33,12 +33,12 @@ function readSubject(): SubjectKey {
 }
 
 /**
- * /child/study — 공부용 (`공부하면 용돈줌`) v2.0.7
+ * /child/study — 공부용 (`공부하면 용돈줌`) v2.0.11
  *
  * 첫 화면(스크롤 0, 390×844) 위에서 아래로:
  *   ① 용돈 누계 카드 — 오늘 쌓인 용돈 큰 금액 + 규칙 기반 보상 한 줄 + 확인 대기
- *   ② 과목 칩 — 수학 / 영어 / 국어 / 자율 (1줄)
- *   ③ 옵시디언 타이머 — 00:00:00 정지 대기 + 큼직한 `공부 시작` 버튼
+ *   ② 옵시디언 타이머 카드 — 헤더(`공부 타이머` + `대기 중`) 아래 과목 칩(수학/영어/국어/자율),
+ *      00:00:00 정지 대기 + 큼직한 `공부 시작` 버튼 (v2.0.11: 따로 떠 있던 과목 칩을 카드 안으로 이동)
  * 그 아래(스크롤 아래)로 이번 주 막대 · 촬영 안내 · 타이머 설정 · 내 용돈을 내린다.
  *
  * `공부 시작` 을 누르면 StudySessionView 로 전환되어 자동으로 전면 셀프캠이 켜지고(후면 전환 가능),
@@ -154,38 +154,14 @@ export function ChildStudyPage() {
         </div>
       </section>
 
-      {/* ② 과목 칩 — 1줄 컴팩트 */}
-      <section data-testid="subject-picker">
-        <div className="grid grid-cols-4 gap-2" role="group" aria-label="과목 선택">
-          {SUBJECTS.map((s) => {
-            const active = subject === s;
-            return (
-              <button
-                key={s}
-                type="button"
-                aria-pressed={active}
-                onClick={() => selectSubject(s)}
-                data-testid={`subject-${s}`}
-                className={`min-h-[40px] rounded-full border px-2 py-1.5 text-[14px] font-bold leading-none transition ${
-                  active
-                    ? 'pill-active border-transparent shadow-mint'
-                    : 'border-line bg-white text-subink hover:bg-slate-50'
-                }`}
-              >
-                {s}
-              </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* ③ 옵시디언 타이머 — 00:00:00 정지 대기 + 공부 시작 */}
+      {/* ② 옵시디언 타이머 카드 — 상단 헤더 바로 아래 과목 칩 + 00:00:00 정지 대기 + 공부 시작
+          v2.0.11: 따로 떠 있던 과목 칩을 카드 안으로 넣어 첫 화면을 더 단단하게 묶는다 */}
       <section
         className="rounded-[22px] border border-[#1B2823] bg-[#0D1110] px-4 py-3 text-[#F2F5F3] shadow-card"
         data-testid="study-timer-card"
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[12px] font-bold text-[#7E938A]">공부 타이머 · {subject}</span>
+          <span className="text-[12px] font-bold text-[#7E938A]">공부 타이머</span>
           <span
             className="inline-flex items-center gap-1.5 rounded-full border border-[#24332D] bg-[#131B18] px-3 py-1 text-[11px] font-bold leading-none text-[#93A69D]"
             data-testid="idle-status-chip"
@@ -194,7 +170,33 @@ export function ChildStudyPage() {
             대기 중
           </span>
         </div>
-        <div className="mt-1 text-center">
+
+        {/* 과목 칩 — 수학 / 영어 / 국어 / 자율 (어두운 카드 안 슬림 칩) */}
+        <div className="mt-2.5" role="group" aria-label="과목 선택" data-testid="subject-picker">
+          <div className="grid grid-cols-4 gap-1.5">
+            {SUBJECTS.map((s) => {
+              const active = subject === s;
+              return (
+                <button
+                  key={s}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => selectSubject(s)}
+                  data-testid={`subject-${s}`}
+                  className={`min-h-[34px] rounded-full border px-2 py-1 text-[13px] font-bold leading-none transition active:scale-[0.98] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399] ${
+                    active
+                      ? 'border-transparent bg-[#0B6B50] text-white'
+                      : 'border-white/10 bg-white/10 text-white/80 hover:bg-white/15'
+                  }`}
+                >
+                  {s}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="mt-1.5 text-center">
           <div
             className="num text-[46px] font-extrabold leading-none tracking-[-0.03em] text-[#F2F5F3]"
             data-testid="study-idle-clock"
@@ -206,7 +208,7 @@ export function ChildStudyPage() {
           type="button"
           onClick={handleStart}
           data-testid="start-study"
-          className="mt-2.5 flex min-h-[58px] w-full items-center justify-center rounded-[18px] bg-[#0E7C5F] px-6 text-[19px] font-extrabold tracking-[-0.01em] text-white shadow-[0_12px_28px_rgba(11,107,80,0.35)] transition hover:bg-[#0B6B50] active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399]"
+          className="mt-2 flex min-h-[58px] w-full items-center justify-center rounded-[18px] bg-[#0E7C5F] px-6 text-[19px] font-extrabold tracking-[-0.01em] text-white shadow-[0_12px_28px_rgba(11,107,80,0.35)] transition hover:bg-[#0B6B50] active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399]"
         >
           공부 시작
         </button>

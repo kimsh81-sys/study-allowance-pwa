@@ -3,12 +3,12 @@ import { GongbuyongMascot } from '../components/GongbuyongMascot';
 import { SquatPosturePanel } from '../components/SquatPosturePanel';
 import { toDateKey } from '../lib/format';
 import {
+  PARENT_SQUAT_DAILY_MAX_POINTS,
   PARENT_SQUAT_DAILY_MAX_REPS,
   PARENT_SQUAT_POINTS_COPY,
   PARENT_SQUAT_STORAGE_KEY,
   addParentSquatReps,
   loadParentSquatState,
-  parentSquatProgressLine,
   parseParentSquatState,
   resetParentSquatToday,
   saveParentSquatState,
@@ -25,12 +25,13 @@ function localStore(): Storage | null {
 }
 
 /**
- * /parent/mission — 부모 `미션용` (v2.0.10 — 운동 머리끈 공룡 마스코트)
+ * /parent/mission — 부모 `미션용` (v2.0.11 — 대기 화면 다이어트)
  * · 자녀 `미션용`(/child/mission)과 같은 스쿼트 자세 판독기 패널(SquatPosturePanel)을 쓴다.
  * · 보상 규칙: 10개당 10P · 하루 최대 100P(100개) — 앱 응원 포인트(현금 아님).
  *   자녀 용돈 정산과 별도의 포인트이며 부모 기기 localStorage에만 저장한다.
- * · v2.0.6: 자녀 미션용과 같은 구조 — 오늘 포인트·진행도·누적을 한 카드로 모으고,
- *   가운데 큼직한 `운동 시작` 메인 버튼(공유 SquatPosturePanel)을 둔다.
+ * · v2.0.11: 상단 카드는 `오늘 모은 응원 포인트`·큰 P·`오늘 N개` 뱃지만 남겼다. 진행도 그래프·오늘 진행도·
+ *   남은 개수 문구를 걷어내고, 적용 기준·누적 포인트는 `운동 시작` 카드 아래 안내 카드로 내렸다.
+ *   `{reps} / 100개`(필요시 `· {todayPoints} / 100P`)는 운동 실행 화면 안에 보여 준다.
  */
 export function ParentMissionPage() {
   const [state, setState] = useState<ParentSquatState>(() =>
@@ -76,23 +77,19 @@ export function ParentMissionPage() {
         <div className="min-w-0">
           <p className="text-[13px] font-bold text-mint-dark">오늘의 미션</p>
           <h1 className="hero-title mt-1.5 text-[30px]">스쿼트</h1>
-          <p className="mt-2 text-[14px] font-medium text-muted">
-            오늘 <span className="num font-bold text-ink">{summary.reps}개</span> ·{' '}
-            <span className="num font-bold text-ink">{summary.todayPoints}P</span>
-          </p>
         </div>
         <GongbuyongMascot variant="workout" className="h-[84px] w-[84px] shrink-0" labelled />
       </section>
 
-      {/* 한 박스에: 오늘 모은 응원 포인트(큰 숫자) + 진행도 + 누적 포인트 */}
+      {/* 상단 카드 — 오늘 모은 응원 포인트 + 큰 P + 오늘 N개 뱃지만 (v2.0.11 다이어트) */}
       <section className="card card-pad" data-testid="parent-squat-progress-card">
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
           <p className="text-[15px] font-semibold text-muted">{copy.todayLabel}</p>
           <span
-            className="inline-flex items-center rounded-full bg-mint-soft px-3 py-1.5 text-[12px] font-bold leading-none text-mint-dark"
+            className="num inline-flex items-center rounded-full bg-mint-soft px-3 py-1.5 text-[12px] font-bold leading-none text-mint-dark"
             data-testid="parent-squat-badge"
           >
-            {copy.badge}
+            오늘 {summary.reps}개
           </span>
         </div>
         <div className="mt-1.5 flex items-baseline gap-1.5">
@@ -104,49 +101,15 @@ export function ParentMissionPage() {
           </span>
           <span className="text-[28px] font-extrabold tracking-[-0.02em] text-ink">P</span>
         </div>
-        <p className="mt-2.5 text-[14px] font-semibold text-subink" data-testid="parent-squat-rule">
-          {copy.rule}
-        </p>
-
-        <div className="mt-5 border-t border-line pt-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-            <h2 className="text-[15px] font-bold text-ink">{copy.progressLabel}</h2>
-            <span className="num text-[15px] font-extrabold text-ink" data-testid="parent-squat-progress">
-              {parentSquatProgressLine(summary)}
-            </span>
-          </div>
-          <div className="mt-2.5 h-3 overflow-hidden rounded-full bg-slate-100">
-            <div
-              className={`h-full rounded-full transition-all ${summary.capReached ? 'bg-warn' : 'cta-emerald'}`}
-              style={{ width: `${Math.round(summary.capProgress * 100)}%` }}
-            />
-          </div>
-          {summary.capReached ? (
-            <div className="mt-3.5 rounded-2xl bg-warn-soft px-4 py-3" data-testid="parent-squat-cap">
-              <p className="text-[16px] font-extrabold text-warn-dark">{copy.capReached}</p>
-            </div>
-          ) : (
-            <p className="mt-3 text-[14px] font-medium text-muted">
-              하루 상한까지 <span className="num font-bold text-subink">{summary.repsToCap}개</span> 남았어요 ·{' '}
-              {copy.capLeftNote}
-            </p>
-          )}
-          <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-4">
-            <span className="text-[13px] font-semibold text-muted">{copy.totalLabel}</span>
-            <span
-              className="num text-[18px] font-extrabold tracking-[-0.02em] text-mint-dark"
-              data-testid="parent-squat-total"
-            >
-              {summary.totalPoints}P
-            </span>
-          </div>
-        </div>
       </section>
 
-      {/* 스쿼트 자세 판독기 — 자녀 미션용과 같은 패널 */}
+      {/* 스쿼트 자세 판독기 — 자녀 미션용과 같은 패널
+          v2.0.11: 실행 중 화면 안에 {reps} / 100개 · {todayPoints} / 100P 표시를 넣는다 */}
       <SquatPosturePanel
         prefix="parent-squat"
         reps={summary.reps}
+        capReps={PARENT_SQUAT_DAILY_MAX_REPS}
+        activeProgressNote={`${summary.todayPoints} / ${PARENT_SQUAT_DAILY_MAX_POINTS}P`}
         headerSummary={`${summary.reps}개 · ${summary.todayPoints}P`}
         recordedLabel={
           <>
@@ -167,6 +130,32 @@ export function ParentMissionPage() {
         onMinusTen={() => step(-10)}
         onReset={reset}
       />
+
+      {/* 적용 기관 · 누적 포인트 — 운동 시작 카드 아래 읽기 전용 안내 카드 */}
+      <section className="card px-5 py-4" data-testid="parent-squat-rule-card">
+        <p
+          className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] font-semibold text-subink"
+          data-testid="parent-squat-rule"
+        >
+          <span className="font-medium text-muted">적용 기준</span>
+          <span aria-hidden="true" className="h-1 w-1 rounded-full bg-slate-300" />
+          <span className="num">{copy.rule}</span>
+        </p>
+        <div className="mt-2.5 flex items-center justify-between gap-2">
+          <span className="text-[13px] font-semibold text-muted">{copy.totalLabel}</span>
+          <span
+            className="num text-[16px] font-extrabold tracking-[-0.02em] text-mint-dark"
+            data-testid="parent-squat-total"
+          >
+            {summary.totalPoints}P
+          </span>
+        </div>
+        {summary.capReached && (
+          <div className="mt-3 rounded-2xl bg-warn-soft px-4 py-3" data-testid="parent-squat-cap">
+            <p className="text-[16px] font-extrabold text-warn-dark">{copy.capReached}</p>
+          </div>
+        )}
+      </section>
 
     </div>
   );

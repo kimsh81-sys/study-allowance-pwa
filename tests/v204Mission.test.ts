@@ -141,8 +141,11 @@ describe('v2.0.5 부모 미션용 (/parent/mission) — 10개당 10P · 하루 �
     expect(PARENT_SQUAT_POINTS_COPY.resetLabel).toBe('초기화');
     expect(PARENT_SQUAT_POINTS_COPY.capReached).toBe('오늘 포인트 적립 완료 · 100/100P');
     expect(parent).toContain('copy.rule');
-    expect(parent).toContain('copy.badge');
-    expect(parent).toContain('parentSquatProgressLine(summary)');
+    expect(parent).toContain('data-testid="parent-squat-badge"');
+    expect(parent).toContain('오늘 {summary.reps}개');
+    expect(parent).toContain('capReps={PARENT_SQUAT_DAILY_MAX_REPS}');
+    expect(parent).toContain('activeProgressNote={`${summary.todayPoints} / ${PARENT_SQUAT_DAILY_MAX_POINTS}P`}');
+    expect(parent).not.toContain('parentSquatProgressLine');
     expect(parent).toContain('copy.totalLabel');
     expect(parent).toContain('copy.capReached');
     expect(parent).toContain('onAddOne={() => step(1)}');

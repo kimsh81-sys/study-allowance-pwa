@@ -258,17 +258,22 @@ describe('v2.0.7 공부용 첫 화면 계약 — 3탭 · 헤더 풀네임 · 과
     expect(session).toContain('data-testid="study-status-chip"');
   });
 
-  it('과목 칩은 공부 시작 버튼 위(타이머 카드 앞)에 있고, 이번 주 막대·촬영 안내는 그 아래(스크롤 아래)에 있다', () => {
+  it('과목 칩은 어두운 타이머 카드 안(헤더 아래·00:00:00 위)에 있고, 공부 시작 버튼은 그 아래이며 이번 주 막대·촬영 안내는 스크롤 아래에 있다 (v2.0.11)', () => {
     const study = read('src/pages/ChildStudyPage.tsx');
-    const subjectIdx = study.indexOf('data-testid="subject-picker"');
     const timerIdx = study.indexOf('data-testid="study-timer-card"');
+    const subjectIdx = study.indexOf('data-testid="subject-picker"');
+    const clockIdx = study.indexOf('data-testid="study-idle-clock"');
     const startIdx = study.indexOf('data-testid="start-study"');
     const weekIdx = study.indexOf('data-testid="study-week-card"');
     const guideIdx = study.indexOf('data-testid="home-study-guide"');
-    expect(subjectIdx).toBeGreaterThan(-1);
-    expect(timerIdx).toBeGreaterThan(subjectIdx);
-    expect(startIdx).toBeGreaterThan(timerIdx);
+    expect(timerIdx).toBeGreaterThan(-1);
+    expect(subjectIdx).toBeGreaterThan(timerIdx);
+    expect(clockIdx).toBeGreaterThan(subjectIdx);
+    expect(startIdx).toBeGreaterThan(clockIdx);
     expect(weekIdx).toBeGreaterThan(startIdx);
     expect(guideIdx).toBeGreaterThan(weekIdx);
+    // 어두운 카드 안 선택/비선택 칩 스타일
+    expect(study).toContain('bg-[#0B6B50]');
+    expect(study).toContain('bg-white/10 text-white/80');
   });
 });

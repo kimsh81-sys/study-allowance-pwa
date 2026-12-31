@@ -13,12 +13,17 @@ import { useSquatPoseCamera } from '../lib/useSquatPoseCamera';
  * · 수동 기록은 접힌 `수동 기록` 안에만 둔다(+1개 / +10개 / 되돌리기 / 초기화).
  * · 이 패널은 사진·영상·랜드마크를 저장하거나 외부로 보내지 않는다.
  * · v2.0.6: 카메라 버튼을 화면 가운데 큼직한 단일 메인 CTA(`운동 시작`)로 승격, 상태·수동 기록은 그 아래에 정돈.
+ * · v2.0.11: `{reps} / {capReps}개` 진행 표시를 카메라를 켠 운동 실행 화면 안에 넣는다.
  */
 export interface SquatPosturePanelProps {
   /** data-testid 접두어: 자녀 'squat' · 부모 'parent-squat' */
   prefix: 'squat' | 'parent-squat';
   /** 오늘 누적 횟수 */
   reps: number;
+  /** 하루 상한 개수 — 실행 중 화면 안의 '{reps} / {capReps}개' 표시에 쓴다 */
+  capReps: number;
+  /** 실행 중 진행 표시 뒤에 붙이는 짧은 문구 (부모: '0 / 100P') */
+  activeProgressNote?: string;
   /** 제목 오른쪽 요약 (예: '30개 · 3세트 인정' / '30개 · 30P') */
   headerSummary: string;
   /** 기록 버튼 아래 줄 (예: '오늘 30개 기록됨') */
@@ -40,6 +45,8 @@ export interface SquatPosturePanelProps {
 export function SquatPosturePanel({
   prefix,
   reps,
+  capReps,
+  activeProgressNote,
   headerSummary,
   recordedLabel,
   addOneLabel = '+1개 기록',
@@ -146,6 +153,18 @@ export function SquatPosturePanel({
                 {SQUAT_POSE_COPY.count}
               </span>
             )}
+            {/* v2.0.11: {reps} / {capReps}개 진행 표시 — 운동 실행 화면 안에만 보인다 */}
+            <div className="pointer-events-none absolute inset-x-3 bottom-3 flex justify-center">
+              <span
+                data-testid={t('active-progress')}
+                className="num inline-flex items-center gap-1.5 rounded-full bg-slate-900/75 px-4 py-2 text-[16px] font-extrabold leading-none text-white shadow"
+              >
+                {reps} / {capReps}개
+                {activeProgressNote && (
+                  <span className="text-[13px] font-bold text-white/80">· {activeProgressNote}</span>
+                )}
+              </span>
+            </div>
           </div>
 
           {camera.error && (

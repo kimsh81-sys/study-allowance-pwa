@@ -35,15 +35,21 @@ describe('v2.0.9 미션(스쿼트) 보상 조건 — 학생 화면에서 설정 
     }
   });
 
-  it('학생 화면에는 읽기 전용 기준 한 줄 · 누적 횟수 · 쌓인 금액 · 진행도 · 운동 시작 · 심부름 슬롯만 있다', () => {
+  it('학생 화면에는 읽기 전용 기준 한 줄 · 누적 횟수 · 쌓인 금액 · 운동 시작 · 심부름 슬롯만 있고, 기준은 운동 시작 아래 · 진행도는 패널 안에 있다 (v2.0.11)', () => {
     const child = read('src/pages/ChildMissionPage.tsx');
     expect(child).toContain('data-testid="squat-progress-card"');
     expect(child).toContain('data-testid="squat-earned"');
     expect(child).toContain('data-testid="squat-applied-rule"');
-    expect(child).toContain('data-testid="squat-progress"');
+    expect(child).toContain('data-testid="squat-today-badge"');
     expect(child).toContain('formatSquatAppliedRule(state.rewardPer10, state.dailyCapReps)');
     expect(child).toContain('오늘 {summary.reps}개');
     expect(child).toContain('<SquatPosturePanel');
+    expect(child).toContain('capReps={summary.capReps}');
+    expect(child.indexOf('data-testid="squat-applied-rule"')).toBeGreaterThan(child.indexOf('<SquatPosturePanel'));
+    // v2.0.11: 대기 화면에서 오늘 진행도·진행도 바는 제거됐다
+    expect(child).not.toContain('data-testid="squat-progress"');
+    expect(child).not.toContain('오늘 진행도');
+    expect(child).not.toContain('하루 상한까지');
     expect(child).toContain('data-testid="mission-chore-slot"');
     expect(child).toContain('EXERCISE_COPY.title');
   });

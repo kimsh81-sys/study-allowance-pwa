@@ -1,10 +1,9 @@
 import { GongbuyongMascot } from '../components/GongbuyongMascot';
 import { SquatPosturePanel } from '../components/SquatPosturePanel';
-import { formatNumber, formatWon } from '../lib/format';
+import { formatNumber } from '../lib/format';
 import {
   EXERCISE_COPY,
   formatSquatAppliedRule,
-  formatSquatProgress,
   isZeroSquatReward,
   stepSquatReps,
   summarizeSquat,
@@ -12,14 +11,17 @@ import {
 import { useSquatLocalState } from '../lib/useSquatLocalState';
 
 /**
- * /child/mission — 미션용 (`미션하면 용돈줌`) v2.0.10
+ * /child/mission — 미션용 (`미션하면 용돈줌`) v2.0.11
  * · 스쿼트 10개 단위 적립 (10개 미만 미적립): Math.floor(reps/10) × 10개당 금액
  * · 하루 상한 기본 100개 — 하루 누적은 자녀 기기 로컬 날짜(YYYY-MM-DD) 기준으로
  *   localStorage에 저장되고, 세션을 나눠 해도 같은 날이면 합산된다.
  * · 상한 도달 시 "오늘은 여기까지" — 추가로 세어도 연습 기록만 남고 적립은 늘지 않는다.
  * · v2.0.9: 보상 조건 설정 UI(단가 칩·직접 입력·하루 상한 수정)를 전부 부모 `규칙` 화면으로 옮겼다.
- *   학생 화면은 부모가 정한 `적용 기준` 한 줄과 오늘 누적·금액·진행도만 읽기 전용으로 보여 준다.
+ *   학생 화면은 부모가 정한 `적용 기준` 한 줄을 읽기 전용으로 보여 준다.
  * · v2.0.10: 마스코트를 운동 머리끈 공룡(mascot-workout.png)으로 바꿨다.
+ * · v2.0.11: 대기 화면 다이어트 — 상단 카드에서 진행 그래프와 진행 줄·남은 개수 문구를 걷어내고
+ *   `오늘 쌓은 운동 용돈`·큰 금액·`오늘 N개` 뱃지만 남겼다. `적용 기준`은 `운동 시작` 카드 아래로
+ *   내리고, `{reps} / {capReps}개` 진행 표시는 카메라를 켠 운동 실행 화면 안에 보여 준다.
  * · v2.0.5: 온디바이스 카메라 자세 판독(PoseLandmarker)으로 스쿼트 횟수를 자동으로 센다.
  *   사진 촬영·저장 없음.
  */
@@ -40,11 +42,14 @@ export function ChildMissionPage() {
         <GongbuyongMascot variant="workout" className="h-[88px] w-[88px] shrink-0" labelled />
       </section>
 
-      {/* 한 박스에: 누적 횟수 + 오늘 쌓은 운동 용돈 + 적용 기준 + 진행도 */}
+      {/* 상단 카드 — 오늘 쌓은 운동 용돈 + 큰 금액 + 오늘 N개 뱃지만 (v2.0.11 다이어트) */}
       <section className="card card-pad" data-testid="squat-progress-card">
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5">
           <p className="text-[15px] font-semibold text-muted">오늘 쌓은 운동 용돈</p>
-          <span className="num inline-flex items-center rounded-full bg-mint-soft px-3 py-1.5 text-[12px] font-bold leading-none text-mint-dark">
+          <span
+            className="num inline-flex items-center rounded-full bg-mint-soft px-3 py-1.5 text-[12px] font-bold leading-none text-mint-dark"
+            data-testid="squat-today-badge"
+          >
             오늘 {summary.reps}개
           </span>
         </div>
@@ -57,58 +62,14 @@ export function ChildMissionPage() {
           </span>
           <span className="text-[28px] font-extrabold tracking-[-0.02em] text-ink">원</span>
         </div>
-
-        {/* 부모 규칙에서 정한 현재 적용 기준 — 읽기 전용 한 줄 */}
-        <p
-          className="mt-3 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] font-semibold text-subink"
-          data-testid="squat-applied-rule"
-        >
-          <span className="font-medium text-muted">적용 기준</span>
-          <span aria-hidden="true" className="h-1 w-1 rounded-full bg-slate-300" />
-          <span className="num">{formatSquatAppliedRule(state.rewardPer10, state.dailyCapReps)}</span>
-        </p>
-
-        {/* 오늘 진행도 — {todayReps}/{capReps}개 · {todayEarned}/{maxDailyReward}원 */}
-        <div className="mt-5 border-t border-line pt-4">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-1">
-            <h2 className="text-[15px] font-bold text-ink">오늘 진행도</h2>
-            <span className="num text-[15px] font-extrabold text-ink" data-testid="squat-progress">
-              {formatSquatProgress(summary, state.rewardPer10)}
-            </span>
-          </div>
-          <div className="mt-2.5 h-3 overflow-hidden rounded-full bg-slate-100">
-            <div
-              className={`h-full rounded-full transition-all ${summary.capReached ? 'bg-warn' : 'cta-emerald'}`}
-              style={{ width: `${Math.round(summary.capProgress * 100)}%` }}
-            />
-          </div>
-          {summary.capReached ? (
-            <div className="mt-3.5 rounded-2xl bg-warn-soft px-4 py-3" data-testid="squat-cap-reached">
-              <p className="text-[16px] font-extrabold text-warn-dark">{EXERCISE_COPY.capReached}</p>
-              <p className="mt-1 text-[13px] font-medium leading-relaxed text-subink">
-                {isZeroSquatReward(state.rewardPer10)
-                  ? '하루 상한을 채웠어요. 더 세어도 연습 기록만 남아요.'
-                  : EXERCISE_COPY.capReachedNote}
-              </p>
-            </div>
-          ) : isZeroSquatReward(state.rewardPer10) ? (
-            <p className="mt-3 text-[14px] font-medium text-muted">
-              하루 상한까지 <span className="num font-bold text-subink">{summary.repsToCap}개</span> 남았어요 · 기록만 쌓여요
-            </p>
-          ) : (
-            <p className="mt-3 text-[14px] font-medium text-muted">
-              하루 상한까지 <span className="num font-bold text-subink">{summary.repsToCap}개</span> 남았어요 · 다음{' '}
-              <span className="num">{formatWon(state.rewardPer10)}</span>까지{' '}
-              <span className="num font-bold text-subink">{summary.repsToNext}개</span>
-            </p>
-          )}
-        </div>
       </section>
 
-      {/* 스쿼트 자세 판독기 — 부모 미션용과 같은 패널을 쓴다 (자녀 화면에는 사진 설정·저장 UI 없음) */}
+      {/* 스쿼트 자세 판독기 — 부모 미션용과 같은 패널을 쓴다 (자녀 화면에는 사진 설정·저장 UI 없음)
+          v2.0.11: 실행 중 화면 안에 {reps} / {capReps}개 진행 표시를 넣는다 */}
       <SquatPosturePanel
         prefix="squat"
         reps={state.reps}
+        capReps={summary.capReps}
         headerSummary={`${state.reps}개 · ${summary.doneSets}세트 인정`}
         recordedLabel={
           <>
@@ -124,6 +85,28 @@ export function ChildMissionPage() {
         onAddTen={() => addReps(10)}
         onReset={resetToday}
       />
+
+      {/* 부모 규칙에서 정한 현재 적용 기준 — 운동 시작 카드 아래 읽기 전용 안내 카드 */}
+      <section className="card px-5 py-4" data-testid="squat-applied-rule-card">
+        <p
+          className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[13px] font-semibold text-subink"
+          data-testid="squat-applied-rule"
+        >
+          <span className="font-medium text-muted">적용 기준</span>
+          <span aria-hidden="true" className="h-1 w-1 rounded-full bg-slate-300" />
+          <span className="num">{formatSquatAppliedRule(state.rewardPer10, state.dailyCapReps)}</span>
+        </p>
+        {summary.capReached && (
+          <div className="mt-3 rounded-2xl bg-warn-soft px-4 py-3" data-testid="squat-cap-reached">
+            <p className="text-[16px] font-extrabold text-warn-dark">{EXERCISE_COPY.capReached}</p>
+            <p className="mt-1 text-[13px] font-medium leading-relaxed text-subink">
+              {isZeroSquatReward(state.rewardPer10)
+                ? '하루 상한을 채웠어요. 더 세어도 연습 기록만 남아요.'
+                : EXERCISE_COPY.capReachedNote}
+            </p>
+          </div>
+        )}
+      </section>
 
       {/* 다음 미션 자리 — 심부름 (준비 중) */}
       <section className="card flex items-center justify-between gap-3 px-5 py-4" data-testid="mission-chore-slot">
