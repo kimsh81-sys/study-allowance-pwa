@@ -273,8 +273,9 @@ function createInitialState(now: Date = new Date()): AppState {
   const rules: Rules = {
     family_id: familyId,
     rate_per_hour: 3000,
-    weekly_cap: 15000,
-    monthly_cap: 50000,
+    // v2.0.14 — 주·월 상한 기본값은 '없음(무제한)' = 0. 공부한 만큼 그대로 적립된다.
+    weekly_cap: 0,
+    monthly_cap: 0,
     payout_cycle: 'weekly',
     lecture_mode_enabled: true,
     // 저화질 스냅샷(순공 60분당 랜덤 최대 3장, 7일 후 자동 삭제) — 기본 ON
@@ -334,10 +335,10 @@ function createInitialState(now: Date = new Date()): AppState {
       family_id: familyId,
       changed_by: parentId,
       changed_by_name: '엄마',
-      field: 'weekly_cap',
-      label: '주 상한',
-      old_value: '10000',
-      new_value: '15000',
+      field: 'rate_per_hour',
+      label: '시간당 단가',
+      old_value: '2500',
+      new_value: '3000',
       changed_at: iso(daysAgo(now, 8, 20)),
     },
     {
@@ -1419,7 +1420,8 @@ export function updateRules(
   };
   if (nextRules.rate_per_hour <= 0) throw new RuleViolationError('시간당 단가는 1원 이상이어야 해요.');
   if (nextRules.weekly_cap < 0 || nextRules.monthly_cap < 0) throw new RuleViolationError('상한은 0원 이상이어야 해요.');
-  if (nextRules.monthly_cap < nextRules.weekly_cap) {
+  // v2.0.14 — 0 은 '없음(무제한)'. 둘 다 설정했을 때만 월 ≥ 주 를 확인한다.
+  if (nextRules.weekly_cap > 0 && nextRules.monthly_cap > 0 && nextRules.monthly_cap < nextRules.weekly_cap) {
     throw new RuleViolationError('월 상한은 주 상한보다 크거나 같아야 해요.');
   }
   if (nextRules.proof_retention_days < 1 || nextRules.proof_retention_days > 90) {

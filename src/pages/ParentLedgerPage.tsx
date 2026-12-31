@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useAppState } from '../data/mockStore';
 import { BalanceThreeTier } from '../components/BalanceThreeTier';
 import { calcCapUsage, computeBalance } from '../lib/points';
+import { capPercent, formatCapProgress } from '../lib/allowancePresets';
 import { formatKoreanDateTime, formatSignedWon, formatWon } from '../lib/format';
 import type { LedgerBucket, LedgerEntryType } from '../types/v18';
 
@@ -40,9 +41,8 @@ export function ParentLedgerPage() {
     return filter === 'all' ? sorted : sorted.filter((e) => e.bucket === filter);
   }, [state.ledger, filter]);
 
-  const weekPct = state.rules.weekly_cap > 0 ? Math.min(100, Math.round((usage.weekUsed / state.rules.weekly_cap) * 100)) : 100;
-  const monthPct =
-    state.rules.monthly_cap > 0 ? Math.min(100, Math.round((usage.monthUsed / state.rules.monthly_cap) * 100)) : 100;
+  const weekPct = capPercent(usage.weekUsed, state.rules.weekly_cap);
+  const monthPct = capPercent(usage.monthUsed, state.rules.monthly_cap);
 
   const metrics = useMemo(() => {
     const ev = state.metricsEvents;
@@ -77,7 +77,7 @@ export function ParentLedgerPage() {
             <div className="flex items-baseline justify-between text-[13px] font-semibold text-subink">
               <span>이번 주 한도</span>
               <span className="num">
-                {formatWon(usage.weekUsed)} / {formatWon(state.rules.weekly_cap)}
+                {formatCapProgress(usage.weekUsed, state.rules.weekly_cap)}
               </span>
             </div>
             <div className="meter-track mt-2 h-2 overflow-hidden rounded-full">
@@ -88,7 +88,7 @@ export function ParentLedgerPage() {
             <div className="flex items-baseline justify-between text-[13px] font-semibold text-subink">
               <span>이번 달 한도</span>
               <span className="num">
-                {formatWon(usage.monthUsed)} / {formatWon(state.rules.monthly_cap)}
+                {formatCapProgress(usage.monthUsed, state.rules.monthly_cap)}
               </span>
             </div>
             <div className="meter-track mt-2 h-2 overflow-hidden rounded-full">

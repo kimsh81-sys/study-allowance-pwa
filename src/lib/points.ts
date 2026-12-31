@@ -100,7 +100,11 @@ export interface CapResult {
   capHit: 'weekly' | 'monthly' | null;
 }
 
-/** 주/월 상한을 함께 적용해 이번 세션에 실제 적립할 금액을 구한다 (공동 설정 상한) */
+/**
+ * 주/월 상한을 함께 적용해 이번 세션에 실제 적립할 금액을 구한다 (공동 설정 상한)
+ * v2.0.14 — 상한 0(또는 음수·비정상)은 '없음(무제한)'이다. 그 기간은 금액을 자르지 않는다.
+ * (weeklyCap=0, monthlyCap=0 이면 공부한 만큼 그대로 적립)
+ */
 export function applyCaps(
   rawAmount: number,
   weekUsed: number,
@@ -111,8 +115,13 @@ export function applyCaps(
   if (rawAmount <= 0) {
     return { rawAmount: 0, creditedAmount: 0, cappedAmount: 0, capHit: null };
   }
-  const weekRemaining = Math.max(0, weeklyCap - weekUsed);
-  const monthRemaining = Math.max(0, monthlyCap - monthUsed);
+  const hasWeekly = Number.isFinite(weeklyCap) && weeklyCap > 0;
+  const hasMonthly = Number.isFinite(monthlyCap) && monthlyCap > 0;
+  if (!hasWeekly && !hasMonthly) {
+    return { rawAmount, creditedAmount: rawAmount, cappedAmount: 0, capHit: null };
+  }
+  const weekRemaining = hasWeekly ? Math.max(0, weeklyCap - weekUsed) : Number.POSITIVE_INFINITY;
+  const monthRemaining = hasMonthly ? Math.max(0, monthlyCap - monthUsed) : Number.POSITIVE_INFINITY;
   const limit = Math.min(weekRemaining, monthRemaining);
   const creditedAmount = Math.min(rawAmount, limit);
   const cappedAmount = rawAmount - creditedAmount;

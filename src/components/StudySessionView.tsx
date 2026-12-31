@@ -16,6 +16,7 @@ import { StudyFocusCamera } from './StudyFocusCamera';
 import { StudyGuideSheet } from './StudyGuideSheet';
 import { STUDY_GUIDE_COPY } from '../lib/studyGuide';
 import { calcCapUsage, calcSessionAmount, getTimerPreset } from '../lib/points';
+import { capPercent, isCapUnlimited } from '../lib/allowancePresets';
 import { formatDuration, formatHmsClock, formatWon } from '../lib/format';
 import { getTodaySummary, type SubjectKey } from '../lib/insights';
 import { evaluateFocusVerification, makeFocusAggregation, type FocusAggregation } from '../lib/focusPose';
@@ -133,7 +134,7 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
   const today = getTodaySummary(state.sessions, state.ledger, new Date(now));
   const todayTotalSec = today.seconds + focusElapsedSec;
   const usage = calcCapUsage(state.sessions, new Date(now));
-  const weekPct = rules.weekly_cap > 0 ? Math.min(100, Math.round((usage.weekUsed / rules.weekly_cap) * 100)) : 100;
+  const weekPct = capPercent(usage.weekUsed, rules.weekly_cap);
 
   const badge = resolveSessionBadge({ phase: timer.phase, gate, manualOverride });
   const gateFailure = isGateFailure(gate);
@@ -301,7 +302,8 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
             </span>
           </p>
           <p className="num mt-1 text-[12px] font-medium text-[#7E938A]">
-            오늘 누적 {todayTotalSec > 0 ? formatDuration(todayTotalSec) : '0분'} · 이번 주 한도 {weekPct}%
+            오늘 누적 {todayTotalSec > 0 ? formatDuration(todayTotalSec) : '0분'} ·{' '}
+            {isCapUnlimited(rules.weekly_cap) ? '주 상한 없음' : `이번 주 한도 ${weekPct}%`}
           </p>
         </div>
 

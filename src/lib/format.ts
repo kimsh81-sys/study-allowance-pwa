@@ -107,7 +107,8 @@ export function formatRuleValue(field: RuleField, raw: string): string {
       return `${Number(raw).toLocaleString('ko-KR')}원/시간`;
     case 'weekly_cap':
     case 'monthly_cap':
-      return formatWon(Number(raw));
+      // v2.0.14 — 0 은 '없음(무제한)'
+      return Number(raw) > 0 ? formatWon(Number(raw)) : '없음';
     case 'payout_cycle':
       return raw === 'daily' ? '매일 송금' : raw === 'weekly' ? '주 1회 송금' : raw;
     case 'proof_retention_days':

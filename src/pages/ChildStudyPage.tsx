@@ -13,6 +13,7 @@ import { StudyGuideSheet } from '../components/StudyGuideSheet';
 import { WeeklyStudyChart } from '../components/WeeklyStudyChart';
 import { STUDY_GUIDE_COPY } from '../lib/studyGuide';
 import { calcCapUsage, computeBalance, getTimerPreset, TIMER_PRESETS } from '../lib/points';
+import { capPercent, formatCapProgress } from '../lib/allowancePresets';
 import { formatHmsClock, formatNumber, formatWon } from '../lib/format';
 import {
   SUBJECTS,
@@ -94,9 +95,8 @@ export function ChildStudyPage() {
   const balance = computeBalance(state.ledger);
   const usage = calcCapUsage(state.sessions, now);
   const preset = getTimerPreset(selectedMode);
-  const weekPct = rules.weekly_cap > 0 ? Math.min(100, Math.round((usage.weekUsed / rules.weekly_cap) * 100)) : 100;
-  const monthPct =
-    rules.monthly_cap > 0 ? Math.min(100, Math.round((usage.monthUsed / rules.monthly_cap) * 100)) : 100;
+  const weekPct = capPercent(usage.weekUsed, rules.weekly_cap);
+  const monthPct = capPercent(usage.monthUsed, rules.monthly_cap);
 
   const lastEnded = state.lastEndedSessionId
     ? state.sessions.find((s) => s.id === state.lastEndedSessionId) ?? null
@@ -363,7 +363,7 @@ export function ChildStudyPage() {
             <div className="flex items-baseline justify-between text-[13px] font-semibold text-subink">
               <span>이번 주 한도</span>
               <span className="num">
-                {formatWon(usage.weekUsed)} / {formatWon(rules.weekly_cap)}
+                {formatCapProgress(usage.weekUsed, rules.weekly_cap)}
               </span>
             </div>
             <div className="meter-track mt-2 h-2 overflow-hidden rounded-full">
@@ -374,7 +374,7 @@ export function ChildStudyPage() {
             <div className="flex items-baseline justify-between text-[13px] font-semibold text-subink">
               <span>이번 달 한도</span>
               <span className="num">
-                {formatWon(usage.monthUsed)} / {formatWon(rules.monthly_cap)}
+                {formatCapProgress(usage.monthUsed, rules.monthly_cap)}
               </span>
             </div>
             <div className="meter-track mt-2 h-2 overflow-hidden rounded-full">
