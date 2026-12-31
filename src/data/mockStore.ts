@@ -47,6 +47,29 @@ import {
 const STORAGE_KEY = 'study-allowance-v1.8-mock-v2';
 export const DEMO_PARENT_PIN = '1234';
 
+// v2.0.15 — 기존 기기의 localStorage 에 남아 있던 옛날 기본 상한(주 15,000 / 월 50,000)을
+// 한 번만 0(제한 없음)으로 정리하는 1회성 마이그레이션.
+export const CAPS_UNLIMITED_MIGRATION_FLAG_KEY = 'study-allowance-v2-caps-unlimited-migrated-v1';
+export const LEGACY_DEFAULT_WEEKLY_CAP = 15000;
+export const LEGACY_DEFAULT_MONTHLY_CAP = 50000;
+
+export interface CapRulesLike {
+  weekly_cap: number;
+  monthly_cap: number;
+}
+
+/**
+ * 옛날 기본 상한과 '정확히 같은 값'만 0(제한 없음)으로 바꾼다.
+ * - 사용자가 직접 지정한 다른 값(예: 20000 / 80000)은 그대로 보존
+ * - 둘 다 옛날 기본값이 아니면 같은 rules 객체를 그대로 돌려준다(변경 없음)
+ */
+export function migrateLegacyCaps<T extends CapRulesLike>(rules: T): T {
+  const weekly = rules.weekly_cap === LEGACY_DEFAULT_WEEKLY_CAP ? 0 : rules.weekly_cap;
+  const monthly = rules.monthly_cap === LEGACY_DEFAULT_MONTHLY_CAP ? 0 : rules.monthly_cap;
+  if (weekly === rules.weekly_cap && monthly === rules.monthly_cap) return rules;
+  return { ...rules, weekly_cap: weekly, monthly_cap: monthly };
+}
+
 // ---------------------------------------------------------------------------
 // 타입 보강 (store 전용)
 // ---------------------------------------------------------------------------
@@ -687,10 +710,34 @@ function loadInitialState(): AppState {
     if (typeof localStorage !== 'undefined') {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
-        const parsed = JSON.parse(raw) as AppState;
-        if (parsed && parsed.version === 1 && Array.isArray(parsed.ledger) && parsed.rules) {
+        let parsed: AppState | null = null;
+        try {
+          const candidate = JSON.parse(raw) as AppState;
+          if (candidate && candidate.version === 1 && Array.isArray(candidate.ledger) && candidate.rules) {
+            parsed = candidate;
+          }
+        } catch {
+          parsed = null;
+        }
+        if (parsed) {
+          // v2.0.15 — 마이그레이션 플래그가 없는 기기에서 한 번만 옛날 기본 상한을 정리한다.
+          // 플래그가 이미 있으면 그 뒤에 사용자가 다시 15000/50000 을 골랐어도 건드리지 않는다.
+          if (localStorage.getItem(CAPS_UNLIMITED_MIGRATION_FLAG_KEY) !== '1') {
+            const migratedRules = migrateLegacyCaps(parsed.rules);
+            if (migratedRules !== parsed.rules) {
+              parsed = { ...parsed, rules: migratedRules };
+              // 플래그만 남기고 상태를 다시 저장하지 않으면 다음 로드에서 옛 값이 되살아난다.
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+            }
+            localStorage.setItem(CAPS_UNLIMITED_MIGRATION_FLAG_KEY, '1');
+          }
           return parsed;
         }
+      }
+      // 저장값이 없거나 깨진 경우: 새 시드(0/0)로 시작하되, 이 기기의 마이그레이션은 끝난 것으로 표시해
+      // 사용자가 새로 고른 상한(15000/50000 포함)을 나중에 덮어쓰지 않게 한다.
+      if (localStorage.getItem(CAPS_UNLIMITED_MIGRATION_FLAG_KEY) !== '1') {
+        localStorage.setItem(CAPS_UNLIMITED_MIGRATION_FLAG_KEY, '1');
       }
     }
   } catch {

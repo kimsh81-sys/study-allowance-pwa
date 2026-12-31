@@ -3,7 +3,7 @@
 // · getUserMedia(user, audio:false)로 카메라를 켜고, <video>에 붙여 PoseLandmarker로 프레임을 판독한다.
 // · 판독은 전부 기기 안에서만 실행한다. 영상·랜드마크는 저장하거나 외부로 보내지 않는다.
 // · 모델: public/mediapipe/pose_landmarker_lite.task + public/mediapipe/wasm/* (정적 번들)
-// · 모델 로드 실패/카메라 권한 거부 → 짧은 에러 배너 + 수동 기록 폴백.
+// · 모델 로드 실패/카메라 권한 거부 → 짧은 에러 배너 표시(수동 기록 없음 — 카메라 자동 인식만).
 // · v2.0.13: 판독한 33개 랜드마크를 drawSquatSkeleton(순수 헬퍼)으로 그려
 //   카메라 화면 위에 얼굴 원 + 몸통 + 팔·다리 관절 졸라맨을 실시간 오버레이한다.
 //   (object-cover 잘림 보정 · 전면 미러링 · 상태별 색상은 squatSkeleton.ts 가 담당)
@@ -26,8 +26,9 @@ export type SquatModelStatus = 'idle' | 'loading' | 'ready' | 'error';
 
 export const SQUAT_CAMERA_ERROR_COPY = {
   camera: '카메라를 켤 수 없어요',
+  cameraHint: '카메라 권한을 확인해 주세요',
   model: '자세 판독을 불러오지 못했어요',
-  fallback: '수동 기록을 써 주세요',
+  modelHint: '잠시 뒤 다시 시도해 주세요',
   loading: '준비 중…',
 } as const;
 
@@ -156,7 +157,7 @@ export function useSquatPoseCamera(onCount: () => void): SquatPoseCameraControll
         statusRef.current = 'off';
         setStatus('off');
         setModelStatus('idle');
-        setError(`${SQUAT_CAMERA_ERROR_COPY.camera} · ${SQUAT_CAMERA_ERROR_COPY.fallback}`);
+        setError(`${SQUAT_CAMERA_ERROR_COPY.camera} · ${SQUAT_CAMERA_ERROR_COPY.cameraHint}`);
       }
     })();
 
@@ -175,7 +176,7 @@ export function useSquatPoseCamera(onCount: () => void): SquatPoseCameraControll
       .catch(() => {
         if (sessionRef.current !== session) return;
         setModelStatus('error');
-        setError(`${SQUAT_CAMERA_ERROR_COPY.model} · ${SQUAT_CAMERA_ERROR_COPY.fallback}`);
+        setError(`${SQUAT_CAMERA_ERROR_COPY.model} · ${SQUAT_CAMERA_ERROR_COPY.modelHint}`);
       });
   }, []);
 

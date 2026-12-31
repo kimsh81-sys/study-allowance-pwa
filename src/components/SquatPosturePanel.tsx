@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState } from 'react';
 import { EXERCISE_COPY } from '../lib/exercise';
 import { SQUAT_POSE_COPY } from '../lib/squatPose';
 import { useSquatPoseCamera } from '../lib/useSquatPoseCamera';
@@ -10,12 +10,13 @@ import { useSquatPoseCamera } from '../lib/useSquatPoseCamera';
  * · 카메라 OFF: 가운데 큼직한 `운동 시작` 메인 버튼 하나 + 한 줄 구도 안내(`폰을 세워두고 전신이 보이게 서세요`)
  * · 카메라 ON: 실시간 미러 영상 + 가벼운 상태 배지(서 있음 / 앉음! 올라오세요 / 전신이 보이게 /
  *   무릎 {angle}° / +1) + `카메라 끄기`. 온디바이스 PoseLandmarker가 다운→스탠딩 전환을 세어 +1 한다.
- * · 수동 기록은 접힌 `수동 기록` 안에만 둔다(+1개 / +10개 / 되돌리기 / 초기화).
  * · 이 패널은 사진·영상·랜드마크를 저장하거나 외부로 보내지 않는다.
- * · v2.0.6: 카메라 버튼을 화면 가운데 큼직한 단일 메인 CTA(`운동 시작`)로 승격, 상태·수동 기록은 그 아래에 정돈.
+ * · v2.0.6: 카메라 버튼을 화면 가운데 큼직한 단일 메인 CTA(`운동 시작`)로 승격.
  * · v2.0.11: `{reps} / {capReps}개` 진행 표시를 카메라를 켠 운동 실행 화면 안에 넣는다.
  * · v2.0.13: <video> 를 object-cover 로 채우고, 그 위 <canvas> 에 졸라맨(얼굴 원 + 관절 뼈대)
  *   오버레이를 실시간으로 그린다. 좌표 보정은 drawSquatSkeleton(squatSkeleton.ts)이 맞춘다.
+ * · v2.0.15: 접힌 `수동 기록` 토글과 +1개/+10개 수동 추가 버튼을 전면 제거했다.
+ *   스쿼트 횟수는 카메라(PoseLandmarker) 자동 인식으로만 올라간다.
  */
 export interface SquatPosturePanelProps {
   /** data-testid 접두어: 자녀 'squat' · 부모 'parent-squat' */
@@ -28,20 +29,8 @@ export interface SquatPosturePanelProps {
   activeProgressNote?: string;
   /** 제목 오른쪽 요약 (예: '30개 · 3세트 인정' / '30개 · 30P') */
   headerSummary: string;
-  /** 기록 버튼 아래 줄 (예: '오늘 30개 기록됨') */
-  recordedLabel: ReactNode;
-  addOneLabel?: string;
-  addTenLabel: string;
-  minusLabel?: string;
-  resetLabel: string;
-  addOneDisabled?: boolean;
-  addTenDisabled?: boolean;
-  minusDisabled?: boolean;
-  resetDisabled?: boolean;
-  onAddOne: () => void;
-  onAddTen: () => void;
-  onMinusTen?: () => void;
-  onReset: () => void;
+  /** 카메라가 스쿼트 1회를 셀 때마다 호출 — 자동 인식으로만 횟수가 올라간다 */
+  onCount: () => void;
 }
 
 export function SquatPosturePanel({
@@ -50,23 +39,11 @@ export function SquatPosturePanel({
   capReps,
   activeProgressNote,
   headerSummary,
-  recordedLabel,
-  addOneLabel = '+1개 기록',
-  addTenLabel,
-  minusLabel,
-  resetLabel,
-  addOneDisabled = false,
-  addTenDisabled = false,
-  minusDisabled = false,
-  resetDisabled = false,
-  onAddOne,
-  onAddTen,
-  onMinusTen,
-  onReset,
+  onCount,
 }: SquatPosturePanelProps) {
   const t = (name: string) => `${prefix}-${name}`;
-  // 카메라가 다운→스탠딩을 셀 때마다 부모의 오늘 횟수에 +1
-  const camera = useSquatPoseCamera(onAddOne);
+  // 카메라가 다운→스탠딩을 셀 때마다 오늘 횟수에 +1
+  const camera = useSquatPoseCamera(onCount);
   const [showCount, setShowCount] = useState(false);
 
   useEffect(() => {
@@ -220,78 +197,6 @@ export function SquatPosturePanel({
           )}
         </div>
       )}
-
-      {/* 접힌 수동 기록 — 카메라가 없거나 테스트할 때 */}
-      <details className="mt-3 rounded-2xl border border-line bg-slate-50/60" data-testid={t('manual-details')}>
-        <summary
-          className="flex min-h-[44px] cursor-pointer list-none items-center justify-between px-4 text-[13px] font-semibold text-subink focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
-          data-testid={t('manual-toggle')}
-        >
-          <span>{EXERCISE_COPY.manualToggle}</span>
-          <span aria-hidden="true" className="text-[12px] text-muted">
-            ▾
-          </span>
-        </summary>
-
-        <div className="px-3 pb-3">
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              type="button"
-              onClick={onAddOne}
-              disabled={addOneDisabled}
-              data-testid={t('plus-1')}
-              className={`min-h-[48px] rounded-xl border border-line bg-white px-2 text-center transition hover:bg-slate-50 active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${
-                addOneDisabled ? 'opacity-45' : ''
-              }`}
-            >
-              <span className="num text-[15px] font-extrabold text-ink">{addOneLabel}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onAddTen}
-              disabled={addTenDisabled}
-              data-testid={t('plus-10')}
-              className={`min-h-[48px] rounded-xl px-2 text-center transition active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${
-                addTenDisabled ? 'bg-slate-100 text-muted' : 'cta-emerald shadow-mint'
-              }`}
-            >
-              <span className="num text-[15px] font-extrabold">{addTenLabel}</span>
-            </button>
-          </div>
-
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[12px] font-medium text-muted" data-testid={t('recorded')}>
-              {recordedLabel}
-            </span>
-            <div className="flex items-center gap-1">
-              {onMinusTen && minusLabel && (
-                <button
-                  type="button"
-                  onClick={onMinusTen}
-                  disabled={minusDisabled}
-                  data-testid={t('minus')}
-                  className={`min-h-[40px] rounded-xl border border-line bg-white px-3 text-[12px] font-bold text-subink transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${
-                    minusDisabled ? 'opacity-45' : ''
-                  }`}
-                >
-                  <span className="num">{minusLabel}</span>
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={onReset}
-                disabled={resetDisabled}
-                data-testid={t('reset')}
-                className={`min-h-[40px] rounded-xl px-3 text-[12px] font-semibold text-muted underline decoration-slate-300 underline-offset-4 hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${
-                  resetDisabled ? 'opacity-45' : ''
-                }`}
-              >
-                {resetLabel}
-              </button>
-            </div>
-          </div>
-        </div>
-      </details>
 
       <span className="sr-only" data-testid={t('posture-reps')}>
         {reps}

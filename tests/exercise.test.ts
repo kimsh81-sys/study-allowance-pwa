@@ -207,10 +207,11 @@ describe('미션용 문구 (v2.0.1): 풀네임 · 세워두기 안내 · 10개 �
     expect(EXERCISE_COPY.capLead).toBe('하루 상한');
     expect(EXERCISE_COPY.capReached).toBe('오늘은 여기까지');
     expect(EXERCISE_COPY.capNote).toContain('10개 단위');
-    // v2.0.5 — 카메라 자세 판독 + 접힌 수동 기록, 사족 문구 제거
+    // v2.0.5 — 카메라 자세 판독, 사족 문구 제거 / v2.0.15 — 수동 기록 문구 제거
     expect(EXERCISE_COPY.cameraStart).toBe('운동 시작');
     expect(EXERCISE_COPY.cameraStop).toBe('카메라 끄기');
-    expect(EXERCISE_COPY.manualToggle).toBe('수동 기록');
+    expect('manualToggle' in EXERCISE_COPY).toBe(false);
+    expect(Object.values(EXERCISE_COPY).join('\n')).not.toContain('수동 기록');
     expect(EXERCISE_COPY.localNote).toBe('부모 확인 후 수동 송금');
     expect(EXERCISE_COPY.choreTitle).toBe('심부름');
     expect(EXERCISE_COPY.choreNote).toContain('준비 중');

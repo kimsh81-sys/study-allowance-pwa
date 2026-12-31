@@ -38,11 +38,11 @@ export const EXERCISE_COPY = {
   capNote: '10개 단위로 적용돼요 (최소 10개)',
   capReached: '오늘은 여기까지',
   capReachedNote: '하루 상한을 채웠어요. 더 세어도 연습 기록만 남고 적립은 늘지 않아요.',
-  // v2.0.5 — 온디바이스 카메라 자세 판독 + 접힌 수동 기록
+  // v2.0.5 — 온디바이스 카메라 자세 판독
   // v2.0.6 — 미션용 가운데 큼직한 단일 메인 버튼 문구('운동 시작')
+  // v2.0.15 — 수동 기록 UI 제거(카메라 자동 인식으로만 횟수를 센다)
   cameraStart: '운동 시작',
   cameraStop: '카메라 끄기',
-  manualToggle: '수동 기록',
   maxDailyLabel: '하루 최대',
   // v2.0.3 — 0원(기록만) 옵션
   zeroRewardLine: '용돈 없음 · 건강 기록만',

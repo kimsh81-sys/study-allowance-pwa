@@ -10,7 +10,6 @@ import {
   addParentSquatReps,
   loadParentSquatState,
   parseParentSquatState,
-  resetParentSquatToday,
   saveParentSquatState,
   summarizeParentSquat,
   type ParentSquatState,
@@ -32,6 +31,7 @@ function localStore(): Storage | null {
  * · v2.0.11: 상단 카드는 `오늘 모은 응원 포인트`·큰 P·`오늘 N개` 뱃지만 남겼다. 진행도 그래프·오늘 진행도·
  *   남은 개수 문구를 걷어내고, 적용 기준·누적 포인트는 `운동 시작` 카드 아래 안내 카드로 내렸다.
  *   `{reps} / 100개`(필요시 `· {todayPoints} / 100P`)는 운동 실행 화면 안에 보여 준다.
+ * · v2.0.15: 수동 기록 UI 제거 — 스쿼트 횟수는 카메라 자동 인식으로만 올라간다.
  */
 export function ParentMissionPage() {
   const [state, setState] = useState<ParentSquatState>(() =>
@@ -65,10 +65,9 @@ export function ParentMissionPage() {
   const todayKey = toDateKey(new Date());
   const summary = summarizeParentSquat(state, todayKey);
   const copy = PARENT_SQUAT_POINTS_COPY;
-  const atCap = summary.reps >= PARENT_SQUAT_DAILY_MAX_REPS;
 
-  const step = (delta: number) => setState((prev) => addParentSquatReps(prev, toDateKey(new Date()), delta));
-  const reset = () => setState((prev) => resetParentSquatToday(prev, toDateKey(new Date())));
+  // 카메라 자동 인식이 스쿼트 1회를 셀 때마다 오늘 횟수에 +1
+  const addOne = () => setState((prev) => addParentSquatReps(prev, toDateKey(new Date()), 1));
 
   return (
     <div className="space-y-5">
@@ -111,24 +110,7 @@ export function ParentMissionPage() {
         capReps={PARENT_SQUAT_DAILY_MAX_REPS}
         activeProgressNote={`${summary.todayPoints} / ${PARENT_SQUAT_DAILY_MAX_POINTS}P`}
         headerSummary={`${summary.reps}개 · ${summary.todayPoints}P`}
-        recordedLabel={
-          <>
-            오늘 <span className="num font-bold text-subink">{summary.reps}개</span> 기록됨
-            {summary.capReached ? ` (상한 ${PARENT_SQUAT_DAILY_MAX_REPS}개)` : ''}
-          </>
-        }
-        addOneLabel={copy.addOneLabel}
-        addTenLabel={copy.addLabel}
-        minusLabel={copy.minusLabel}
-        resetLabel={copy.resetLabel}
-        addOneDisabled={atCap}
-        addTenDisabled={atCap}
-        minusDisabled={summary.reps === 0}
-        resetDisabled={summary.reps === 0}
-        onAddOne={() => step(1)}
-        onAddTen={() => step(10)}
-        onMinusTen={() => step(-10)}
-        onReset={reset}
+        onCount={addOne}
       />
 
       {/* 적용 기관 · 누적 포인트 — 운동 시작 카드 아래 읽기 전용 안내 카드 */}

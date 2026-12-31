@@ -90,8 +90,10 @@ describe('v2.0.9 미션(스쿼트) 보상 조건 — 학생 화면에서 설정 
     expect(hook).toContain('parseSquatLocalState');
     expect(hook).toContain("addEventListener('storage'");
     expect(hook).toContain('visibilitychange');
-    // 학생 화면은 기록 추가·초기화만, 부모 카드는 설정 변경만 훅에 요청한다
-    expect(child).toContain('applyToday((prev) => stepSquatReps(prev, delta))');
+    // 학생 화면은 카메라 자동 인식 +1만, 부모 카드는 설정 변경만 훅에 요청한다 (v2.0.15 수동 기록 제거)
+    expect(child).toContain('applyToday((prev) => stepSquatReps(prev, 1))');
+    expect(child).not.toContain('stepSquatReps(prev, 10)');
+    expect(child).not.toContain('resetToday');
     expect(card).toContain('applyToday((prev) => setSquatRewardPer10(prev, amount))');
     expect(card).toContain('applyToday((prev) => setSquatDailyCap(prev, amount))');
   });

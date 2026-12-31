@@ -5,6 +5,8 @@ import { EXERCISE_COPY } from '../src/lib/exercise';
 import { PRIVACY_COPY } from '../src/lib/privacyCopy';
 
 const read = (path: string): string => readFileSync(path, 'utf8');
+const stripComments = (src: string): string =>
+  src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1').replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, '');
 
 describe('v2.0.6 디자인 다듬기 — 화면별 계약', () => {
   it('에메랄드 버튼·칩 그림자(shadow-mint)는 번지는 컬러 그림자가 아닌 1px 얇은 중립 그림자다', () => {
@@ -33,7 +35,7 @@ describe('v2.0.6 디자인 다듬기 — 화면별 계약', () => {
     expect(child).not.toContain('EXERCISE_COPY.ruleLead');
   });
 
-  it('미션용(자녀·부모 공통): 가운데 큼직한 단일 메인 CTA `운동 시작` + 카메라 끄기/수동 기록 폴백 유지', () => {
+  it('미션용(자녀·부모 공통): 가운데 큼직한 단일 메인 CTA `운동 시작` + 카메라 끄기 유지, 수동 기록 UI 없음 (v2.0.15)', () => {
     expect(EXERCISE_COPY.cameraStart).toBe('운동 시작');
     const panel = read('src/components/SquatPosturePanel.tsx');
     expect(panel).toContain('EXERCISE_COPY.cameraStart');
@@ -41,8 +43,10 @@ describe('v2.0.6 디자인 다듬기 — 화면별 계약', () => {
     expect(panel).toContain('min-h-[72px]');
     expect(panel).toContain('text-[20px]');
     expect(panel).toContain("t('camera-stop')");
-    expect(panel).toContain("t('manual-toggle')");
-    expect(panel).toContain('▾');
+    expect(panel).not.toContain("t('manual-toggle')");
+    expect(stripComments(panel)).not.toContain('수동 기록');
+    expect(panel).not.toContain("t('plus-1')");
+    expect(panel).not.toContain("t('plus-10')");
     // 자녀·부모 모두 같은 패널을 쓰고, 부모도 통합 카드 구조
     expect(read('src/pages/ChildMissionPage.tsx')).toContain('SquatPosturePanel');
     const parent = read('src/pages/ParentMissionPage.tsx');

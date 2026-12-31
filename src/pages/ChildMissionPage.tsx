@@ -24,12 +24,14 @@ import { useSquatLocalState } from '../lib/useSquatLocalState';
  *   내리고, `{reps} / {capReps}개` 진행 표시는 카메라를 켠 운동 실행 화면 안에 보여 준다.
  * · v2.0.5: 온디바이스 카메라 자세 판독(PoseLandmarker)으로 스쿼트 횟수를 자동으로 센다.
  *   사진 촬영·저장 없음.
+ * · v2.0.15: 수동 기록 UI 제거 — 스쿼트 횟수는 카메라 자동 인식으로만 올라간다.
  */
 export function ChildMissionPage() {
-  const { state, applyToday, resetToday } = useSquatLocalState();
+  const { state, applyToday } = useSquatLocalState();
   const summary = summarizeSquat(state.reps, state.rewardPer10, state.dailyCapReps);
 
-  const addReps = (delta: number) => applyToday((prev) => stepSquatReps(prev, delta));
+  // 카메라 자동 인식이 스쿼트 1회를 셀 때마다 오늘 횟수에 +1
+  const addOne = () => applyToday((prev) => stepSquatReps(prev, 1));
 
   return (
     <div className="space-y-5">
@@ -71,19 +73,7 @@ export function ChildMissionPage() {
         reps={state.reps}
         capReps={summary.capReps}
         headerSummary={`${state.reps}개 · ${summary.doneSets}세트 인정`}
-        recordedLabel={
-          <>
-            오늘 <span className="num font-bold text-subink">{state.reps}개</span> 기록됨
-            {summary.capReached
-              ? ` (상한 ${summary.capReps}개${summary.extraReps > 0 ? ` · 연습 ${summary.extraReps}개` : ''})`
-              : ''}
-          </>
-        }
-        addTenLabel="+10개 기록"
-        resetLabel="초기화"
-        onAddOne={() => addReps(1)}
-        onAddTen={() => addReps(10)}
-        onReset={resetToday}
+        onCount={addOne}
       />
 
       {/* 부모 규칙에서 정한 현재 적용 기준 — 운동 시작 카드 아래 읽기 전용 안내 카드 */}

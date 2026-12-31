@@ -132,14 +132,15 @@ describe('v2.0.5 부모 미션용 (/parent/mission) — 10개당 10P · 하루 �
     expect(parent).toContain('스쿼트');
   });
 
-  it('부모 보상 규칙: 10개당 10P · 하루 최대 100P (100개) · 짧은 응원 포인트 배지 · +1/+10/-10/초기화', () => {
+  it('부모 보상 규칙: 10개당 10P · 하루 최대 100P (100개) · 짧은 응원 포인트 배지 · 카메라 자동 인식(onCount)만 (v2.0.15 수동 기록 제거)', () => {
     expect(PARENT_SQUAT_POINTS_COPY.rule).toBe('10개당 10P · 하루 최대 100P (100개)');
     expect(PARENT_SQUAT_POINTS_COPY.badge).toBe('응원 포인트');
-    expect(PARENT_SQUAT_POINTS_COPY.addOneLabel).toBe('+1개 기록');
-    expect(PARENT_SQUAT_POINTS_COPY.addLabel).toBe('+10개 기록');
-    expect(PARENT_SQUAT_POINTS_COPY.minusLabel).toBe('-10개');
-    expect(PARENT_SQUAT_POINTS_COPY.resetLabel).toBe('초기화');
     expect(PARENT_SQUAT_POINTS_COPY.capReached).toBe('오늘 포인트 적립 완료 · 100/100P');
+    // v2.0.15 — 수동 기록 라벨은 제거됐다
+    expect('addOneLabel' in PARENT_SQUAT_POINTS_COPY).toBe(false);
+    expect('addLabel' in PARENT_SQUAT_POINTS_COPY).toBe(false);
+    expect('minusLabel' in PARENT_SQUAT_POINTS_COPY).toBe(false);
+    expect('resetLabel' in PARENT_SQUAT_POINTS_COPY).toBe(false);
     expect(parent).toContain('copy.rule');
     expect(parent).toContain('data-testid="parent-squat-badge"');
     expect(parent).toContain('오늘 {summary.reps}개');
@@ -148,16 +149,24 @@ describe('v2.0.5 부모 미션용 (/parent/mission) — 10개당 10P · 하루 �
     expect(parent).not.toContain('parentSquatProgressLine');
     expect(parent).toContain('copy.totalLabel');
     expect(parent).toContain('copy.capReached');
-    expect(parent).toContain('onAddOne={() => step(1)}');
-    expect(parent).toContain('onAddTen={() => step(10)}');
-    expect(parent).toContain('onMinusTen={() => step(-10)}');
-    expect(parent).toContain('onReset={reset}');
-    expect(parent).toContain('addOneLabel={copy.addOneLabel}');
-    expect(parent).toContain('addTenLabel={copy.addLabel}');
-    expect(parent).toContain('minusLabel={copy.minusLabel}');
-    expect(parent).toContain('resetLabel={copy.resetLabel}');
-    expect(parent).toContain('addOneDisabled={atCap}');
-    expect(parent).toContain('addTenDisabled={atCap}');
+    expect(parent).toContain('onCount={addOne}');
+    expect(parent).toContain('addParentSquatReps(prev, toDateKey(new Date()), 1)');
+    for (const banned of [
+      'recordedLabel',
+      'addOneLabel',
+      'addTenLabel',
+      'minusLabel',
+      'resetLabel',
+      'onAddTen',
+      'onMinusTen',
+      'onReset',
+      'addOneDisabled',
+      'addTenDisabled',
+      'step(10)',
+      'step(-10)',
+    ]) {
+      expect(parent, `부모 미션용에 남으면 안 되는 수동 기록 요소: ${banned}`).not.toContain(banned);
+    }
   });
 
   it('부모 미션은 사진을 찍거나 저장하지 않고, 사족 문구도 없다', () => {
@@ -179,14 +188,14 @@ describe('v2.0.5 부모 미션용 (/parent/mission) — 10개당 10P · 하루 �
   });
 });
 
-describe('v2.0.5 공유 자세 판독기 패널 (SquatPosturePanel) — 온디바이스 카메라 + 접힌 수동 기록', () => {
+describe('v2.0.5 공유 자세 판독기 패널 (SquatPosturePanel) — 온디바이스 카메라 자동 인식 (v2.0.15 수동 기록 제거)', () => {
   const panel = read('src/components/SquatPosturePanel.tsx');
 
   it('카메라 OFF: 운동 시작 메인 버튼 · 한 줄 구도 안내 · 사족 문구 없음', () => {
     expect(panel).toContain('EXERCISE_COPY.setupCue');
     expect(panel).toContain('EXERCISE_COPY.cameraStart');
     expect(panel).toContain('EXERCISE_COPY.cameraStop');
-    expect(panel).toContain('EXERCISE_COPY.manualToggle');
+    expect(panel).not.toContain('EXERCISE_COPY.manualToggle');
     expect(panel).toContain("t('camera-start')");
     expect(panel).toContain("t('camera-stop')");
     expect(panel).toContain('aria-label="스쿼트 자세 판독기"');
@@ -222,16 +231,30 @@ describe('v2.0.5 공유 자세 판독기 패널 (SquatPosturePanel) — 온디�
     expect(panel).toContain('camera.countTick');
   });
 
-  it('수동 기록은 접힌 details 안의 +1개 / +10개 (+되돌리기 / 초기화) 뿐이다', () => {
-    expect(panel).toContain('<details');
-    expect(panel).toContain('<summary');
-    expect(panel).toContain("t('manual-toggle')");
-    expect(panel).toContain("t('plus-1')");
-    expect(panel).toContain("t('plus-10')");
-    expect(panel).toContain("t('minus')");
-    expect(panel).toContain("t('reset')");
+  it('v2.0.15 — 수동 기록 토글·+1개/+10개 수동 추가 버튼·되돌리기/초기화 UI가 전면 제거됐다', () => {
+    const visible = stripComments(panel);
+    for (const banned of [
+      '<details',
+      '<summary',
+      'manual-details',
+      'manual-toggle',
+      "t('plus-1')",
+      "t('plus-10')",
+      "t('minus')",
+      "t('reset')",
+      'recordedLabel',
+      'onAddTen',
+      'onMinusTen',
+      'onReset',
+      '수동 기록',
+      '+1개',
+      '+10개',
+    ]) {
+      expect(visible, `패널에 남으면 안 되는 수동 기록 요소: ${banned}`).not.toContain(banned);
+    }
+    expect(panel).toContain('onCount: () => void;');
+    expect(panel).toContain('useSquatPoseCamera(onCount)');
     expect(panel).toContain("t('posture-reps')");
-    expect(panel).toContain('recordedLabel');
   });
 
   it('패널은 사진·스냅샷·localStorage 저장이 없다', () => {
@@ -261,9 +284,10 @@ describe('v2.0.5 스쿼트 카메라 훅 (useSquatPoseCamera)', () => {
     expect(hook).not.toContain('XMLHttpRequest');
     expect(hook).not.toContain('http://');
     expect(hook).not.toContain('https://');
-    // 에러 시 친절한 배너 + 수동 기록 폴백
+    // 에러 시 친절한 배너 — v2.0.15 수동 기록 폴백 문구는 없다
     expect(hook).toContain('카메라를 켤 수 없어요');
-    expect(hook).toContain('수동 기록을 써 주세요');
+    expect(hook).toContain('카메라 권한을 확인해 주세요');
+    expect(stripComments(hook)).not.toContain('수동 기록');
   });
 });
 
