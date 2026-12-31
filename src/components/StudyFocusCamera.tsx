@@ -1,11 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  detectDeviceKind,
-  judgeFocusPose,
+  createAttentionEngine,
+  eyeAspectFromLandmarks,
+  gazeFromBlendshapes,
   makeFocusAggregation,
   poseFromLandmarks,
+  stepAttentionEngine,
+  type AttentionEngineState,
   type FocusAggregation,
   type FocusAggregationCounters,
+  type StudyAttention,
 } from '../lib/focusPose';
 import { loadFaceLandmarker, type FaceLandmarkerLike } from '../lib/faceLandmarker';
 import {
@@ -26,13 +30,12 @@ import {
   getCameraConstraints,
   isMirroredFacing,
   toggleFacingMode,
+  type FaceVerdict,
   type FacingMode,
   type StudyGateResult,
 } from '../lib/studyFocus';
 
 const DETECT_INTERVAL_MS = 250;
-/** 얼굴 유무·자세가 2표본(≈0.5초) 연속 같을 때만 상태를 바꾼다 — 깜빡임 방지 */
-const GATE_STABLE_SAMPLES = 2;
 /** 딴짓 물체가 연속 감지되면 3초 동안 일시정지를 유지한다 */
 const DISTRACTION_HOLD_MS = 3000;
 
@@ -93,11 +96,8 @@ export function StudyFocusCamera({
   const objectTrackerRef = useRef<DistractionTrackerState>(createDistractionTracker());
   const distractionTimerRef = useRef<number | null>(null);
   const runIdRef = useRef(0);
-  const pendingRef = useRef<{ face: 'none' | 'present'; verdict: 'focus' | 'warn' | null; count: number }>({
-    face: 'none',
-    verdict: null,
-    count: 0,
-  });
+  // v2.0.8 판정 엔진 — 눈 감김 지속 표본 수 + 안정화기(정지 즉시 · 재개 3표본)
+  const engineRef = useRef<AttentionEngineState>(createAttentionEngine());
   const countersRef = useRef<FocusAggregationCounters>({ ...EMPTY_COUNTERS });
 
   const [facing, setFacing] = useState<FacingMode>(DEFAULT_FACING_MODE);
@@ -110,14 +110,9 @@ export function StudyFocusCamera({
   aiStateRef.current = aiState;
   const [streamNonce, setStreamNonce] = useState(0);
   const [faceState, setFaceState] = useState<'none' | 'present' | null>(null);
-  const [verdictStatus, setVerdictStatus] = useState<'focus' | 'warn' | null>(null);
+  const [verdictStatus, setVerdictStatus] = useState<FaceVerdict>(null);
   const [objectStatus, setObjectStatus] = useState<ObjectStatus>(null);
   const [distractionActive, setDistractionActive] = useState(false);
-
-  const device = useMemo(() => {
-    if (typeof navigator === 'undefined') return 'pc' as const;
-    return detectDeviceKind(navigator.userAgent, navigator.maxTouchPoints ?? 0);
-  }, []);
 
   const lectureModeRef = useRef(lectureMode);
   lectureModeRef.current = lectureMode;
@@ -179,7 +174,7 @@ export function StudyFocusCamera({
       });
       setCameraOn(true);
       setStreamNonce((n) => n + 1);
-      pendingRef.current = { face: 'none', verdict: null, count: 0 };
+      engineRef.current = createAttentionEngine();
 
       if (aiStateRef.current !== 'ready') {
         setAiState('loading');
@@ -242,7 +237,26 @@ export function StudyFocusCamera({
     });
   }, [cameraOn, streamNonce]);
 
-  // 얼굴 자세 판정 루프 — 카메라와 모델이 준비된 동안만 돈다
+  // v2.0.8 집중 판정 루프 — 고개(yaw·pitch) + 눈 시선(eyeLook) + 눈 감음(eyeBlink)을 합쳐 판정한다
+  // · 폰 응시·눈 감음 지속은 즉시 정지, 재개는 연속 3표본(≈0.75초) 이상 안정될 때만
+  const applyConfirmedAttention = useCallback((attention: StudyAttention | null) => {
+    if (attention === null) {
+      setFaceState(null);
+      setVerdictStatus(null);
+      return;
+    }
+    if (attention === 'no_face') {
+      setFaceState('none');
+      setVerdictStatus(null);
+      return;
+    }
+    setFaceState('present');
+    if (attention === 'focused') setVerdictStatus('focus');
+    else if (attention === 'looking_at_phone') setVerdictStatus('phone');
+    else if (attention === 'eyes_closed') setVerdictStatus('eyes_closed');
+    else setVerdictStatus('warn');
+  }, []);
+
   useEffect(() => {
     if (!cameraOn || aiState !== 'ready') return;
     const id = window.setInterval(() => {
@@ -250,7 +264,7 @@ export function StudyFocusCamera({
       const landmarker = landmarkerRef.current;
       if (!video || !landmarker || video.readyState < 2 || video.videoWidth === 0) return;
 
-      let result: { faceLandmarks?: import('../lib/focusPose').FaceLandmark[][] };
+      let result: import('../lib/faceLandmarker').FaceLandmarkerResultLike;
       try {
         result = landmarker.detectForVideo(video, performance.now());
       } catch {
@@ -258,56 +272,40 @@ export function StudyFocusCamera({
       }
       const landmarks = result.faceLandmarks?.[0];
       const counting = runningRef.current;
+      const lectureMode = lectureModeRef.current;
 
       if (!landmarks || landmarks.length === 0) {
+        // 얼굴이 안 보임 = 책만 비추기·자리 비움 — book 감지 여부와 무관하게 집중 아님
         if (counting) {
           countersRef.current.totalSamples += 1;
           countersRef.current.noFaceSamples += 1;
-          emitMetrics();
         }
-        const pending = pendingRef.current;
-        if (pending.face === 'none' && pending.verdict === null) pending.count += 1;
-        else {
-          pending.face = 'none';
-          pending.verdict = null;
-          pending.count = 1;
-        }
-        if (pending.count >= GATE_STABLE_SAMPLES) {
-          setFaceState('none');
-          setVerdictStatus(null);
-        }
+        const next = stepAttentionEngine(engineRef.current, { pose: null, gaze: null }, { lectureMode });
+        engineRef.current = next;
+        if (counting) emitMetrics();
+        applyConfirmedAttention(next.stabilizer.current);
         return;
       }
 
-      const nextPose = poseFromLandmarks(landmarks);
-      const nextVerdict = judgeFocusPose(nextPose, {
-        device,
-        lectureMode: lectureModeRef.current,
-        calibration: null,
-      });
+      const pose = poseFromLandmarks(landmarks);
+      const gaze = gazeFromBlendshapes(result.faceBlendshapes?.[0]?.categories);
+      // blendshape 가 없을 때만 468 랜드마크의 눈 뜬 정도(EAR)를 폴백으로 쓴다
+      const eyeAspect = gaze ? null : eyeAspectFromLandmarks(landmarks);
+      const next = stepAttentionEngine(engineRef.current, { pose, gaze, eyeAspect }, { lectureMode });
+      engineRef.current = next;
+      const confirmed = next.stabilizer.current;
 
       if (counting) {
         countersRef.current.totalSamples += 1;
         countersRef.current.sampledMs += DETECT_INTERVAL_MS;
-        if (nextVerdict.status === 'focus') countersRef.current.focusSamples += 1;
+        if (confirmed === 'focused') countersRef.current.focusSamples += 1;
         else countersRef.current.warningSamples += 1;
         emitMetrics();
       }
-
-      const pending = pendingRef.current;
-      if (pending.face === 'present' && pending.verdict === nextVerdict.status) pending.count += 1;
-      else {
-        pending.face = 'present';
-        pending.verdict = nextVerdict.status;
-        pending.count = 1;
-      }
-      if (pending.count >= GATE_STABLE_SAMPLES) {
-        setFaceState('present');
-        setVerdictStatus(nextVerdict.status);
-      }
+      applyConfirmedAttention(confirmed);
     }, DETECT_INTERVAL_MS);
     return () => window.clearInterval(id);
-  }, [cameraOn, aiState, device, emitMetrics]);
+  }, [cameraOn, aiState, emitMetrics, applyConfirmedAttention]);
 
   // 순공 시간 누적 — 집중 phase && 타이머가 흐르는 동안만 더한다
   useEffect(() => {
@@ -385,7 +383,7 @@ export function StudyFocusCamera({
     // 기존 MediaStream 트랙 stop → 새 facingMode 로 재요청
     runIdRef.current += 1;
     clearStream();
-    pendingRef.current = { face: 'none', verdict: null, count: 0 };
+    engineRef.current = createAttentionEngine();
     objectTrackerRef.current = createDistractionTracker();
     if (distractionTimerRef.current) window.clearTimeout(distractionTimerRef.current);
     setFaceState(null);

@@ -10,6 +10,7 @@ import { GongbuyongMascot } from '../components/GongbuyongMascot';
 import { SessionCard } from '../components/SessionCard';
 import { SquatNudge } from '../components/SquatNudge';
 import { StudySessionView } from '../components/StudySessionView';
+import { StudyGuideSheet } from '../components/StudyGuideSheet';
 import { STUDY_GUIDE_COPY } from '../lib/studyGuide';
 import { calcCapUsage, computeBalance, getTimerPreset, TIMER_PRESETS } from '../lib/points';
 import { formatDuration, formatHmsClock, formatNumber, formatWon } from '../lib/format';
@@ -54,6 +55,7 @@ export function ChildStudyPage() {
   const [customFocusMin, setCustomFocusMin] = useState(25);
   const [customBreakMin, setCustomBreakMin] = useState(5);
   const [lectureOn, setLectureOn] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
 
   const selectSubject = (next: SubjectKey) => {
     setSubject(next);
@@ -101,7 +103,7 @@ export function ChildStudyPage() {
     : null;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-2.5">
       {/* 세션 종료 직후 — 방금 끝난 공부 + 스쿼트 유도 */}
       {lastEnded && (
         <div className="space-y-3">
@@ -113,30 +115,30 @@ export function ChildStudyPage() {
         </div>
       )}
 
-      {/* ① 용돈 누계 카드 — 컴팩트 */}
+      {/* ① 용돈 누계 카드 — 컴팩트 (360×640 첫 화면에 공부 시작까지 한눈에) */}
       <section
-        className="card px-5 py-4"
+        className="card px-4 py-2.5"
         data-testid="study-earned-card"
         aria-label="오늘 쌓인 용돈"
       >
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
           <div className="min-w-0">
-            <p className="text-[13px] font-semibold text-muted">오늘 쌓인 용돈</p>
-            <div className="mt-1 flex items-baseline gap-1">
+            <p className="text-[12px] font-semibold text-muted">오늘 쌓인 용돈</p>
+            <div className="mt-0.5 flex items-baseline gap-1">
               <span
-                className="num text-[44px] font-extrabold leading-none tracking-[-0.045em] text-ink"
+                className="num text-[38px] font-extrabold leading-none tracking-[-0.045em] text-ink"
                 data-testid="today-earned"
               >
                 {formatNumber(today.earned)}
               </span>
-              <span className="text-[22px] font-extrabold tracking-[-0.02em] text-ink">원</span>
+              <span className="text-[19px] font-extrabold tracking-[-0.02em] text-ink">원</span>
             </div>
-            <p className="mt-2 text-[13px] font-semibold text-subink" data-testid="reward-rule">
+            <p className="mt-1 text-[12px] font-semibold leading-snug text-subink" data-testid="reward-rule">
               {formatStudyRewardRule(rules.rate_per_hour)}
             </p>
             {today.pending > 0 && (
               <p
-                className="mt-1 inline-flex items-center gap-1.5 text-[13px] font-semibold text-warn-dark"
+                className="mt-0.5 inline-flex items-center gap-1.5 text-[12px] font-semibold leading-snug text-warn-dark"
                 data-testid="today-pending"
               >
                 <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-warn" />
@@ -148,7 +150,7 @@ export function ChildStudyPage() {
             <span aria-hidden="true" className="absolute inset-2 rounded-full bg-mint-soft/70 blur-xl" />
             <GongbuyongMascot
               variant="avatar"
-              className="relative -mr-1 h-[76px] w-[76px]"
+              className="relative -mr-1 h-[60px] w-[60px]"
               testId="study-dino"
               labelled
             />
@@ -168,7 +170,7 @@ export function ChildStudyPage() {
                 aria-pressed={active}
                 onClick={() => selectSubject(s)}
                 data-testid={`subject-${s}`}
-                className={`min-h-[44px] rounded-full border px-2 text-[15px] font-bold transition ${
+                className={`min-h-[40px] rounded-full border px-2 py-1.5 text-[14px] font-bold leading-none transition ${
                   active
                     ? 'pill-active border-transparent shadow-mint'
                     : 'border-line bg-white text-subink hover:bg-slate-50'
@@ -183,7 +185,7 @@ export function ChildStudyPage() {
 
       {/* ③ 옵시디언 타이머 — 00:00:00 정지 대기 + 공부 시작 */}
       <section
-        className="rounded-[24px] border border-[#1B2823] bg-[#0D1110] px-5 py-4 text-[#F2F5F3] shadow-card"
+        className="rounded-[22px] border border-[#1B2823] bg-[#0D1110] px-4 py-3 text-[#F2F5F3] shadow-card"
         data-testid="study-timer-card"
       >
         <div className="flex items-center justify-between gap-2">
@@ -196,22 +198,19 @@ export function ChildStudyPage() {
             대기 중
           </span>
         </div>
-        <div className="mt-1.5 text-center">
+        <div className="mt-1 text-center">
           <div
-            className="num text-[56px] font-extrabold leading-none tracking-[-0.03em] text-[#F2F5F3]"
+            className="num text-[46px] font-extrabold leading-none tracking-[-0.03em] text-[#F2F5F3]"
             data-testid="study-idle-clock"
           >
             {formatHmsClock(0)}
           </div>
-          <p className="mt-2 text-[12px] font-medium text-[#7E938A]">
-            공부를 시작하면 카메라가 저절로 켜져요
-          </p>
         </div>
         <button
           type="button"
           onClick={handleStart}
           data-testid="start-study"
-          className="mt-3 flex min-h-[72px] w-full items-center justify-center rounded-[20px] bg-[#0E7C5F] px-6 text-[20px] font-extrabold tracking-[-0.01em] text-white shadow-[0_12px_28px_rgba(11,107,80,0.35)] transition hover:bg-[#0B6B50] active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399]"
+          className="mt-2.5 flex min-h-[58px] w-full items-center justify-center rounded-[18px] bg-[#0E7C5F] px-6 text-[19px] font-extrabold tracking-[-0.01em] text-white shadow-[0_12px_28px_rgba(11,107,80,0.35)] transition hover:bg-[#0B6B50] active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399]"
         >
           공부 시작
         </button>
@@ -251,16 +250,34 @@ export function ChildStudyPage() {
         </div>
       </section>
 
-      {/* ↓ 스크롤 아래 — 책·노트 촬영 안내 (짧게) */}
+      {/* ↓ 스크롤 아래 — 책·노트 촬영 안내 (짧게) — 탭하면 추천 자세 예시 시트가 열린다 */}
       <section
         className="rounded-2xl border border-line bg-white px-4 py-3.5"
         aria-label={STUDY_GUIDE_COPY.title}
         data-testid="home-study-guide"
       >
-        <p className="text-[13px] font-bold text-mint-dark">{STUDY_GUIDE_COPY.title}</p>
-        <p className="mt-1.5 text-[13px] font-semibold leading-relaxed text-ink" data-testid="home-guide-framing">
-          {STUDY_GUIDE_COPY.framingLine}
-        </p>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[13px] font-bold text-mint-dark">{STUDY_GUIDE_COPY.title}</p>
+            <p className="mt-1.5 text-[13px] font-semibold leading-relaxed text-ink" data-testid="home-guide-framing">
+              {STUDY_GUIDE_COPY.framingLine}
+            </p>
+            <p className="mt-1 text-[13px] font-bold text-mint-dark" data-testid="home-guide-posture">
+              {STUDY_GUIDE_COPY.postureAngle}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setGuideOpen(true)}
+            data-testid="home-study-guide-open"
+            aria-label={`${STUDY_GUIDE_COPY.title} · ${STUDY_GUIDE_COPY.postureTitle} 보기`}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-line bg-white text-mint-dark transition hover:bg-mint-soft active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
+          >
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </button>
+        </div>
       </section>
 
       {/* ↓ 스크롤 아래 — 타이머 설정 (모드 · PC 인강) */}
@@ -402,6 +419,8 @@ export function ChildStudyPage() {
           <span>송금 완료 {formatWon(balance.paidOut)}</span>
         </div>
       </section>
+
+      <StudyGuideSheet open={guideOpen} onClose={() => setGuideOpen(false)} tone="light" />
     </div>
   );
 }

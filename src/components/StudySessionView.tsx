@@ -140,10 +140,13 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
   const manualPaused = manualOverride === 'pause';
   const manualRunning = manualOverride === 'run';
   const autoPaused = !isBreak && manualOverride === 'auto' && gate.canAutoJudge && !gate.studying;
+  // v2.0.8 눈 감음(졸음) 자동 일시정지에서는 상태 배지와 함께 '졸릴 때 스쿼트 한 번!' 유도를 보여 준다
+  const eyesClosedPaused = !isBreak && manualOverride === 'auto' && gate.status === 'eyes-closed';
   const showSquatNudge = shouldShowSquatNudge({
     phase: timer.phase,
     manualPaused,
     autoPaused,
+    eyesClosed: eyesClosedPaused,
   });
 
   const detailLine = (() => {
@@ -157,6 +160,10 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
         return '얼굴이 안 보여요 · 자리로 돌아오면 자동으로 다시 흘러요';
       case 'not-focused':
         return '공부 자세로 돌아오면 자동으로 다시 흘러요';
+      case 'phone':
+        return '폰을 내려놓고 책을 보면 다시 흘러요';
+      case 'eyes-closed':
+        return '눈을 뜨고 책을 보면 다시 흘러요';
       case 'distracted':
         return '딴짓 물체를 치우면 자동으로 다시 흘러요';
       case 'camera-error':
@@ -247,6 +254,13 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
           </span>
         </header>
 
+        {/* 쉬는 시간 · 직접 일시정지 — 공부 화면 안(카메라 위)에 바로 스쿼트 유도 (자동 일시정지 중에는 숨김) */}
+        {showSquatNudge && (
+          <div className="mt-3" data-testid="study-squat-nudge-wrap">
+            <SquatNudge tone="dark" />
+          </div>
+        )}
+
         {/* 자동 카메라 — 전면 셀프캠 기본 · 전/후면 전환 스위치 */}
         <div className="mt-4">
           <StudyFocusCamera
@@ -290,13 +304,6 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
             오늘 누적 {todayTotalSec > 0 ? formatDuration(todayTotalSec) : '0분'} · 이번 주 한도 {weekPct}%
           </p>
         </div>
-
-        {/* 쉬는 시간 · 직접 일시정지 → 스쿼트 유도 */}
-        {showSquatNudge && (
-          <div className="mt-4">
-            <SquatNudge tone="dark" />
-          </div>
-        )}
 
         {/* 카메라/모델 실패 폴백 배너 */}
         {gateFailure && (
@@ -358,9 +365,20 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
               </button>
             </div>
           ) : (
-            <button type="button" className={DARK_PRIMARY_BTN} onClick={handleFinish} data-testid="finish-study">
-              공부 끝내기
-            </button>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                className={DARK_OUTLINE_BTN}
+                onClick={handleManualPause}
+                data-testid="pause-study"
+              >
+                <PauseGlyph />
+                잠깐 쉬기
+              </button>
+              <button type="button" className={DARK_PRIMARY_BTN} onClick={handleFinish} data-testid="finish-study">
+                공부 끝내기
+              </button>
+            </div>
           )}
 
           <div className="mt-4 flex items-center justify-center gap-4 text-[12px] font-medium text-[#7E938A]">

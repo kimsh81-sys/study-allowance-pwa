@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { STUDY_GUIDE_COPY } from '../lib/studyGuide';
+import { StudyPostureDiagram } from './StudyPostureDiagram';
 
 /**
  * 카메라 촬영 안내 시트 — 촬영 구도(책·노트)만 짧게 담는다.
@@ -70,6 +71,28 @@ export function StudyGuideSheet({
         </div>
 
         <div className="space-y-5 overflow-y-auto px-6 py-3">
+          {/* v2.0.8 추천 자세 — 약 50cm 거리 · 측면 45°~90° 예시 그림 */}
+          <section className="space-y-2.5" data-testid="study-guide-posture">
+            <h3 className={`text-[13px] font-bold ${dark ? 'text-[#34D399]' : 'text-mint-dark'}`}>
+              {STUDY_GUIDE_COPY.postureTitle}
+            </h3>
+            <StudyPostureDiagram className="h-auto w-full rounded-[18px]" />
+            <p
+              className={`text-[17px] font-extrabold leading-snug tracking-[-0.01em] ${
+                dark ? 'text-[#F2F5F3]' : 'text-ink'
+              }`}
+              data-testid="study-guide-posture-angle"
+            >
+              {STUDY_GUIDE_COPY.postureAngle}
+            </p>
+            <p
+              className={`text-[13px] font-medium leading-relaxed ${dark ? 'text-[#93A69D]' : 'text-subink'}`}
+              data-testid="study-guide-posture-line"
+            >
+              {STUDY_GUIDE_COPY.postureLine}
+            </p>
+          </section>
+
           <section
             className={`rounded-2xl px-4 py-4 ${dark ? 'bg-[#0F241D]' : 'bg-mint-soft'}`}
             data-testid="study-guide-framing"

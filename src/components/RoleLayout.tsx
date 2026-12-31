@@ -24,7 +24,7 @@ export function ChildLayout() {
   return (
     <div className="min-h-[100dvh] bg-canvas">
       <header className="sticky top-0 z-20 border-b border-line/70 bg-canvas/90 backdrop-blur">
-        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-5 py-2.5">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-2 px-5 py-1.5">
           <Link to="/child/study" className="flex min-w-0 items-center gap-2.5" aria-label="공부용으로">
             <DinoSilhouette />
             <div className="min-w-0 leading-tight">
@@ -52,7 +52,7 @@ export function ChildLayout() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl px-5 pb-32 pt-4 sm:pt-5">
+      <main className="mx-auto max-w-3xl px-5 pb-32 pt-2 sm:pt-5">
         <Outlet />
       </main>
 

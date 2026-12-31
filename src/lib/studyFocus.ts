@@ -1,4 +1,6 @@
-// 공부하면 용돈줌 v2.0.7 — 공부용 자동 카메라·집중 게이트·타이머 가드 순수 로직
+// 공부하면 용돈줌 v2.0.8 — 공부용 자동 카메라·집중 게이트·타이머 가드 순수 로직
+// · v2.0.8: 폰 응시(looking_at_phone)·눈 감음(eyes_closed) 게이트를 추가했다.
+//   책 감지(book)는 보조 pill 일 뿐 타이머 진행 조건이 아니다 — 얼굴·시선 판정이 없으면 항상 정지.
 //
 // · 진입 직후 타이머는 00:00:00 정지 대기 — 자동으로 흐르지 않는다
 // · 공부 시작 → 전면 셀프캠(facingMode 'user') 기본 ON, 전면은 미러링 / 후면은 미러링 해제
@@ -54,8 +56,13 @@ export type GateStatus =
   | 'away'
   | 'not-focused'
   | 'distracted'
+  | 'phone'
+  | 'eyes-closed'
   | 'camera-error'
   | 'ai-error';
+
+/** v2.0.8 얼굴 판정 결과 — focus=순공, warn=집중 안 됨, phone=폰 응시(즉시 중지), eyes_closed=눈 감음 */
+export type FaceVerdict = 'focus' | 'warn' | 'phone' | 'eyes_closed' | null;
 
 export type GateTone = 'focus' | 'warn' | 'idle' | 'error';
 
@@ -63,12 +70,14 @@ export interface StudyGateInput {
   cameraOn: boolean;
   cameraError: string | null;
   aiState: CameraAiState;
-  /** 안정화(연속 2표본) 후 확정된 얼굴 상태. null = 아직 첫 판정 전 */
+  /** 안정화 후 확정된 얼굴 상태. null = 아직 첫 판정 전 */
   faceState: 'none' | 'present' | null;
-  /** 확정된 자세 판정 — focus = 순공, warn = 딴짓 경고 */
-  verdictStatus: 'focus' | 'warn' | null;
+  /** 확정된 자세·시선 판정 — focus = 순공, warn = 집중 안 됨, phone = 폰 응시, eyes_closed = 눈 감음 */
+  verdictStatus: FaceVerdict;
   /** 딴짓 물체(cell phone · remote · tv · sports ball) 연속 감지로 일시정지 유지 중 */
   distractionActive: boolean;
+  /** 책·노트 감지 여부 — 보조 표시용. v2.0.8 게이트 판정에는 쓰지 않는다 (집중 조건 아님) */
+  bookDetected?: boolean;
 }
 
 export interface StudyGateResult {
@@ -88,6 +97,8 @@ export const STUDY_GATE_LABELS = {
   away: '자리 비움 · 일시정지',
   notFocused: '집중 안 됨 · 일시정지',
   distracted: '딴짓 감지 · 일시정지',
+  phone: '폰 보는 중 · 일시정지',
+  eyesClosed: '눈 감음 · 일시정지',
   cameraError: '카메라를 켜지 못했어요 · 수동 제어',
   aiError: '집중 판정을 못 켰어요 · 수동 제어',
 } as const;
@@ -142,6 +153,25 @@ export function evaluateStudyGate(input: StudyGateInput): StudyGateResult {
       tone: 'warn',
     };
   }
+  // v2.0.8: 폰 응시·눈 감음은 얼굴이 보여도 즉시 정지 (책 감지 bookDetected 여부와 무관)
+  if (input.faceState === 'present' && input.verdictStatus === 'phone') {
+    return {
+      status: 'phone',
+      label: STUDY_GATE_LABELS.phone,
+      studying: false,
+      canAutoJudge: true,
+      tone: 'warn',
+    };
+  }
+  if (input.faceState === 'present' && input.verdictStatus === 'eyes_closed') {
+    return {
+      status: 'eyes-closed',
+      label: STUDY_GATE_LABELS.eyesClosed,
+      studying: false,
+      canAutoJudge: true,
+      tone: 'warn',
+    };
+  }
   if (input.faceState === 'present' && input.verdictStatus === 'focus') {
     return {
       status: 'focused',
@@ -160,7 +190,7 @@ export function evaluateStudyGate(input: StudyGateInput): StudyGateResult {
       tone: 'warn',
     };
   }
-  // 얼굴이 안 보이면 자리 비움 — 타이머 정지
+  // 얼굴이 안 보이면 자리 비움 — 타이머 정지 ('책만 비추기' 우회도 여기서 걸러진다)
   return {
     status: 'away',
     label: STUDY_GATE_LABELS.away,
@@ -256,7 +286,7 @@ export function formatStudyRewardRule(ratePerHour: number): string {
 // 쉬는 시간 → 스쿼트(미션용) 유도
 // ---------------------------------------------------------------------------
 export const SQUAT_NUDGE_COPY = {
-  title: '쉬는 시간! 스쿼트 하고 올래요?',
+  title: '공부하다 졸릴 때 스쿼트 한 번!',
   cta: '스쿼트 하러 가기',
   href: '/child/mission',
 } as const;
@@ -284,14 +314,17 @@ export interface SquatNudgeContext {
   phase?: 'focus' | 'break' | null;
   /** 사용자가 직접 '잠깐 쉬기'로 멈춘 상태 */
   manualPaused?: boolean;
-  /** 카메라 미공부 자동 일시정지(자리 비움·딴짓·비집중) — 이때는 상태 배지가 우선이라 유도를 숨긴다 */
+  /** 카메라 미공부 자동 일시정지(자리 비움·딴짓·폰 보는 중·비집중) — 이때는 상태 배지가 우선이라 유도를 숨긴다 */
   autoPaused?: boolean;
+  /** v2.0.8 눈 감음(졸음) 자동 일시정지 — '졸릴 때 스쿼트 한 번!' 유도를 보여 준다 */
+  eyesClosed?: boolean;
   /** 세션을 막 끝낸 직후 */
   justFinished?: boolean;
 }
 
 export function shouldShowSquatNudge(ctx: SquatNudgeContext): boolean {
   if (ctx.phase === 'break') return true;
+  if (ctx.eyesClosed) return true;
   if (ctx.autoPaused) return false;
   if (ctx.manualPaused) return true;
   return Boolean(ctx.justFinished);

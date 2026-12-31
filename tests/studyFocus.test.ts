@@ -171,18 +171,20 @@ describe('v2.0.7 집중 게이트 상태 배지', () => {
 });
 
 describe('v2.0.7 쉬는 시간/휴식 → 스쿼트(미션용) 유도', () => {
-  it('쉬는 시간 · 직접 일시정지 · 세션 종료 직후에만 유도 문구를 보여 주고, 카메라 자동 일시정지에서는 숨긴다', () => {
+  it('쉬는 시간 · 직접 일시정지 · 눈 감음(졸음) · 세션 종료 직후에만 유도 문구를 보여 주고, 다른 카메라 자동 일시정지에서는 숨긴다', () => {
     expect(shouldShowSquatNudge({ phase: 'break' })).toBe(true);
     expect(shouldShowSquatNudge({ phase: 'focus', manualPaused: true })).toBe(true);
     expect(shouldShowSquatNudge({ phase: null, justFinished: true })).toBe(true);
-    // 자리 비움·딴짓·비집중 자동 일시정지 → 상태 배지 우선, 스쿼트 유도 없음
+    // 자리 비움·딴짓·폰 보는 중·비집중 자동 일시정지 → 상태 배지 우선, 스쿼트 유도 없음
     expect(shouldShowSquatNudge({ phase: 'focus', autoPaused: true })).toBe(false);
     expect(shouldShowSquatNudge({ phase: 'focus', autoPaused: true, manualPaused: true })).toBe(false);
     expect(shouldShowSquatNudge({ phase: 'focus' })).toBe(false);
+    // v2.0.8 눈 감음(졸음) 자동 일시정지 → '공부하다 졸릴 때 스쿼트 한 번!' 유도 표시
+    expect(shouldShowSquatNudge({ phase: 'focus', autoPaused: true, eyesClosed: true })).toBe(true);
   });
 
-  it('문구·링크 계약: `쉬는 시간! 스쿼트 하고 올래요?` + 10개당 보상 + `/child/mission` 링크', () => {
-    expect(SQUAT_NUDGE_COPY.title).toBe('쉬는 시간! 스쿼트 하고 올래요?');
+  it('문구·링크 계약: `공부하다 졸릴 때 스쿼트 한 번!` + 10개당 보상 + `/child/mission` 링크', () => {
+    expect(SQUAT_NUDGE_COPY.title).toBe('공부하다 졸릴 때 스쿼트 한 번!');
     expect(SQUAT_NUDGE_COPY.cta).toBe('스쿼트 하러 가기');
     expect(SQUAT_NUDGE_COPY.href).toBe('/child/mission');
     expect(formatSquatNudgeSubline(100)).toBe('10개당 100원');
@@ -199,10 +201,20 @@ describe('v2.0.7 쉬는 시간/휴식 → 스쿼트(미션용) 유도', () => {
     const session = read('src/components/StudySessionView.tsx');
     expect(session).toContain('shouldShowSquatNudge');
     expect(session).toContain('<SquatNudge tone="dark" />');
+    expect(session).toContain('eyesClosedPaused');
+    // 잠깐 쉬기 버튼은 공부 중·자동 일시정지 중 버튼 줄에 항상 보이는 자리에 둔다
+    expect(session).toContain("data-testid=\"pause-study\"");
+    // 스쿼트 유도는 카메라보다 위에 두어 쉬는 상태에서 바로 보인다
+    expect(session.indexOf('study-squat-nudge-wrap')).toBeLessThan(session.indexOf('<StudyFocusCamera'));
 
     const study = read('src/pages/ChildStudyPage.tsx');
     expect(study).toContain('<SquatNudge tone="light" />');
     expect(study).toContain('lastEnded &&');
+    // 평소 공부용 대기 화면에는 스쿼트 유도가 없다 (lastEnded 블록 안에만 있음)
+    const nudgeIdx = study.indexOf('<SquatNudge tone="light" />');
+    const earnedIdx = study.indexOf('data-testid="study-earned-card"');
+    expect(nudgeIdx).toBeGreaterThan(-1);
+    expect(nudgeIdx).toBeLessThan(earnedIdx);
   });
 });
 
@@ -221,13 +233,14 @@ describe('v2.0.7 공부용 첫 화면 계약 — 3탭 · 헤더 풀네임 · 과
     expect(getChildHeaderTitle('/child/my')).toBe('마이');
   });
 
-  it('공부용 화면: 과목 칩 4종 · 00:00:00 정지 대기 · 72px `공부 시작` 버튼이 스크롤 위에 순서대로 있다', () => {
+  it('공부용 화면: 과목 칩 4종 · 00:00:00 정지 대기 · 58px `공부 시작` 버튼이 스크롤 위에 순서대로 있다', () => {
     const study = read('src/pages/ChildStudyPage.tsx');
     expect(study).toContain('SUBJECTS.map');
     expect(study).toContain('data-testid={`subject-${s}`}');
     expect(study).toContain('formatHmsClock(0)');
     expect(study).toContain('data-testid="study-idle-clock"');
-    expect(study).toContain('min-h-[72px]');
+    // v2.0.8: 360×640 짧은 뷰포트에서도 스크롤 0에 보이도록 CTA 를 58px 로 단단하게
+    expect(study).toContain('min-h-[58px]');
     expect(study).toContain('공부 시작');
     expect(study).toContain('formatStudyRewardRule');
     expect(study).toContain('data-testid="today-earned"');
