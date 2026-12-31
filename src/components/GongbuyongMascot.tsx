@@ -20,6 +20,19 @@ const MASCOT_FILE: Record<GongbuyongMascotVariant, string> = {
   ai: 'mascot-ai.png',
   piggy: 'mascot-piggy.png',
   shield: 'mascot-shield.png',
+  workout: 'mascot-workout.png',
+};
+
+/** 스크린리더용 마스코트 이름 — 운동 머리끈 공룡(v2.0.10)만 따로 부른다 */
+const MASCOT_ALT: Record<GongbuyongMascotVariant, string> = {
+  reading: '공부용 아기 공룡 마스코트',
+  avatar: '공부용 아기 공룡 마스코트',
+  trophy: '공부용 아기 공룡 마스코트',
+  goal: '공부용 아기 공룡 마스코트',
+  ai: '공부용 아기 공룡 마스코트',
+  piggy: '공부용 아기 공룡 마스코트',
+  shield: '공부용 아기 공룡 마스코트',
+  workout: '운동 머리끈을 쓴 아기 공룡 마스코트',
 };
 
 const mascotUrl = (file: string) => `${import.meta.env.BASE_URL}mascot/${file}`;
@@ -38,7 +51,7 @@ export function GongbuyongMascot({ variant = 'reading', className, labelled = fa
   return (
     <img
       src={mascotUrl(MASCOT_FILE[variant] ?? MASCOT_FILE.reading)}
-      alt={labelled ? '공부용 아기 공룡 마스코트' : ''}
+      alt={labelled ? MASCOT_ALT[variant] ?? MASCOT_ALT.reading : ''}
       aria-hidden={labelled ? undefined : true}
       draggable={false}
       data-testid={testId}

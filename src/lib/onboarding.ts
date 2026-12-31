@@ -7,7 +7,7 @@
 
 import type { Role } from '../types/v18';
 
-export type GongbuyongMascotVariant = 'reading' | 'avatar' | 'trophy' | 'goal' | 'ai' | 'piggy' | 'shield';
+export type GongbuyongMascotVariant = 'reading' | 'avatar' | 'trophy' | 'goal' | 'ai' | 'piggy' | 'shield' | 'workout';
 
 export interface OnboardingCard {
   id: string;

@@ -25,7 +25,7 @@ function localStore(): Storage | null {
 }
 
 /**
- * /parent/mission — 부모 `미션용` (v2.0.5)
+ * /parent/mission — 부모 `미션용` (v2.0.10 — 운동 머리끈 공룡 마스코트)
  * · 자녀 `미션용`(/child/mission)과 같은 스쿼트 자세 판독기 패널(SquatPosturePanel)을 쓴다.
  * · 보상 규칙: 10개당 10P · 하루 최대 100P(100개) — 앱 응원 포인트(현금 아님).
  *   자녀 용돈 정산과 별도의 포인트이며 부모 기기 localStorage에만 저장한다.
@@ -81,7 +81,7 @@ export function ParentMissionPage() {
             <span className="num font-bold text-ink">{summary.todayPoints}P</span>
           </p>
         </div>
-        <GongbuyongMascot variant="goal" className="h-[84px] w-[84px] shrink-0" labelled />
+        <GongbuyongMascot variant="workout" className="h-[84px] w-[84px] shrink-0" labelled />
       </section>
 
       {/* 한 박스에: 오늘 모은 응원 포인트(큰 숫자) + 진행도 + 누적 포인트 */}

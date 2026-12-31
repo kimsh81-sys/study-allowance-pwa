@@ -207,14 +207,11 @@ describe('v2.0.7 쉬는 시간/휴식 → 스쿼트(미션용) 유도', () => {
     // 스쿼트 유도는 카메라보다 위에 두어 쉬는 상태에서 바로 보인다
     expect(session.indexOf('study-squat-nudge-wrap')).toBeLessThan(session.indexOf('<StudyFocusCamera'));
 
+    // v2.0.10: 공부용 첫 화면(ChildStudyPage)에서는 스쿼트 유도를 완전히 뺐다 — 세션 화면 안에만 남는다
     const study = read('src/pages/ChildStudyPage.tsx');
-    expect(study).toContain('<SquatNudge tone="light" />');
     expect(study).toContain('lastEnded &&');
-    // 평소 공부용 대기 화면에는 스쿼트 유도가 없다 (lastEnded 블록 안에만 있음)
-    const nudgeIdx = study.indexOf('<SquatNudge tone="light" />');
-    const earnedIdx = study.indexOf('data-testid="study-earned-card"');
-    expect(nudgeIdx).toBeGreaterThan(-1);
-    expect(nudgeIdx).toBeLessThan(earnedIdx);
+    expect(study).not.toContain('SquatNudge');
+    expect(study).not.toContain('스쿼트');
   });
 });
 

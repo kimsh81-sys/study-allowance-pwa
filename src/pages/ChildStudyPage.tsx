@@ -8,7 +8,6 @@ import {
 import { BalanceThreeTier } from '../components/BalanceThreeTier';
 import { GongbuyongMascot } from '../components/GongbuyongMascot';
 import { SessionCard } from '../components/SessionCard';
-import { SquatNudge } from '../components/SquatNudge';
 import { StudySessionView } from '../components/StudySessionView';
 import { StudyGuideSheet } from '../components/StudyGuideSheet';
 import { STUDY_GUIDE_COPY } from '../lib/studyGuide';
@@ -104,15 +103,12 @@ export function ChildStudyPage() {
 
   return (
     <div className="space-y-2.5">
-      {/* 세션 종료 직후 — 방금 끝난 공부 + 스쿼트 유도 */}
+      {/* 세션 종료 직후 — 방금 끝난 공부 (v2.0.10: 공부용 첫 화면의 운동 유도 배너는 제거) */}
       {lastEnded && (
-        <div className="space-y-3">
-          <section className="space-y-3">
-            <h2 className="section-title">방금 끝난 공부</h2>
-            <SessionCard session={lastEnded} highlight allowDeleteProof />
-          </section>
-          <SquatNudge tone="light" />
-        </div>
+        <section className="space-y-3">
+          <h2 className="section-title">방금 끝난 공부</h2>
+          <SessionCard session={lastEnded} highlight allowDeleteProof />
+        </section>
       )}
 
       {/* ① 용돈 누계 카드 — 컴팩트 (360×640 첫 화면에 공부 시작까지 한눈에) */}

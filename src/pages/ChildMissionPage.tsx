@@ -12,13 +12,14 @@ import {
 import { useSquatLocalState } from '../lib/useSquatLocalState';
 
 /**
- * /child/mission — 미션용 (`미션하면 용돈줌`) v2.0.9
+ * /child/mission — 미션용 (`미션하면 용돈줌`) v2.0.10
  * · 스쿼트 10개 단위 적립 (10개 미만 미적립): Math.floor(reps/10) × 10개당 금액
  * · 하루 상한 기본 100개 — 하루 누적은 자녀 기기 로컬 날짜(YYYY-MM-DD) 기준으로
  *   localStorage에 저장되고, 세션을 나눠 해도 같은 날이면 합산된다.
  * · 상한 도달 시 "오늘은 여기까지" — 추가로 세어도 연습 기록만 남고 적립은 늘지 않는다.
  * · v2.0.9: 보상 조건 설정 UI(단가 칩·직접 입력·하루 상한 수정)를 전부 부모 `규칙` 화면으로 옮겼다.
  *   학생 화면은 부모가 정한 `적용 기준` 한 줄과 오늘 누적·금액·진행도만 읽기 전용으로 보여 준다.
+ * · v2.0.10: 마스코트를 운동 머리끈 공룡(mascot-workout.png)으로 바꿨다.
  * · v2.0.5: 온디바이스 카메라 자세 판독(PoseLandmarker)으로 스쿼트 횟수를 자동으로 센다.
  *   사진 촬영·저장 없음.
  */
@@ -36,7 +37,7 @@ export function ChildMissionPage() {
           <p className="text-[13px] font-bold text-mint-dark">오늘의 미션</p>
           <h1 className="hero-title mt-1.5 text-[32px]">{EXERCISE_COPY.title}</h1>
         </div>
-        <GongbuyongMascot variant="goal" className="h-[88px] w-[88px] shrink-0" labelled />
+        <GongbuyongMascot variant="workout" className="h-[88px] w-[88px] shrink-0" labelled />
       </section>
 
       {/* 한 박스에: 누적 횟수 + 오늘 쌓은 운동 용돈 + 적용 기준 + 진행도 */}
