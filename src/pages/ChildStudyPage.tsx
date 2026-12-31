@@ -24,6 +24,7 @@ import {
   type SubjectKey,
 } from '../lib/insights';
 import { formatStudyRewardRule } from '../lib/studyFocus';
+import { requestDeviceSensorPermissions } from '../lib/useDevicePosture';
 import type { TimerMode } from '../types/v18';
 
 function readSubject(): SubjectKey {
@@ -69,6 +70,9 @@ export function ChildStudyPage() {
 
   const handleStart = () => {
     const t = Date.now();
+    // v2.0.16 — iOS 센서 권한은 사용자 탭 안에서만 요청할 수 있어 여기서 조용히 1회 요청한다
+    // (안드로이드 크롬·PC 는 권한 API 가 없어 아무 일도 하지 않는다. 거부해도 안전 폴백)
+    void requestDeviceSensorPermissions();
     startTimer(
       {
         mode: selectedMode,

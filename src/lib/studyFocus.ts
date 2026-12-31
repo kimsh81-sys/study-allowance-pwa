@@ -58,11 +58,14 @@ export type GateStatus =
   | 'distracted'
   | 'phone'
   | 'eyes-closed'
+  | 'lying'
+  | 'phone-tilt'
+  | 'phone-motion'
   | 'camera-error'
   | 'ai-error';
 
-/** v2.0.8 얼굴 판정 결과 — focus=순공, warn=집중 안 됨, phone=폰 응시(즉시 중지), eyes_closed=눈 감음 */
-export type FaceVerdict = 'focus' | 'warn' | 'phone' | 'eyes_closed' | null;
+/** v2.0.8 얼굴 판정 결과 — focus=순공, warn=집중 안 됨, phone=폰 응시(즉시 중지), eyes_closed=눈 감음, lying=누운 자세(즉시 중지) */
+export type FaceVerdict = 'focus' | 'warn' | 'phone' | 'eyes_closed' | 'lying' | null;
 
 export type GateTone = 'focus' | 'warn' | 'idle' | 'error';
 
@@ -76,6 +79,10 @@ export interface StudyGateInput {
   verdictStatus: FaceVerdict;
   /** 딴짓 물체(cell phone · remote · tv · sports ball) 연속 감지로 일시정지 유지 중 */
   distractionActive: boolean;
+  /** v2.0.16 — 폰 거치 각도 확인 상태. null/undefined = 센서 없음·미지원·권한 거부(폴백: 차단 안 함), 'pending' = 이벤트는 오는데 정상 거치 미확인, 'ok' = 정상 거치 확인, 'bad' = 눕거나 뒤집힘 */
+  phonePosture?: 'ok' | 'pending' | 'bad' | null;
+  /** v2.0.16 — 폰이 손에 들려 흔들리는 중 (DeviceMotionEvent, 확정 후) */
+  phoneMoving?: boolean;
   /** 책·노트 감지 여부 — 보조 표시용. v2.0.8 게이트 판정에는 쓰지 않는다 (집중 조건 아님) */
   bookDetected?: boolean;
 }
@@ -99,6 +106,9 @@ export const STUDY_GATE_LABELS = {
   distracted: '딴짓 감지 · 일시정지',
   phone: '폰 보는 중 · 일시정지',
   eyesClosed: '눈 감음 · 일시정지',
+  lying: '누워 있음 · 일시정지',
+  phoneTilt: '거치해 주세요 · 일시정지',
+  phoneMotion: '폰 움직임 · 일시정지',
   cameraError: '카메라를 켜지 못했어요 · 수동 제어',
   aiError: '집중 판정을 못 켰어요 · 수동 제어',
 } as const;
@@ -153,6 +163,34 @@ export function evaluateStudyGate(input: StudyGateInput): StudyGateResult {
       tone: 'warn',
     };
   }
+  // v2.0.16 우선순위: 자리 비움 > 누워 있음 > 눈 감음 > 폰 보는 중 > 폰 각도 이상 > 폰 움직임
+  if (input.faceState === 'none') {
+    return {
+      status: 'away',
+      label: STUDY_GATE_LABELS.away,
+      studying: false,
+      canAutoJudge: true,
+      tone: 'warn',
+    };
+  }
+  if (input.faceState === 'present' && input.verdictStatus === 'lying') {
+    return {
+      status: 'lying',
+      label: STUDY_GATE_LABELS.lying,
+      studying: false,
+      canAutoJudge: true,
+      tone: 'warn',
+    };
+  }
+  if (input.faceState === 'present' && input.verdictStatus === 'eyes_closed') {
+    return {
+      status: 'eyes-closed',
+      label: STUDY_GATE_LABELS.eyesClosed,
+      studying: false,
+      canAutoJudge: true,
+      tone: 'warn',
+    };
+  }
   // v2.0.8: 폰 응시·눈 감음은 얼굴이 보여도 즉시 정지 (책 감지 bookDetected 여부와 무관)
   if (input.faceState === 'present' && input.verdictStatus === 'phone') {
     return {
@@ -163,10 +201,21 @@ export function evaluateStudyGate(input: StudyGateInput): StudyGateResult {
       tone: 'warn',
     };
   }
-  if (input.faceState === 'present' && input.verdictStatus === 'eyes_closed') {
+  // v2.0.16 '거치해야만 시작' — 센서 이벤트가 실제로 오는 기기에서는 정상 거치 각도가 확인되기 전까지,
+  // 또는 누움·뒤집힘 각도면 타이머를 0초에서 출발시키지 않는다. 센서가 없으면(null/undefined) 통과.
+  if (input.phonePosture === 'pending' || input.phonePosture === 'bad') {
     return {
-      status: 'eyes-closed',
-      label: STUDY_GATE_LABELS.eyesClosed,
+      status: 'phone-tilt',
+      label: STUDY_GATE_LABELS.phoneTilt,
+      studying: false,
+      canAutoJudge: true,
+      tone: 'warn',
+    };
+  }
+  if (input.phoneMoving) {
+    return {
+      status: 'phone-motion',
+      label: STUDY_GATE_LABELS.phoneMotion,
       studying: false,
       canAutoJudge: true,
       tone: 'warn',

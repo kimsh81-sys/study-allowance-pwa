@@ -237,11 +237,89 @@ export function isEyesClosedFrame(frame: { gaze: EyeGaze | null; eyeAspect?: num
   return false;
 }
 
-export type StudyAttention = 'focused' | 'looking_at_phone' | 'not_focused' | 'eyes_closed' | 'no_face';
+export type StudyAttention = 'focused' | 'looking_at_phone' | 'not_focused' | 'eyes_closed' | 'no_face' | 'lying';
 
 export interface JudgeStudyAttentionOptions {
   /** PC 인강 모드(lectureMode) — true 면 화면 정면 응시를 기존 취지대로 허용 */
   lectureMode: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// v2.0.16 — 누운 자세(침대) 차단: 고개 좌우 기울기(roll) 계산 + 눕기 판정
+//
+// v2.0.15 까지는 yaw·pitch(고개 방향 비율)와 눈 시선·눈 감음만 봤다. 침대에 옆으로 누워
+// 공부하면 yaw·pitch 가 '아래 숙임'처럼 보여 순공으로 인정됐다. 이제 눈 중심선의 기울기
+// (roll, 도)와 뒤로 크게 젖힌 고개(pitch)를 함께 봐 누운 자세를 즉시 차단한다.
+// 미러링(전면 셀프캠) 여부와 무관하게 절대값 |rollDeg| 로 판정한다.
+// ---------------------------------------------------------------------------
+
+/** roll 계산에 쓰는 눈 랜드마크 — 왼눈(33·133·159·145), 오른눈(263·362·386·374) */
+export const ROLL_EYE_LANDMARKS = {
+  left: [33, 133, 159, 145],
+  right: [263, 362, 386, 374],
+} as const;
+
+export const LYING_THRESHOLDS = {
+  /** 이 각도(이상)가 연속 2표본 지속되면 누워 있음 (0° = 똑바로 세움, ±90° = 옆으로 누움) */
+  enterRollDeg: 28,
+  /** 누워 있음 확정 후 이 각도(미만)면 정상으로 본다 — 재개는 여기서 + 기존 집중 조건 3표본 */
+  resumeRollDeg: 20,
+  /** 고개를 크게 뒤로 젖혀 천장을 보는 자세(입력 pitch) — 이 이하면 누워 있음 */
+  enterBackPitch: -0.14,
+  /** 누워 있음 확정 후 재개 기준 (pitch > -0.10) */
+  resumeBackPitch: -0.1,
+  /** 누워 있음 확정에 필요한 연속 표본 수 (250ms × 2 ≈ 0.5초) */
+  confirmSamples: 2,
+} as const;
+
+function meanLandmarkPoint(landmarks: FaceLandmark[], ids: readonly number[]): { x: number; y: number } | null {
+  let sx = 0;
+  let sy = 0;
+  let n = 0;
+  for (const id of ids) {
+    const p = landmarks[id];
+    if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.y)) return null;
+    sx += p.x;
+    sy += p.y;
+    n += 1;
+  }
+  if (n === 0) return null;
+  return { x: sx / n, y: sy / n };
+}
+
+/**
+ * 눈 중심을 잇는 선의 기울기(roll, 도).
+ * 0° = 똑바로 세운 얼굴, ±90° = 옆으로 누운 얼굴. 이미지 좌표(y 아래) 기준이라
+ * 오른눈이 왼눈보다 아래로 내려가면 +값이 된다. 판정에는 절대값 |rollDeg| 를 쓴다.
+ * 눈 랜드마크를 못 읽으면 볼(234·454) 선으로, 그것도 없으면 0° 로 폴백한다.
+ */
+export function estimateRollDeg(landmarks: FaceLandmark[]): number {
+  let left = meanLandmarkPoint(landmarks, ROLL_EYE_LANDMARKS.left);
+  let right = meanLandmarkPoint(landmarks, ROLL_EYE_LANDMARKS.right);
+  if (!left || !right) {
+    const cheekLeft = landmarks[234];
+    const cheekRight = landmarks[454];
+    if (!cheekLeft || !cheekRight) return 0;
+    left = { x: cheekLeft.x, y: cheekLeft.y };
+    right = { x: cheekRight.x, y: cheekRight.y };
+  }
+  const dx = right.x - left.x;
+  const dy = right.y - left.y;
+  if (!Number.isFinite(dx) || !Number.isFinite(dy) || Math.hypot(dx, dy) < 1e-4) return 0;
+  return (Math.atan2(dy, dx) * 180) / Math.PI;
+}
+
+/**
+ * 이번 표본의 자세가 '누워 있음'인지 — 고개 좌우 기울기(roll)와 뒤로 크게 젖힌 고개(pitch).
+ * 진입과 재개 임계값에 히스테리시스를 둔다: 눕기 진입 |roll| >= 28° (또는 pitch <= -0.14),
+ * 누운 상태 유지 |roll| >= 20° (또는 pitch <= -0.10). 이 아래로 3표본 유지돼야 재개된다.
+ */
+export function isLyingPose(pose: Pose, rollDeg: number | null | undefined, currentlyLying = false): boolean {
+  const roll = typeof rollDeg === 'number' && Number.isFinite(rollDeg) ? Math.abs(rollDeg) : 0;
+  const rollLimit = currentlyLying ? LYING_THRESHOLDS.resumeRollDeg : LYING_THRESHOLDS.enterRollDeg;
+  if (roll >= rollLimit) return true;
+  const pitchLimit = currentlyLying ? LYING_THRESHOLDS.resumeBackPitch : LYING_THRESHOLDS.enterBackPitch;
+  return pose.pitch <= pitchLimit;
 }
 
 /**
@@ -309,6 +387,7 @@ export const ATTENTION_CONFIRM_SAMPLES: Record<StudyAttention, number> = {
   eyes_closed: 1, // 엔진에서 1초 지속을 확인한 뒤 즉시 적용
   not_focused: 2, // ≤0.5초
   no_face: 2, // ≤0.5초 — 한 프레임 놓침 방지
+  lying: 2, // v2.0.16 누움: 연속 2표본(≈0.5초) 지속되면 즉시 일시정지
 };
 
 export interface AttentionStabilizerState {
@@ -346,6 +425,8 @@ export interface AttentionFrame {
   gaze: EyeGaze | null;
   /** blendshape 가 없을 때만 쓰는 EAR 폴백 값 */
   eyeAspect?: number | null;
+  /** v2.0.16 — 눈 중심선 기울기(roll, 도). 없으면 0° 로 본다 */
+  rollDeg?: number | null;
 }
 
 export interface AttentionEngineState {
@@ -373,6 +454,15 @@ export function stepAttentionEngine(
   if (!frame.pose) {
     return {
       stabilizer: stepAttentionStabilizer(state.stabilizer, 'no_face'),
+      closedSamples: 0,
+    };
+  }
+  // v2.0.16 — 누운 자세(고개 좌우 기울기 roll >= 28° 또는 고개를 뒤로 크게 젖힘)는 두 모드 모두 즉시 정지.
+  // 유지 중에는 완화된 임계값(roll >= 20° / pitch <= -0.10)으로 붙잡고, 정상 자세 3표본이어야 재개한다.
+  const currentlyLying = state.stabilizer.current === 'lying';
+  if (isLyingPose(frame.pose, frame.rollDeg, currentlyLying)) {
+    return {
+      stabilizer: stepAttentionStabilizer(state.stabilizer, 'lying'),
       closedSamples: 0,
     };
   }

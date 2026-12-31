@@ -16,6 +16,12 @@ function start(lectureMode = false) {
   startTimer({ mode: 'free', lectureMode, screenShare: false }, T0);
 }
 
+/** v2.0.16: tick 하나의 delta 상한이 10초라, 실제 1초 틱처럼 10초 단위로 나눠 진행한다 */
+function advance(untilMs: number, stepMs = 10_000) {
+  for (let t = T0 + stepMs; t < untilMs; t += stepMs) tickTimer(t);
+  tickTimer(untilMs);
+}
+
 beforeEach(() => {
   resetDemoData(new Date(T0));
 });
@@ -23,7 +29,7 @@ beforeEach(() => {
 describe('공부 끝내기 — 수동 결과 인증 없이 즉시 종료 + 자동 적립', () => {
   it('화면 인증(웹캠 고개 판정)으로 6분 집중 → 모달 없이 바로 확정 적립', () => {
     start();
-    tickTimer(T0 + 6 * 60 * 1000);
+    advance(T0 + 6 * 60 * 1000);
     const before = computeBalance(getAppState().ledger);
 
     const res = finishSessionNow({ screenVerified: true }, T0 + 6 * 60 * 1000);
@@ -50,7 +56,7 @@ describe('공부 끝내기 — 수동 결과 인증 없이 즉시 종료 + 자�
 
   it('화면 인증이어도 PC 인강 모드면 사유가 PC 인강 모드로 남는다', () => {
     start(true);
-    tickTimer(T0 + 10 * 60 * 1000);
+    advance(T0 + 10 * 60 * 1000);
     const res = finishSessionNow({ screenVerified: true }, T0 + 10 * 60 * 1000)!;
     expect(res.session.confidence_level).toBe('good');
     expect(res.session.confidence_reason).toBe('PC 인강 모드');
@@ -59,7 +65,7 @@ describe('공부 끝내기 — 수동 결과 인증 없이 즉시 종료 + 자�
 
   it('웹캠 없이(화면 인증 없음) 끝내도 모달 없이 종료되고 기존 규칙대로 확인 대기로 적립', () => {
     start();
-    tickTimer(T0 + 10 * 60 * 1000);
+    advance(T0 + 10 * 60 * 1000);
     const res = finishSessionNow({}, T0 + 10 * 60 * 1000)!;
     expect(getAppState().pendingFinish).toBeNull();
     expect(getAppState().timer).toBeNull();
@@ -72,7 +78,7 @@ describe('공부 끝내기 — 수동 결과 인증 없이 즉시 종료 + 자�
 
   it('화면 인증이어도 5분 미만은 기존 신뢰도 규칙대로 확인 대기', () => {
     start();
-    tickTimer(T0 + 2 * 60 * 1000);
+    advance(T0 + 2 * 60 * 1000);
     const res = finishSessionNow({ screenVerified: true }, T0 + 2 * 60 * 1000)!;
     expect(res.session.confidence_level).toBe('needs_review');
     expect(res.confidenceReason).toContain('5분 미만');
@@ -89,7 +95,7 @@ describe('공부 끝내기 — 수동 결과 인증 없이 즉시 종료 + 자�
 describe('화면 인증 집계(focusMetrics) 기반 confirmed / pending — 한 프레임 확정 차단', () => {
   it('① focus 1틱 후 카메라 OFF(커버리지 0%) → 확정이 아니라 확인 대기(pending), 차감 없음', () => {
     start();
-    tickTimer(T0 + 6 * 60 * 1000);
+    advance(T0 + 6 * 60 * 1000);
     const before = computeBalance(getAppState().ledger);
     const focusMetrics = makeFocusAggregation({
       totalSamples: 1,
@@ -118,7 +124,7 @@ describe('화면 인증 집계(focusMetrics) 기반 confirmed / pending — 한 
 
   it('② 얼굴 없음(noFaceSamples)이 다수라 순공 비율 40% → 확인 대기(pending)', () => {
     start();
-    tickTimer(T0 + 6 * 60 * 1000);
+    advance(T0 + 6 * 60 * 1000);
     const focusMetrics = makeFocusAggregation({
       totalSamples: 10,
       focusSamples: 4,
@@ -137,7 +143,7 @@ describe('화면 인증 집계(focusMetrics) 기반 confirmed / pending — 한 
 
   it('③ 정상 지속 사용(순공 82% · 커버리지 83%) → 모달 없이 확정(confirmed) 적립', () => {
     start();
-    tickTimer(T0 + 6 * 60 * 1000);
+    advance(T0 + 6 * 60 * 1000);
     const before = computeBalance(getAppState().ledger);
     const focusMetrics = makeFocusAggregation({
       totalSamples: 100,
@@ -161,7 +167,7 @@ describe('화면 인증 집계(focusMetrics) 기반 confirmed / pending — 한 
 
   it('지표가 기준을 넘어도 5분 미만은 기존 신뢰도 규칙대로 확인 대기', () => {
     start();
-    tickTimer(T0 + 2 * 60 * 1000);
+    advance(T0 + 2 * 60 * 1000);
     const focusMetrics = makeFocusAggregation({
       totalSamples: 100,
       focusSamples: 100,
@@ -176,7 +182,7 @@ describe('화면 인증 집계(focusMetrics) 기반 confirmed / pending — 한 
 
   it('PC 인강 모드 + 지표 통과면 사유는 PC 인강 모드로 남는다', () => {
     start(true);
-    tickTimer(T0 + 10 * 60 * 1000);
+    advance(T0 + 10 * 60 * 1000);
     const focusMetrics = makeFocusAggregation({
       totalSamples: 100,
       focusSamples: 90,
@@ -191,7 +197,7 @@ describe('화면 인증 집계(focusMetrics) 기반 confirmed / pending — 한 
 
   it('집계는 세션 focus_metrics 에 숫자로만 남고, 이벤트 payload 에도 비율이 기록된다', () => {
     start();
-    tickTimer(T0 + 6 * 60 * 1000);
+    advance(T0 + 6 * 60 * 1000);
     const focusMetrics = makeFocusAggregation({
       totalSamples: 100,
       focusSamples: 82,

@@ -53,6 +53,23 @@ export const CAPS_UNLIMITED_MIGRATION_FLAG_KEY = 'study-allowance-v2-caps-unlimi
 export const LEGACY_DEFAULT_WEEKLY_CAP = 15000;
 export const LEGACY_DEFAULT_MONTHLY_CAP = 50000;
 
+// v2.0.16 — 앱/탭이 닫혀·백그라운드에 있던 시간이 공부 시간으로 합산되던 버그 방지
+/** tickTimer·getSegmentElapsedMs 가 한 번에 더할 수 있는 최대 delta (10초) */
+export const MAX_TICK_DELTA_MS = 10_000;
+/** 저장된 타이머가 running 인데 이만큼(5초) 이상 오래됐으면 앱이 닫혀 있었던 것으로 본다 */
+export const STALE_TIMER_RESUME_GAP_MS = 5_000;
+
+/**
+ * 저장된 타이머가 running 인 채 오래됐으면 닫혀 있던 시간은 0ms 로 처리하고 일시정지로 복구한다.
+ * (segment_elapsed_ms·focus_accum_ms 를 늘리지 않고 last_tick_at = now, paused_at = now)
+ */
+export function recoverStaleTimerOnLoad(timer: TimerState | null, now: number): TimerState | null {
+  if (!timer || !timer.running) return timer;
+  const gap = now - timer.last_tick_at;
+  if (!Number.isFinite(gap) || gap <= STALE_TIMER_RESUME_GAP_MS) return timer;
+  return { ...timer, running: false, paused_at: now, last_tick_at: now };
+}
+
 export interface CapRulesLike {
   weekly_cap: number;
   monthly_cap: number;
@@ -731,6 +748,13 @@ function loadInitialState(): AppState {
             }
             localStorage.setItem(CAPS_UNLIMITED_MIGRATION_FLAG_KEY, '1');
           }
+          // v2.0.16 — 저장된 timer 가 running 인 채 5초 이상 지났으면(앱/탭이 닫혀 있었음)
+          // 닫혀 있던 시간은 0ms 로 처리하고 일시정지 상태로 복구한다.
+          const recoveredTimer = recoverStaleTimerOnLoad(parsed.timer, Date.now());
+          if (recoveredTimer !== parsed.timer) {
+            parsed = { ...parsed, timer: recoveredTimer };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+          }
           return parsed;
         }
       }
@@ -928,8 +952,11 @@ export function startTimer(params: StartTimerParams, now: number = Date.now()): 
 export function tickTimer(now: number = Date.now()): void {
   const t = state.timer;
   if (!t || !t.running) return;
-  const delta = now - t.last_tick_at;
-  if (delta <= 0) return;
+  const rawDelta = now - t.last_tick_at;
+  if (!Number.isFinite(rawDelta) || rawDelta <= 0) return;
+  // v2.0.16 — 한 tick 에서 더할 수 있는 시간을 MAX_TICK_DELTA_MS(10초)로 제한한다.
+  // (백그라운드·탭 정지로 delta 가 몇 시간으로 뛰어도 그 시간이 집중 시간으로 합산되지 않음)
+  const delta = Math.min(MAX_TICK_DELTA_MS, rawDelta);
   const next: TimerState = { ...t, last_tick_at: now, segment_elapsed_ms: t.segment_elapsed_ms + delta };
   let transitioned = false;
 
@@ -1030,9 +1057,12 @@ export function cancelTimer(): void {
   update((d) => ({ ...d, timer: null, pendingFinish: null }));
 }
 
-/** 현재 세그먼트 경과(ms) */
+/** 현재 세그먼트 경과(ms) — v2.0.16: running 중 delta 는 MAX_TICK_DELTA_MS 로 안전 캡핑 */
 export function getSegmentElapsedMs(t: TimerState, now: number): number {
-  return t.segment_elapsed_ms + (t.running ? Math.max(0, now - t.last_tick_at) : 0);
+  if (!t.running) return t.segment_elapsed_ms;
+  const rawDelta = now - t.last_tick_at;
+  const delta = Number.isFinite(rawDelta) ? Math.min(MAX_TICK_DELTA_MS, Math.max(0, rawDelta)) : 0;
+  return t.segment_elapsed_ms + delta;
 }
 
 /** 총 집중 시간(ms) — 쉬는 시간·일시정지는 제외 */

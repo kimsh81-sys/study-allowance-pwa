@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   cancelTimer,
   finishSessionNow,
+  getAppState,
   getFocusElapsedMs,
   getRemainingSec,
   pauseTimer,
@@ -89,6 +90,9 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
   );
   const [manualOverride, setManualOverride] = useState<ManualOverride>('auto');
   const [guideOpen, setGuideOpen] = useState(false);
+  const [pageHidden, setPageHidden] = useState(
+    () => typeof document !== 'undefined' && document.visibilityState === 'hidden',
+  );
   const metricsRef = useRef<FocusAggregation>(makeFocusAggregation());
 
   useEffect(() => {
@@ -98,6 +102,30 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
       setNow(t);
     }, 500);
     return () => window.clearInterval(id);
+  }, []);
+
+  // v2.0.16 — 탭/앱이 hidden 으로 넘어가거나 페이지를 떠날 때 즉시 일시정지한다.
+  // (닫혀 있던·백그라운드 시간이 집중 시간으로 합산되지 않게. 다시 보일 때는 카메라가 3표본 재확정해야 재개된다)
+  useEffect(() => {
+    const pauseOnLeave = () => {
+      const cur = getAppState().timer;
+      if (cur && cur.running && cur.phase === 'focus') pauseTimer(Date.now());
+    };
+    const onVisibility = () => {
+      const hidden = document.visibilityState === 'hidden';
+      setPageHidden(hidden);
+      if (hidden) {
+        pauseOnLeave();
+      } else {
+        setNow(Date.now());
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pagehide', pauseOnLeave);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pagehide', pauseOnLeave);
+    };
   }, []);
 
   const handleGateChange = useCallback((next: StudyGateResult) => {
@@ -111,9 +139,9 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
     );
   }, []);
 
-  // 집중 게이트 → 타이머 자동 일시정지/재개 (집중 phase 일 때만)
+  // 집중 게이트 → 타이머 자동 일시정지/재개 (집중 phase 일 때만, 탭이 보일 때만)
   useEffect(() => {
-    if (!timer || timer.phase !== 'focus') return;
+    if (!timer || timer.phase !== 'focus' || pageHidden) return;
     const desired = shouldAccumulateStudy(gate, manualOverride);
     const t = Date.now();
     if (desired && !timer.running) {
@@ -123,7 +151,7 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
       pauseTimer(t);
       setNow(t);
     }
-  }, [gate, manualOverride, timer]);
+  }, [gate, manualOverride, timer, pageHidden]);
 
   if (!timer) return null;
 
@@ -165,6 +193,12 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
         return '폰을 내려놓고 책을 보면 다시 흘러요';
       case 'eyes-closed':
         return '눈을 뜨고 책을 보면 다시 흘러요';
+      case 'lying':
+        return '똑바로 앉으면 다시 흘러요';
+      case 'phone-tilt':
+        return '폰을 세워 두면 다시 흘러요';
+      case 'phone-motion':
+        return '폰을 내려놓으면 다시 흘러요';
       case 'distracted':
         return '딴짓 물체를 치우면 자동으로 다시 흘러요';
       case 'camera-error':

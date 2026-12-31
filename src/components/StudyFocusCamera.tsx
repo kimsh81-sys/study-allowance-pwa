@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   createAttentionEngine,
+  estimateRollDeg,
   eyeAspectFromLandmarks,
   gazeFromBlendshapes,
   makeFocusAggregation,
@@ -12,6 +13,7 @@ import {
   type StudyAttention,
 } from '../lib/focusPose';
 import { loadFaceLandmarker, type FaceLandmarkerLike } from '../lib/faceLandmarker';
+import { useDevicePosture } from '../lib/useDevicePosture';
 import {
   OBJECT_DETECT_INTERVAL_MS,
   OBJECT_STATUS_LABEL,
@@ -113,6 +115,8 @@ export function StudyFocusCamera({
   const [verdictStatus, setVerdictStatus] = useState<FaceVerdict>(null);
   const [objectStatus, setObjectStatus] = useState<ObjectStatus>(null);
   const [distractionActive, setDistractionActive] = useState(false);
+  // v2.0.16 — 폰 거치 각도(DeviceOrientationEvent)·움직임(DeviceMotionEvent). 센서가 없으면 tilt='none' 안전 폴백
+  const devicePosture = useDevicePosture(true);
 
   const lectureModeRef = useRef(lectureMode);
   lectureModeRef.current = lectureMode;
@@ -254,6 +258,7 @@ export function StudyFocusCamera({
     if (attention === 'focused') setVerdictStatus('focus');
     else if (attention === 'looking_at_phone') setVerdictStatus('phone');
     else if (attention === 'eyes_closed') setVerdictStatus('eyes_closed');
+    else if (attention === 'lying') setVerdictStatus('lying');
     else setVerdictStatus('warn');
   }, []);
 
@@ -288,10 +293,12 @@ export function StudyFocusCamera({
       }
 
       const pose = poseFromLandmarks(landmarks);
+      // v2.0.16 — 눈 중심선 기울기(roll, 도). |roll| >= 28° 가 2표본 지속되면 '누워 있음 · 일시정지'
+      const rollDeg = estimateRollDeg(landmarks);
       const gaze = gazeFromBlendshapes(result.faceBlendshapes?.[0]?.categories);
       // blendshape 가 없을 때만 468 랜드마크의 눈 뜬 정도(EAR)를 폴백으로 쓴다
       const eyeAspect = gaze ? null : eyeAspectFromLandmarks(landmarks);
-      const next = stepAttentionEngine(engineRef.current, { pose, gaze, eyeAspect }, { lectureMode });
+      const next = stepAttentionEngine(engineRef.current, { pose, gaze, eyeAspect, rollDeg }, { lectureMode });
       engineRef.current = next;
       const confirmed = next.stabilizer.current;
 
@@ -323,11 +330,15 @@ export function StudyFocusCamera({
     return () => window.clearInterval(id);
   }, [sessionActive, emitMetrics]);
 
-  // 앱 이탈 횟수 — 세션 중에만 센다
+  // 앱 이탈 횟수 — 세션 중에만 센다. v2.0.16: 숨겨질 때 판정 엔진을 초기화해
+  // 돌아왔을 때 이전 '집중' 판정으로 타이머가 바로 재개되지 않게 한다(카메라 재확정 3표본 필요)
   useEffect(() => {
     const onVisibility = () => {
       if (document.visibilityState === 'hidden' && sessionActiveRef.current) {
         countersRef.current.awayCount += 1;
+        engineRef.current = createAttentionEngine();
+        setFaceState(null);
+        setVerdictStatus(null);
         emitMetrics();
       }
     };
@@ -368,8 +379,19 @@ export function StudyFocusCamera({
         faceState,
         verdictStatus,
         distractionActive,
+        phonePosture: devicePosture.tilt === 'none' ? null : devicePosture.tilt,
+        phoneMoving: devicePosture.moving,
       }),
-    [cameraOn, cameraError, aiState, faceState, verdictStatus, distractionActive],
+    [
+      cameraOn,
+      cameraError,
+      aiState,
+      faceState,
+      verdictStatus,
+      distractionActive,
+      devicePosture.tilt,
+      devicePosture.moving,
+    ],
   );
 
   useEffect(() => {
