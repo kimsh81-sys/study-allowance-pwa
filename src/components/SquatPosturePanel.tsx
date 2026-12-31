@@ -14,6 +14,8 @@ import { useSquatPoseCamera } from '../lib/useSquatPoseCamera';
  * · 이 패널은 사진·영상·랜드마크를 저장하거나 외부로 보내지 않는다.
  * · v2.0.6: 카메라 버튼을 화면 가운데 큼직한 단일 메인 CTA(`운동 시작`)로 승격, 상태·수동 기록은 그 아래에 정돈.
  * · v2.0.11: `{reps} / {capReps}개` 진행 표시를 카메라를 켠 운동 실행 화면 안에 넣는다.
+ * · v2.0.13: <video> 를 object-cover 로 채우고, 그 위 <canvas> 에 졸라맨(얼굴 원 + 관절 뼈대)
+ *   오버레이를 실시간으로 그린다. 좌표 보정은 drawSquatSkeleton(squatSkeleton.ts)이 맞춘다.
  */
 export interface SquatPosturePanelProps {
   /** data-testid 접두어: 자녀 'squat' · 부모 'parent-squat' */
@@ -117,7 +119,7 @@ export function SquatPosturePanel({
             <video
               ref={camera.videoRef}
               data-testid={t('camera-video')}
-              className="h-full w-full scale-x-[-1] object-contain"
+              className="h-full w-full scale-x-[-1] object-cover"
               playsInline
               muted
               autoPlay
@@ -125,6 +127,7 @@ export function SquatPosturePanel({
             <canvas
               ref={camera.canvasRef}
               aria-hidden="true"
+              data-testid={t('skeleton-canvas')}
               className="pointer-events-none absolute inset-0 h-full w-full"
             />
             <div className="pointer-events-none absolute inset-x-3 top-3 flex flex-wrap items-center gap-1.5">

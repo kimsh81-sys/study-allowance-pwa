@@ -122,14 +122,15 @@ describe('v2.0.12 다크모드 그래프·차트·도표 고대비', () => {
     expect(ledger).not.toContain('overflow-hidden rounded-full bg-slate-100');
   });
 
-  it('StudyPostureDiagram: 하드코딩 #0B6B50/#F7F6F2 대신 --diagram-* 변수를 쓰고, 다크 토큰은 에메랄드 #34D399 + 옵시디언 바탕', () => {
+  it('v2.0.13 추천 자세는 실사 2장으로 바뀌었고, 도표 토큰(라이트/다크)은 CSS 에 그대로 남아 있다', () => {
+    // v2.0.13: SVG 도표 → 실사 사진 2장(StudyPostureDiagram). 사진 라벨은 어두운 반투명 뱃지 위 흰 글씨라
+    // 라이트/다크 모두 대비를 지킨다. 과거 SVG 가 쓰던 --diagram-* 토큰 값은 CSS 에서 유지된다.
     const diagram = read('src/components/StudyPostureDiagram.tsx');
-    const code = diagram.replace(/\/\*[\s\S]*?\*\//g, '');
-    for (const v of ['--diagram-ink', '--diagram-bg', '--diagram-ink-soft', '--diagram-ink-faint', '--diagram-ink-hair', '--diagram-cone', '--diagram-book', '--diagram-screen']) {
-      expect(diagram, v).toContain(v);
-    }
-    expect(code).not.toContain('#0B6B50');
-    expect(code).not.toContain('#F7F6F2');
+    expect(diagram).toContain('guide/study-pov-front-50cm.jpg');
+    expect(diagram).toContain('guide/study-pov-side45-50cm.jpg');
+    expect(diagram).toContain('bg-slate-950/70');
+    expect(diagram).toContain('text-white');
+    expect(diagram).not.toContain('<svg');
     expect(dark).toMatch(/--diagram-bg:\s*#0d1110/);
     expect(dark).toMatch(/--diagram-ink:\s*#34d399/);
     expect(dark).toMatch(/--diagram-ink-soft:\s*rgba\(52,\s*211,\s*153,\s*0\.7/);

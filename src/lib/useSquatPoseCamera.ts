@@ -1,20 +1,23 @@
-// 공부하면 용돈줌 — 스쿼트 카메라 자세 판독 훅 v2.0.5
+// 공부하면 용돈줌 — 스쿼트 카메라 자세 판독 훅 v2.0.5 (v2.0.13 졸라맨 스켈레톤)
 //
 // · getUserMedia(user, audio:false)로 카메라를 켜고, <video>에 붙여 PoseLandmarker로 프레임을 판독한다.
 // · 판독은 전부 기기 안에서만 실행한다. 영상·랜드마크는 저장하거나 외부로 보내지 않는다.
 // · 모델: public/mediapipe/pose_landmarker_lite.task + public/mediapipe/wasm/* (정적 번들)
 // · 모델 로드 실패/카메라 권한 거부 → 짧은 에러 배너 + 수동 기록 폴백.
+// · v2.0.13: 판독한 33개 랜드마크를 drawSquatSkeleton(순수 헬퍼)으로 그려
+//   카메라 화면 위에 얼굴 원 + 몸통 + 팔·다리 관절 졸라맨을 실시간 오버레이한다.
+//   (object-cover 잘림 보정 · 전면 미러링 · 상태별 색상은 squatSkeleton.ts 가 담당)
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  POSE_SKELETON_CONNECTIONS,
-  SQUAT_VISIBILITY_MIN,
   createSquatPoseState,
   evaluateSquatFrame,
   loadSquatPoseLandmarker,
   type PoseLandmark,
   type SquatPoseLandmarker,
   type SquatPoseState,
+  type SquatPoseStatus,
 } from './squatPose';
+import { drawSquatSkeleton } from './squatSkeleton';
 
 export const SQUAT_POSE_INTERVAL_MS = 100;
 
@@ -40,11 +43,6 @@ export interface SquatPoseCameraController {
   canvasRef: React.RefObject<HTMLCanvasElement>;
   start: () => void;
   stop: () => void;
-}
-
-function vis(lm: PoseLandmark | undefined): number {
-  if (!lm) return 0;
-  return typeof lm.visibility === 'number' && Number.isFinite(lm.visibility) ? lm.visibility : 1;
 }
 
 /**
@@ -73,7 +71,7 @@ export function useSquatPoseCamera(onCount: () => void): SquatPoseCameraControll
   const onCountRef = useRef(onCount);
   onCountRef.current = onCount;
 
-  const drawSkeleton = useCallback((landmarks: PoseLandmark[] | null) => {
+  const drawSkeleton = useCallback((landmarks: PoseLandmark[] | null, poseStatus: SquatPoseStatus) => {
     const canvas = canvasRef.current;
     const video = videoRef.current;
     if (!canvas || !video) return;
@@ -89,39 +87,18 @@ export function useSquatPoseCamera(onCount: () => void): SquatPoseCameraControll
     }
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    if (!landmarks) return;
-
-    const vw = video.videoWidth || 640;
-    const vh = video.videoHeight || 480;
-    const scale = Math.min(canvas.width / vw, canvas.height / vh);
-    const dw = vw * scale;
-    const dh = vh * scale;
-    const ox = (canvas.width - dw) / 2;
-    const oy = (canvas.height - dh) / 2;
-    // <video>는 CSS로 좌우 반전(거울)하므로 스켈레톤도 x를 뒤집어 맞춘다
-    const px = (lm: PoseLandmark) => ox + (1 - lm.x) * dw;
-    const py = (lm: PoseLandmark) => oy + lm.y * dh;
-
-    ctx.lineWidth = Math.max(2, 2 * dpr);
-    ctx.strokeStyle = 'rgba(52, 211, 153, 0.85)';
-    ctx.fillStyle = 'rgba(52, 211, 153, 0.95)';
-    for (const [a, b] of POSE_SKELETON_CONNECTIONS) {
-      const la = landmarks[a];
-      const lb = landmarks[b];
-      if (vis(la) < SQUAT_VISIBILITY_MIN || vis(lb) < SQUAT_VISIBILITY_MIN) continue;
-      ctx.beginPath();
-      ctx.moveTo(px(la), py(la));
-      ctx.lineTo(px(lb), py(lb));
-      ctx.stroke();
-    }
-    for (const idx of [11, 12, 23, 24, 25, 26, 27, 28]) {
-      const lm = landmarks[idx];
-      if (vis(lm) < SQUAT_VISIBILITY_MIN) continue;
-      ctx.beginPath();
-      ctx.arc(px(lm), py(lm), 3 * dpr, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    // 졸라맨 스켈레톤 — <video> object-cover 잘림 + 전면 미러링을 보정해 그린다
+    drawSquatSkeleton(ctx, landmarks, {
+      status: poseStatus,
+      videoWidth: video.videoWidth || 640,
+      videoHeight: video.videoHeight || 480,
+      width: cw,
+      height: ch,
+      pixelWidth: canvas.width,
+      pixelHeight: canvas.height,
+      dpr,
+      mirrored: true,
+    });
   }, []);
 
   const stop = useCallback(() => {
@@ -232,7 +209,7 @@ export function useSquatPoseCamera(onCount: () => void): SquatPoseCameraControll
       }
       const result = evaluateSquatFrame(poseStateRef.current, landmarks, performance.now());
       poseStateRef.current = result.state;
-      drawSkeleton(landmarks);
+      drawSkeleton(landmarks, result.status);
       setPoseView((prev) =>
         prev.cue === result.cue && prev.angleLabel === result.angleLabel
           ? prev

@@ -449,10 +449,10 @@ describe('v2.0.8 StudyFocusCamera 연결 — 블렌드셰이프 시선·엔진·
   });
 });
 
-describe('v2.0.8 추천 자세 예시 — 약 50cm · 측면 45°~90°', () => {
+describe('v2.0.8/v2.0.13 추천 자세 예시 — 약 50cm · 정면 또는 측면 45° 실사 2장', () => {
   it('추천 자세 문구가 정확하다', () => {
     expect(STUDY_GUIDE_COPY.postureTitle).toBe('추천 자세');
-    expect(STUDY_GUIDE_COPY.postureAngle).toBe('약 50cm 거리 · 측면 45°~90°');
+    expect(STUDY_GUIDE_COPY.postureAngle).toBe('약 50cm 거리 · 정면 또는 측면 45°');
     expect(STUDY_GUIDE_COPY.postureLine).toBe('책과 공부하는 자세가 함께 보이게 놓아 주세요');
   });
 
@@ -462,13 +462,15 @@ describe('v2.0.8 추천 자세 예시 — 약 50cm · 측면 45°~90°', () => {
     expect(all).not.toMatch(/기타|조이스틱|게임기/);
   });
 
-  it('예시 그림(SVG)과 안내 시트·첫 화면 카드 연결이 들어 있다', () => {
+  it('예시 실사 사진 2장과 안내 시트·첫 화면 카드 연결이 들어 있다', () => {
     const diagram = read('src/components/StudyPostureDiagram.tsx');
     expect(diagram).toContain('study-posture-diagram');
-    expect(diagram).toContain('#0B6B50');
-    expect(diagram).toContain('#F7F6F2');
-    expect(diagram).toContain('45°~90°');
+    expect(diagram).toContain('guide/study-pov-front-50cm.jpg');
+    expect(diagram).toContain('guide/study-pov-side45-50cm.jpg');
+    expect(diagram).toContain('postureFrontLabel');
+    expect(diagram).toContain('postureSideLabel');
     expect(diagram).toContain('약 50cm');
+    expect(diagram).not.toContain('<svg');
     const sheet = read('src/components/StudyGuideSheet.tsx');
     expect(sheet).toContain('StudyPostureDiagram');
     expect(sheet).toContain('STUDY_GUIDE_COPY.postureAngle');

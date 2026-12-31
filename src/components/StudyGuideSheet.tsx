@@ -42,7 +42,7 @@ export function StudyGuideSheet({
           dark ? 'border-[#24332D] bg-[#121A17] text-[#F2F5F3]' : 'border-line bg-white'
         }`}
       >
-        <div className="flex items-start justify-between gap-3 px-6 pb-2 pt-6">
+        <div className="flex items-start justify-between gap-3 px-6 pb-1.5 pt-5">
           <div className="min-w-0">
             <h2
               id="study-guide-title"
@@ -70,13 +70,13 @@ export function StudyGuideSheet({
           </button>
         </div>
 
-        <div className="space-y-5 overflow-y-auto px-6 py-3">
-          {/* v2.0.8 추천 자세 — 약 50cm 거리 · 측면 45°~90° 예시 그림 */}
-          <section className="space-y-2.5" data-testid="study-guide-posture">
+        <div className="space-y-3 overflow-y-auto px-6 py-2.5">
+          {/* v2.0.13 추천 자세 — 약 50cm 거리 실사 4장 2×2(정면/측면 45° × 눈높이/낮은 거치대) */}
+          <section className="space-y-2" data-testid="study-guide-posture">
             <h3 className={`text-[13px] font-bold ${dark ? 'text-[#34D399]' : 'text-mint-dark'}`}>
               {STUDY_GUIDE_COPY.postureTitle}
             </h3>
-            <StudyPostureDiagram className="h-auto w-full rounded-[18px]" />
+            <StudyPostureDiagram className="w-full" />
             <p
               className={`text-[17px] font-extrabold leading-snug tracking-[-0.01em] ${
                 dark ? 'text-[#F2F5F3]' : 'text-ink'
@@ -94,7 +94,7 @@ export function StudyGuideSheet({
           </section>
 
           <section
-            className={`rounded-2xl px-4 py-4 ${dark ? 'bg-[#0F241D]' : 'bg-mint-soft'}`}
+            className={`rounded-2xl px-4 py-3 ${dark ? 'bg-[#0F241D]' : 'bg-mint-soft'}`}
             data-testid="study-guide-framing"
           >
             <h3 className={`text-[13px] font-bold ${dark ? 'text-[#34D399]' : 'text-mint-dark'}`}>
@@ -112,7 +112,7 @@ export function StudyGuideSheet({
           </section>
         </div>
 
-        <div className="px-6 pb-8 pt-3">
+        <div className="px-6 pb-5 pt-2.5">
           <button
             type="button"
             className={dark ? 'flex min-h-[56px] w-full items-center justify-center rounded-2xl bg-[#0E7C5F] px-6 text-[16px] font-bold text-white' : 'btn-primary btn-lg'}
