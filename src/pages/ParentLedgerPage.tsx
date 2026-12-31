@@ -80,8 +80,8 @@ export function ParentLedgerPage() {
                 {formatWon(usage.weekUsed)} / {formatWon(state.rules.weekly_cap)}
               </span>
             </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-mint" style={{ width: `${weekPct}%` }} />
+            <div className="meter-track mt-2 h-2 overflow-hidden rounded-full">
+              <div className="meter-fill h-full rounded-full" style={{ width: `${weekPct}%` }} />
             </div>
           </div>
           <div>
@@ -91,8 +91,8 @@ export function ParentLedgerPage() {
                 {formatWon(usage.monthUsed)} / {formatWon(state.rules.monthly_cap)}
               </span>
             </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-slate-400" style={{ width: `${monthPct}%` }} />
+            <div className="meter-track mt-2 h-2 overflow-hidden rounded-full">
+              <div className="meter-fill-alt h-full rounded-full" style={{ width: `${monthPct}%` }} />
             </div>
           </div>
         </div>

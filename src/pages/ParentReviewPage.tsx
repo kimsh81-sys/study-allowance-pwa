@@ -267,7 +267,7 @@ export function ParentReviewPage() {
               {settlement.totalSeconds > 0 ? formatDuration(settlement.totalSeconds) : '0분'}
             </span>
           </span>
-          <span aria-hidden="true" className="text-slate-300">
+          <span aria-hidden="true" className="text-slate-300 dark:text-[#8C9892]">
             ·
           </span>
           <span>
@@ -275,7 +275,7 @@ export function ParentReviewPage() {
           </span>
           {settlement.pendingCount > 0 && (
             <>
-              <span aria-hidden="true" className="text-slate-300">
+              <span aria-hidden="true" className="text-slate-300 dark:text-[#8C9892]">
                 ·
               </span>
               <span className="inline-flex items-center gap-1.5 text-warn-dark" data-testid="settlement-pending">

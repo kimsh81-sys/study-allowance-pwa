@@ -76,9 +76,9 @@ export function SquatPosturePanel({
 
   const badgeTone =
     camera.cue === SQUAT_POSE_COPY.down
-      ? 'bg-warn text-white'
+      ? 'bg-warn text-white dark:text-[#0D1110]'
       : camera.cue === SQUAT_POSE_COPY.standing
-        ? 'bg-mint text-white'
+        ? 'bg-mint text-white dark:text-[#0D1110]'
         : 'bg-slate-900/70 text-white';
 
   return (
@@ -148,7 +148,7 @@ export function SquatPosturePanel({
             {showCount && (
               <span
                 data-testid={t('pose-count')}
-                className="num absolute right-3 top-3 rounded-full bg-mint px-3 py-1.5 text-[15px] font-extrabold leading-none text-white shadow-mint"
+                className="num absolute right-3 top-3 rounded-full bg-mint px-3 py-1.5 text-[15px] font-extrabold leading-none text-white shadow-mint dark:text-[#0D1110]"
               >
                 {SQUAT_POSE_COPY.count}
               </span>

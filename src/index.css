@@ -58,6 +58,28 @@
   --c-ghost-hover: 239 236 230;
   --c-soft: 239 236 230;
   --c-soft-hover: 233 229 222;
+
+  /* v2.0.12 — 그래프·차트·게이지·도표 고대비 토큰 (라이트 기준값, 다크는 아래 @media에서 교체) */
+  --chart-today: #0b6b50;
+  --chart-past: #e0dbd2;
+  --chart-empty: #e9e5de;
+  --chart-label: #66706b;
+  --chart-label-active: #08543f;
+  --chart-title: #66706b;
+  --chart-value: #111815;
+  --meter-track: #e9e5de;
+  --meter-fill: #0b6b50;
+  --meter-fill-alt: #a8a198;
+
+  /* 추천 자세 도표(StudyPostureDiagram) — 라이트: 알라바스터 바탕 + 딥 포레스트 선 */
+  --diagram-bg: #f7f6f2;
+  --diagram-ink: #0b6b50;
+  --diagram-ink-soft: rgba(11, 107, 80, 0.5);
+  --diagram-ink-faint: rgba(11, 107, 80, 0.16);
+  --diagram-ink-hair: rgba(11, 107, 80, 0.14);
+  --diagram-cone: rgba(11, 107, 80, 0.08);
+  --diagram-book: rgba(11, 107, 80, 0.16);
+  --diagram-screen: rgba(11, 107, 80, 0.14);
 }
 
 @layer base {
@@ -150,6 +172,38 @@
   .pill-active:hover {
     background-color: #08543f;
   }
+
+  /* v2.0.12 — 그래프·차트·게이지: 색을 의미 클래스 하나로 묶어 다크에서도 또렷하게 */
+  .chart-bar-today {
+    background-color: var(--chart-today);
+  }
+  .chart-bar-past {
+    background-color: var(--chart-past);
+  }
+  .chart-bar-empty {
+    background-color: var(--chart-empty);
+  }
+  .chart-title {
+    color: var(--chart-title);
+  }
+  .chart-value {
+    color: var(--chart-value);
+  }
+  .chart-day {
+    color: var(--chart-label);
+  }
+  .chart-day-active {
+    color: var(--chart-label-active);
+  }
+  .meter-track {
+    background-color: var(--meter-track);
+  }
+  .meter-fill {
+    background-color: var(--meter-fill);
+  }
+  .meter-fill-alt {
+    background-color: var(--meter-fill-alt);
+  }
 }
 
 @layer utilities {
@@ -212,6 +266,29 @@
     --c-ghost-hover: 38 51 46; /* #26332E */
     --c-soft: 30 40 36; /* #1E2824 */
     --c-soft-hover: 38 51 46; /* #26332E */
+
+    /* v2.0.12 — 그래프·차트·게이지·도표 고대비 (옵시디언 위에서 또렷하게)
+       활성 막대 #34D399 · 지난 막대 슬레이트 #64748B · 0분 기준선 rgba(255,255,255,0.18) · 비활성 요일 #C5CEC9 */
+    --chart-today: #34d399;
+    --chart-past: #64748b;
+    --chart-empty: rgba(255, 255, 255, 0.18);
+    --chart-label: #c5cec9;
+    --chart-label-active: #34d399;
+    --chart-title: #c5cec9;
+    --chart-value: #f2f5f3;
+    --meter-track: rgba(255, 255, 255, 0.14);
+    --meter-fill: #34d399;
+    --meter-fill-alt: #8fa39b;
+
+    /* 추천 자세 도표 — 옵시디언 바탕 + 밝은 에메랄드 선 */
+    --diagram-bg: #0d1110;
+    --diagram-ink: #34d399;
+    --diagram-ink-soft: rgba(52, 211, 153, 0.72);
+    --diagram-ink-faint: rgba(52, 211, 153, 0.34);
+    --diagram-ink-hair: rgba(52, 211, 153, 0.3);
+    --diagram-cone: rgba(52, 211, 153, 0.16);
+    --diagram-book: rgba(52, 211, 153, 0.32);
+    --diagram-screen: rgba(52, 211, 153, 0.26);
   }
 
   .card {
@@ -282,6 +359,12 @@
   }
   .btn-soft:hover {
     background-color: #26332e;
+  }
+  /* v2.0.12 — 다크에서 파스텔 배경(파랑·앰버·빨강) 위 흰 글씨는 대비가 낮아 어두운 잉크로 뒤집는다 */
+  .btn-blue,
+  .btn-amber,
+  .btn-danger {
+    color: #0d1110;
   }
   .input {
     background-color: #111714;

@@ -10,9 +10,10 @@ import { GongbuyongMascot } from '../components/GongbuyongMascot';
 import { SessionCard } from '../components/SessionCard';
 import { StudySessionView } from '../components/StudySessionView';
 import { StudyGuideSheet } from '../components/StudyGuideSheet';
+import { WeeklyStudyChart } from '../components/WeeklyStudyChart';
 import { STUDY_GUIDE_COPY } from '../lib/studyGuide';
 import { calcCapUsage, computeBalance, getTimerPreset, TIMER_PRESETS } from '../lib/points';
-import { formatDuration, formatHmsClock, formatNumber, formatWon } from '../lib/format';
+import { formatHmsClock, formatNumber, formatWon } from '../lib/format';
 import {
   SUBJECTS,
   SUBJECT_STORAGE_KEY,
@@ -214,38 +215,9 @@ export function ChildStudyPage() {
         </button>
       </section>
 
-      {/* ↓ 스크롤 아래 — 이번 주 막대 */}
+      {/* ↓ 스크롤 아래 — 이번 주 막대 (v2.0.12: 다크모드 고대비 차트 토큰 적용) */}
       <section className="card card-pad" data-testid="study-week-card">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="text-[14px] font-semibold text-muted">이번 주</span>
-          <span className="num text-[18px] font-extrabold tracking-[-0.02em] text-ink">
-            {week.totalSeconds > 0 ? formatDuration(week.totalSeconds) : '0분'}
-          </span>
-        </div>
-        <div className="mt-4 grid grid-cols-7 items-end gap-2" role="img" aria-label="이번 주 요일별 순공 시간">
-          {week.days.map((d) => {
-            const height = d.seconds > 0 ? Math.max(10, Math.round((d.seconds / week.maxSeconds) * 78)) : 4;
-            return (
-              <div key={d.dateKey} className="flex flex-col items-center gap-2">
-                <div className="flex h-[82px] w-full items-end justify-center">
-                  <div
-                    className={`w-[22px] rounded-[7px] ${
-                      d.isToday ? 'bg-mint' : d.seconds > 0 ? 'bg-slate-200' : 'bg-slate-100'
-                    }`}
-                    style={{ height: `${height}px` }}
-                  />
-                </div>
-                <span
-                  className={`text-[12px] leading-none ${
-                    d.isToday ? 'font-bold text-mint-dark' : 'font-semibold text-muted'
-                  }`}
-                >
-                  {d.label}
-                </span>
-              </div>
-            );
-          })}
-        </div>
+        <WeeklyStudyChart week={week} />
       </section>
 
       {/* ↓ 스크롤 아래 — 책·노트 촬영 안내 (짧게) — 탭하면 추천 자세 예시 시트가 열린다 */}
@@ -394,8 +366,8 @@ export function ChildStudyPage() {
                 {formatWon(usage.weekUsed)} / {formatWon(rules.weekly_cap)}
               </span>
             </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-mint" style={{ width: `${weekPct}%` }} />
+            <div className="meter-track mt-2 h-2 overflow-hidden rounded-full">
+              <div className="meter-fill h-full rounded-full" style={{ width: `${weekPct}%` }} />
             </div>
           </div>
           <div>
@@ -405,8 +377,8 @@ export function ChildStudyPage() {
                 {formatWon(usage.monthUsed)} / {formatWon(rules.monthly_cap)}
               </span>
             </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-slate-400" style={{ width: `${monthPct}%` }} />
+            <div className="meter-track mt-2 h-2 overflow-hidden rounded-full">
+              <div className="meter-fill-alt h-full rounded-full" style={{ width: `${monthPct}%` }} />
             </div>
           </div>
         </div>
