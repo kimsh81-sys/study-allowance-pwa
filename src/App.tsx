@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { useAppState } from './data/mockStore';
 import { ChildLayout, ParentLayout, ParentReauthGate } from './components/RoleLayout';
+import { SplashScreen } from './components/SplashScreen';
 import { hasCompletedOnboarding, resetOnboardingState } from './lib/onboarding';
 import { StartPage } from './pages/StartPage';
 import { WelcomeFlowPage } from './pages/WelcomeFlowPage';
@@ -53,7 +54,10 @@ function StartRoute() {
  */
 export default function App() {
   return (
-    <BrowserRouter basename={import.meta.env.BASE_URL}>
+    <>
+      {/* v2.0.18 — 가입 전 첫 화면 영상(라이트/다크 자동) · 세션당 1회, ?splash=1 강제 재생 */}
+      <SplashScreen />
+      <BrowserRouter basename={import.meta.env.BASE_URL}>
       <Routes>
         <Route path="/" element={<LandingRedirect />} />
         <Route path="/start" element={<StartRoute />} />
@@ -87,6 +91,7 @@ export default function App() {
 
         <Route path="*" element={<Navigate to="/start" replace />} />
       </Routes>
-    </BrowserRouter>
+      </BrowserRouter>
+    </>
   );
 }

@@ -17,9 +17,7 @@ import {
 } from '../lib/onboarding';
 import type { Role } from '../types/v18';
 
-type Stage = 'splash' | 'login' | 'role' | 'onboarding';
-
-const SPLASH_MS = 1700;
+type Stage = 'login' | 'role' | 'onboarding';
 
 function BackIcon() {
   return (
@@ -89,23 +87,17 @@ const PROVIDER_CLASS: Record<SocialProvider['id'], string> = {
 };
 
 /**
- * 공부하면 용돈줌 시작 흐름 — 스플래시 → 간편 로그인 → 역할 선택 → 온보딩 카드 → 홈 진입.
+ * 공부하면 용돈줌 시작 흐름 — 간편 로그인 → 역할 선택 → 온보딩 카드 → 홈 진입.
+ * (v2.0.18: 첫 화면 스플래시는 App 의 SplashScreen 영상 오버레이가 세션당 1회 담당한다)
  * 완료 여부는 localStorage(onboarding.ts)에 남겨 재방문 사용자는 기존 시작 화면(StartPage)으로 이어진다.
  */
 export function WelcomeFlowPage() {
   const navigate = useNavigate();
-  const [stage, setStage] = useState<Stage>('splash');
+  const [stage, setStage] = useState<Stage>('login');
   const [role, setRole] = useState<Role | null>(null);
   const [cardIndex, setCardIndex] = useState(0);
   const [language, setLanguage] = useState<AppLanguage>('ko');
   const touchStartX = useRef<number | null>(null);
-
-  // 스플래시 자동 전환 (탭하면 바로 넘어감)
-  useEffect(() => {
-    if (stage !== 'splash') return;
-    const id = window.setTimeout(() => setStage('login'), SPLASH_MS);
-    return () => window.clearTimeout(id);
-  }, [stage]);
 
   const cards = role ? getOnboardingCards(role) : [];
   const currentCard = cards[cardIndex];
@@ -165,36 +157,7 @@ export function WelcomeFlowPage() {
     setStage('onboarding');
   };
 
-  // ── 1) 스플래시 ────────────────────────────────────────────
-  if (stage === 'splash') {
-    return (
-      <div className="min-h-[100dvh] bg-canvas" data-testid="splash">
-        <div className="mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-6 pb-8 pt-14">
-          <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <div className="relative flex h-72 w-72 items-center justify-center sm:h-80 sm:w-80">
-              <span aria-hidden="true" className="absolute inset-2 rounded-full bg-mint-pale" />
-              <span aria-hidden="true" className="absolute inset-8 rounded-full bg-mint-soft/80 blur-3xl" />
-              <GongbuyongMascot variant="reading" className="relative h-64 w-64 sm:h-72 sm:w-72" labelled />
-            </div>
-            <p className="mt-8 text-[15px] font-bold tracking-[-0.01em] text-mint-dark">공부하면 용돈줌</p>
-            <h1 className="hero-title mt-3 text-[32px]">
-              집중한 만큼,
-              <br />
-              바로 용돈으로
-            </h1>
-            <p className="mt-4 text-[15px] font-medium leading-relaxed text-muted">
-              책상 앞 집중 시간만 자동으로 쌓여요.
-            </p>
-          </div>
-          <button type="button" className="btn-primary btn-lg" onClick={() => setStage('login')}>
-            시작하기
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // ── 2) 간편 로그인 ─────────────────────────────────────────
+  // ── 1) 간편 로그인 ─────────────────────────────────────────
   if (stage === 'login') {
     return (
       <div className="min-h-[100dvh] bg-canvas">

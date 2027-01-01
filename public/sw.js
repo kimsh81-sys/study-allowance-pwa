@@ -1,6 +1,6 @@
-// 공부하면 용돈줌 v2.0.17 — 최소 오프라인 셸 서비스 워커
+// 공부하면 용돈줌 v2.0.18 — 최소 오프라인 셸 서비스 워커
 // 프로덕션 빌드에서만 등록됩니다 (src/main.tsx 참고).
-const CACHE = 'study-allowance-shell-v2.0.17';
+const CACHE = 'study-allowance-shell-v2.0.18';
 const BASE_URL = new URL('./', self.registration.scope);
 const INDEX_URL = new URL('index.html', BASE_URL).href;
 const CORE = [
@@ -37,6 +37,12 @@ self.addEventListener('fetch', (event) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+
+  // v2.0.18 — 스플래시 영상(splash-light.mp4 · splash-dark.mp4) 등 Range 요청은 가로채지 않는다.
+  // 206 부분 응답은 Cache Storage 에 넣을 수 없고, 캐시된 200 전체 응답을 Range 요청에 돌려주면
+  // iOS Safari 등에서 영상 재생이 깨질 수 있어 브라우저가 네트워크에서 직접 받도록 둔다.
+  // (일반 요청은 아래 stale-while-revalidate 로 200 전체 응답만 캐시한다)
+  if (req.headers.has('range')) return;
 
   // SPA 내비게이션: 네트워크 우선, 실패 시 캐시된 셸
   if (req.mode === 'navigate') {
