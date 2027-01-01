@@ -116,6 +116,9 @@ interface CalibrationRun {
   audio: HTMLAudioElement | null;
   samples: CalibrationSample[];
   sampling: boolean;
+  /** 폴백 카운트다운 단계(0=안내 500ms · 1=시이작 600ms · 2=하나 600ms · 3=둘 800ms) */
+  fallbackStage: number;
+  fallbackStageStartedAt: number;
 }
 
 function SwapGlyph() {
@@ -281,20 +284,37 @@ export function StudyFocusCamera({
 
   const tickCalibration = useCallback((run: CalibrationRun, token: number) => {
     if (token !== calibrationTokenRef.current || calibrationRunRef.current !== run) return;
-    let elapsedMs: number;
     if (run.mode === 'audio' && run.audio) {
-      elapsedMs = run.audio.ended ? calibrationEndMs('audio') : run.audio.currentTime * 1000;
-    } else {
-      elapsedMs = performance.now() - run.startedAt;
+      const elapsedMs = run.audio.ended ? calibrationEndMs('audio') : run.audio.currentTime * 1000;
+      const cue = calibrationCueAt(elapsedMs, 'audio');
+      run.sampling = isCalibrationSampling(elapsedMs, 'audio');
+      setCalibration((prev) =>
+        prev.phase === 'running' && prev.cue === cue && prev.mode === 'audio'
+          ? prev
+          : { ...prev, phase: 'running', cue, mode: 'audio' },
+      );
+      if (elapsedMs >= calibrationEndMs('audio')) finishCalibration(run, token);
+      return;
     }
-    const cue = calibrationCueAt(elapsedMs, run.mode);
-    run.sampling = isCalibrationSampling(elapsedMs, run.mode);
+    // 폴백: 메인 스레드가 잠깐 멈춰도 한 틱에 한 단계씩만 넘어가 카운트다운을 건너뛰지 않는다
+    // (안내 500 + 시이작 600 + 하나 600 + 둘 800 = 2500ms, 측정은 시이작~둘 2000ms)
+    const stageMs = [500, 600, 600, 800] as const;
+    const now = performance.now();
+    if (run.fallbackStage < 3 && now - run.fallbackStageStartedAt >= stageMs[run.fallbackStage]) {
+      run.fallbackStage += 1;
+      run.fallbackStageStartedAt = now;
+    }
+    const cue: CalibrationCue =
+      run.fallbackStage === 0 ? 'prompt' : run.fallbackStage === 1 ? 'start' : run.fallbackStage === 2 ? 'one' : 'two';
+    run.sampling = run.fallbackStage >= 1;
     setCalibration((prev) =>
-      prev.phase === 'running' && prev.cue === cue && prev.mode === run.mode
+      prev.phase === 'running' && prev.cue === cue && prev.mode === 'fallback'
         ? prev
-        : { ...prev, phase: 'running', cue, mode: run.mode },
+        : { ...prev, phase: 'running', cue, mode: 'fallback' },
     );
-    if (elapsedMs >= calibrationEndMs(run.mode)) finishCalibration(run, token);
+    if (run.fallbackStage === 3 && now - run.fallbackStageStartedAt >= stageMs[3]) {
+      finishCalibration(run, token);
+    }
   }, [finishCalibration]);
 
   const launchCalibration = useCallback(async (kind: CameraDeviceKind, token: number) => {
@@ -309,6 +329,8 @@ export function StudyFocusCamera({
       audio: null,
       samples: [],
       sampling: false,
+      fallbackStage: 0,
+      fallbackStageStartedAt: performance.now(),
     };
     calibrationRunRef.current = run;
     setCalibration({ phase: 'running', kind, mode: 'fallback', cue: 'prompt' });
@@ -348,6 +370,8 @@ export function StudyFocusCamera({
         run.mode = 'fallback';
         run.audio = null;
         run.startedAt = performance.now();
+        run.fallbackStage = 0;
+        run.fallbackStageStartedAt = run.startedAt;
         setCalibration((prev) => ({ ...prev, phase: 'running', mode: 'fallback', cue: calibrationCueAt(0, 'fallback') }));
       }
     }
