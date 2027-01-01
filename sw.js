@@ -1,6 +1,6 @@
-// 공부하면 용돈줌 v2.0.21 — 최소 오프라인 셸 서비스 워커
+// 공부하면 용돈줌 v2.0.22 — 최소 오프라인 셸 서비스 워커
 // 프로덕션 빌드에서만 등록됩니다 (src/main.tsx 참고).
-const CACHE = 'study-allowance-shell-v2.0.21';
+const CACHE = 'study-allowance-shell-v2.0.22';
 const BASE_URL = new URL('./', self.registration.scope);
 const INDEX_URL = new URL('index.html', BASE_URL).href;
 const CORE = [
@@ -12,6 +12,8 @@ const CORE = [
   new URL('icons/icon-512.png', BASE_URL).href,
   new URL('mascot/dino-mark.png', BASE_URL).href,
   new URL('mascot/mascot-study.png', BASE_URL).href,
+  // v2.0.22 — 핫한 좋은 글귀 (계속 디벨롭하는 자산, 오프라인 캐시에 포함)
+  new URL('quotes.json', BASE_URL).href,
 ];
 
 self.addEventListener('install', (event) => {
