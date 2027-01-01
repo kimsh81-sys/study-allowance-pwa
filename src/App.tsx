@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import { useAppState } from './data/mockStore';
 import { ChildLayout, ParentLayout, ParentReauthGate } from './components/RoleLayout';
 import { SplashScreen } from './components/SplashScreen';
 import { hasCompletedOnboarding, resetOnboardingState } from './lib/onboarding';
@@ -18,11 +17,9 @@ import { ParentMissionPage } from './pages/ParentMissionPage';
 import { ParentMyPage } from './pages/ParentMyPage';
 
 function LandingRedirect() {
-  const state = useAppState();
-  if (state.currentRole === 'parent' && state.parentUnlockedAt) {
-    return <Navigate to="/parent/payouts" replace />;
-  }
-  if (state.currentRole === 'child') return <Navigate to="/child" replace />;
+  // v2.0.19 — 앱을 켰을 때는 저장된 역할·진행 중 타이머와 무관하게 항상 첫 화면(/start)부터 보여 준다.
+  // (예전에는 currentRole='child' 이면 /child → /child/study 로 곧장 보내, 진행 중 타이머가 있으면
+  //  카메라(얼굴) 화면이 앱을 켜자마자 열렸다)
   return <Navigate to="/start" replace />;
 }
 

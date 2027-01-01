@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  autoFinishExpiredSession,
   cancelTimer,
+  clearSessionBackgrounded,
   finishSessionNow,
   getAppState,
   getFocusElapsedMs,
   getRemainingSec,
+  markSessionBackgrounded,
   pauseTimer,
   resumeTimer,
   skipBreak,
@@ -30,6 +33,8 @@ import {
   type ManualOverride,
   type StudyGateResult,
 } from '../lib/studyFocus';
+import { isLeaveExpired, remainingLeaveMs } from '../lib/leaveGuard';
+import { notifyStudyAutoFinished, notifyStudyLeft } from '../lib/leaveNotify';
 
 const DARK_OUTLINE_BTN =
   'flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[18px] border border-[#2A3A34] bg-transparent px-4 text-[16px] font-bold text-[#E7EEEB] transition hover:bg-[#16211D] active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399]';
@@ -93,7 +98,41 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
   const [pageHidden, setPageHidden] = useState(
     () => typeof document !== 'undefined' && document.visibilityState === 'hidden',
   );
+  // v2.0.19 — 10분 미만 이탈에서 돌아왔을 때: 카메라 자동 재개 없이 사용자가 '계속하기'를 누를 때까지 대기
+  const [awaitingReturn, setAwaitingReturn] = useState(false);
   const metricsRef = useRef<FocusAggregation>(makeFocusAggregation());
+  const leaveTimerRef = useRef<number | null>(null);
+
+  const clearLeaveTimer = useCallback(() => {
+    if (leaveTimerRef.current != null) {
+      window.clearTimeout(leaveTimerRef.current);
+      leaveTimerRef.current = null;
+    }
+  }, []);
+
+  // v2.0.19 — 탭이 살아 있는 채 10분이 도래하면 그 즉시 이탈 직전까지의 공부 시간만 반영하고 자동 종료한다
+  const runAutoFinish = useCallback(
+    (at: number) => {
+      clearLeaveTimer();
+      let result: ReturnType<typeof autoFinishExpiredSession> = null;
+      try {
+        result = autoFinishExpiredSession(at, { focusMetrics: metricsRef.current });
+      } catch {
+        result = null;
+      }
+      if (result) {
+        // 가능하면 완료 알림(`공부 시간이 반영되었어요!`)까지 시도 — 권한/환경 실패는 조용히 무시
+        void notifyStudyAutoFinished();
+        setAwaitingReturn(false);
+      }
+      return result;
+    },
+    [clearLeaveTimer],
+  );
+  const runAutoFinishRef = useRef(runAutoFinish);
+  runAutoFinishRef.current = runAutoFinish;
+
+  useEffect(() => () => clearLeaveTimer(), [clearLeaveTimer]);
 
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -106,10 +145,25 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
 
   // v2.0.16 — 탭/앱이 hidden 으로 넘어가거나 페이지를 떠날 때 즉시 일시정지한다.
   // (닫혀 있던·백그라운드 시간이 집중 시간으로 합산되지 않게. 다시 보일 때는 카메라가 3표본 재확정해야 재개된다)
+  // v2.0.19 — 이탈 시각(backgrounded_at)과 그때까지의 누적 공부 시간(elapsed_ms_at_leave)을 저장하고,
+  //           `공부중이에요~!!` OS 알림을 띄우며, 10분이 지나면 이탈 직전 시간만 반영하고 자동 종료한다.
   useEffect(() => {
     const pauseOnLeave = () => {
       const cur = getAppState().timer;
-      if (cur && cur.running && cur.phase === 'focus') pauseTimer(Date.now());
+      if (!cur) return;
+      const alreadyMarked = cur.backgrounded_at != null;
+      if (cur.running && cur.phase === 'focus') pauseTimer(Date.now());
+      const t = Date.now();
+      const marked = markSessionBackgrounded(t);
+      if (!marked || alreadyMarked) return;
+      // 창을 닫거나 백그라운드로 가면 알림창에 `공부중이에요~!!` (권한 granted 일 때만, 거부·미지원은 조용히)
+      void notifyStudyLeft();
+      clearLeaveTimer();
+      const remain = remainingLeaveMs(marked.backgroundedAt, t);
+      leaveTimerRef.current = window.setTimeout(() => {
+        leaveTimerRef.current = null;
+        runAutoFinishRef.current(Date.now());
+      }, remain + 50);
     };
     const onVisibility = () => {
       const hidden = document.visibilityState === 'hidden';
@@ -117,7 +171,18 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
       if (hidden) {
         pauseOnLeave();
       } else {
-        setNow(Date.now());
+        const t = Date.now();
+        const cur = getAppState().timer;
+        if (cur && cur.backgrounded_at != null && isLeaveExpired(cur.backgrounded_at, t)) {
+          // 백그라운드 타이머가 늦게 돌았더라도 돌아온 시점에 10분이 지났으면 즉시 반영·종료
+          runAutoFinishRef.current(t);
+        } else if (cur) {
+          // 10분 미만 — 이탈 표시만 지우고 일시정지 상태로 둔다(카메라 자동 재개 없이 '계속하기' 탭 대기)
+          clearLeaveTimer();
+          clearSessionBackgrounded(t);
+          setAwaitingReturn(true);
+        }
+        setNow(t);
       }
     };
     document.addEventListener('visibilitychange', onVisibility);
@@ -125,8 +190,9 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
     return () => {
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('pagehide', pauseOnLeave);
+      clearLeaveTimer();
     };
-  }, []);
+  }, [clearLeaveTimer]);
 
   const handleGateChange = useCallback((next: StudyGateResult) => {
     setGate((prev) =>
@@ -140,8 +206,9 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
   }, []);
 
   // 집중 게이트 → 타이머 자동 일시정지/재개 (집중 phase 일 때만, 탭이 보일 때만)
+  // v2.0.19 — 이탈에서 막 돌아온 직후에는 사용자가 '계속하기'를 누르기 전까지 자동 재개하지 않는다
   useEffect(() => {
-    if (!timer || timer.phase !== 'focus' || pageHidden) return;
+    if (!timer || timer.phase !== 'focus' || pageHidden || awaitingReturn) return;
     const desired = shouldAccumulateStudy(gate, manualOverride);
     const t = Date.now();
     if (desired && !timer.running) {
@@ -151,7 +218,7 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
       pauseTimer(t);
       setNow(t);
     }
-  }, [gate, manualOverride, timer, pageHidden]);
+  }, [gate, manualOverride, timer, pageHidden, awaitingReturn]);
 
   if (!timer) return null;
 
@@ -221,7 +288,15 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
     setNow(Date.now());
   };
 
+  /** v2.0.19 — 10분 미만 이탈에서 돌아온 뒤 사용자가 직접 '계속하기'를 눌렀을 때 */
+  const handleReturnResume = () => {
+    setAwaitingReturn(false);
+    setManualOverride(gateFailure ? 'run' : 'auto');
+    setNow(Date.now());
+  };
+
   const handleFinish = () => {
+    clearLeaveTimer();
     const finishNow = Date.now();
     try {
       const focusDurationMs = getFocusElapsedMs(timer, finishNow);
@@ -244,7 +319,10 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
   };
 
   const handleCancel = () => {
-    if (window.confirm('타이머를 취소할까요?')) cancelTimer();
+    if (window.confirm('타이머를 취소할까요?')) {
+      clearLeaveTimer();
+      cancelTimer();
+    }
   };
 
   const showResumeButton = manualPaused || gateFailure;
@@ -356,7 +434,31 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
 
         {/* 하단 버튼 */}
         <div className="mt-auto pt-5">
-          {isBreak ? (
+          {awaitingReturn ? (
+            <div className="space-y-3">
+              <p
+                role="status"
+                data-testid="return-banner"
+                className="rounded-2xl border border-[#1F4A3B] bg-[#10241D] px-4 py-3 text-center text-[13px] font-semibold leading-relaxed text-[#34D399]"
+              >
+                잠시 자리를 비웠어요 · 계속하려면 눌러 주세요
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  className={DARK_PRIMARY_BTN}
+                  onClick={handleReturnResume}
+                  data-testid="return-resume"
+                >
+                  <PlayGlyph />
+                  계속하기
+                </button>
+                <button type="button" className={DARK_OUTLINE_BTN} onClick={handleFinish} data-testid="finish-study">
+                  공부 끝내기
+                </button>
+              </div>
+            </div>
+          ) : isBreak ? (
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"

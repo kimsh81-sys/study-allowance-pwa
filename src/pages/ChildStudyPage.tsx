@@ -1,7 +1,12 @@
-import { Fragment, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
+  autoFinishExpiredSession,
+  dismissAutoFinishedNotice,
+  getFocusElapsedMs,
+  isSessionLiveThisLoad,
   pauseTimer,
+  resumeRestoredSession,
   startTimer,
   useAppState,
 } from '../data/mockStore';
@@ -14,7 +19,7 @@ import { WeeklyStudyChart } from '../components/WeeklyStudyChart';
 import { STUDY_GUIDE_COPY } from '../lib/studyGuide';
 import { calcCapUsage, computeBalance, getTimerPreset, TIMER_PRESETS } from '../lib/points';
 import { capPercent, formatCapProgress } from '../lib/allowancePresets';
-import { formatHmsClock, formatNumber, formatWon } from '../lib/format';
+import { formatDuration, formatHmsClock, formatNumber, formatWon } from '../lib/format';
 import {
   SUBJECTS,
   SUBJECT_STORAGE_KEY,
@@ -24,6 +29,12 @@ import {
   type SubjectKey,
 } from '../lib/insights';
 import { formatStudyRewardRule } from '../lib/studyFocus';
+import { formatAutoFinishedNotice, remainingLeaveMs } from '../lib/leaveGuard';
+import {
+  getNotifyPermission,
+  requestNotifyPermission,
+  type NotifyPermission,
+} from '../lib/leaveNotify';
 import { resolveStudyHomeLayout } from '../lib/studyHome';
 import { requestDeviceSensorPermissions } from '../lib/useDevicePosture';
 import type { TimerMode } from '../types/v18';
@@ -61,6 +72,8 @@ export function ChildStudyPage() {
   const [customBreakMin, setCustomBreakMin] = useState(5);
   const [lectureOn, setLectureOn] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
+  // v2.0.19 — 이탈 알림 권한 상태(커버 기기: granted / new: default / 거부·미지원). 자동 팝업 없이 한 줄 버튼으로만 요청한다
+  const [notifyPerm, setNotifyPerm] = useState<NotifyPermission>(() => getNotifyPermission());
 
   const selectSubject = (next: SubjectKey) => {
     setSubject(next);
@@ -73,6 +86,12 @@ export function ChildStudyPage() {
 
   const handleStart = () => {
     const t = Date.now();
+    // v2.0.19 — 저장값에서 복원된(10분 미만 이탈) 세션이 있으면 새 세션을 만들지 않고 사용자가 직접 이어 간다
+    // (이 탭 전에는 카메라가 열리지 않는다)
+    if (timer) {
+      resumeRestoredSession(t);
+      return;
+    }
     // v2.0.16 — iOS 센서 권한은 사용자 탭 안에서만 요청할 수 있어 여기서 조용히 1회 요청한다
     // (안드로이드 크롬·PC 는 권한 API 가 없어 아무 일도 하지 않는다. 거부해도 안전 폴백)
     void requestDeviceSensorPermissions();
@@ -90,8 +109,25 @@ export function ChildStudyPage() {
     pauseTimer(t);
   };
 
+  const handleEnableNotify = async () => {
+    const next = await requestNotifyPermission();
+    setNotifyPerm(next);
+  };
+
+  // v2.0.19 — 10분 미만 이탈로 복원된 세션이 첫 화면에 머무는 동안에도 10분이 도래하면 그 즉시 자동 반영·종료한다
+  useEffect(() => {
+    if (!timer || timer.backgrounded_at == null) return;
+    const remain = remainingLeaveMs(timer.backgrounded_at, Date.now());
+    const id = window.setTimeout(() => {
+      autoFinishExpiredSession(Date.now());
+    }, remain + 50);
+    return () => window.clearTimeout(id);
+  }, [timer]);
+
   // ── 세션 진행 중: 옵시디언 다크 몰입 타이머 + 자동 카메라 ─────────────────
-  if (timer) {
+  // v2.0.19 — 이번 페이지 로드에서 사용자가 직접 시작·재개한 '살아 있는' 세션만 카메라 화면을 연다.
+  // 앱을 종료했다가 다시 켜면(저장값 복원) 카메라를 자동으로 열지 않고 첫 화면(이 파일 아래 홈)이 먼저 나온다.
+  if (timer && isSessionLiveThisLoad()) {
     return <StudySessionView subject={subject} />;
   }
 
@@ -112,6 +148,10 @@ export function ChildStudyPage() {
   // v2.0.17 — `방금 끝난 공부` 카드는 ended_at 이 2시간 이내일 때만 맨 위에 보여 준다.
   // 그 외(초기 사용자·2시간 지난 기록)에는 카드를 숨기고 어두운 타이머 카드를 맨 위로 올린다.
   const homeLayout = resolveStudyHomeLayout({ lastEnded, sessions: state.sessions }, now.getTime());
+
+  // v2.0.19 — 10분 미만 이탈로 복원된(아직 진행 중인) 세션의 지금까지 공부 시간
+  const restoredElapsedSec = timer ? Math.max(0, Math.floor(getFocusElapsedMs(timer, now.getTime()) / 1000)) : 0;
+  const autoFinishedNotice = state.autoFinishedNotice ?? null;
 
   const lastEndedSection = lastEnded && homeLayout.showLastEnded && (
     <section className="space-y-3" data-testid="last-ended-section">
@@ -223,13 +263,84 @@ export function ChildStudyPage() {
           data-testid="start-study"
           className="mt-2 flex min-h-[58px] w-full items-center justify-center rounded-[18px] bg-[#0E7C5F] px-6 text-[19px] font-extrabold tracking-[-0.01em] text-white shadow-[0_12px_28px_rgba(11,107,80,0.35)] transition hover:bg-[#0B6B50] active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399]"
         >
-          공부 시작
+          {timer ? '이어서 공부하기' : '공부 시작'}
         </button>
+        {/* v2.0.19 — 잠시 나가면 OS 알림(공부중이에요~!!)을 띄우기 위한 한 줄 알림 설정. 권한 팝업은 이 버튼을 눌렀을 때만 뜬다 */}
+        <div className="mt-2 flex items-center justify-between gap-2 px-1">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold leading-none text-[#7E938A]">
+            <span aria-hidden="true">🔔</span>
+            잠깐 나가면 알림
+          </span>
+          {notifyPerm === 'granted' ? (
+            <span data-testid="leave-notify-on" className="text-[11px] font-bold leading-none text-[#34D399]">
+              켜짐
+            </span>
+          ) : notifyPerm === 'default' ? (
+            <button
+              type="button"
+              onClick={() => void handleEnableNotify()}
+              data-testid="leave-notify-toggle"
+              className="rounded-full border border-[#24332D] bg-[#131B18] px-2.5 py-1 text-[11px] font-bold leading-none text-[#93A69D] transition hover:text-white active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399]"
+            >
+              알림 켜기
+            </button>
+          ) : (
+            <span data-testid="leave-notify-off" className="text-[11px] font-semibold leading-none text-[#5C8A79]">
+              꺼짐
+            </span>
+          )}
+        </div>
       </section>
   );
 
   return (
     <div className="space-y-2.5">
+      {/* v2.0.19 — 방금 10분 이탈로 자동 반영된 세션 한 줄 배너(팝업/모달 없음) */}
+      {autoFinishedNotice && (
+        <div
+          role="status"
+          data-testid="auto-finished-banner"
+          className="flex items-center justify-between gap-2 rounded-2xl bg-mint-pale px-4 py-2.5"
+        >
+          <p className="text-[13px] font-bold leading-snug text-mint-dark">
+            {formatAutoFinishedNotice(autoFinishedNotice.activeSeconds)}
+          </p>
+          <button
+            type="button"
+            onClick={() => dismissAutoFinishedNotice()}
+            aria-label="알림 닫기"
+            data-testid="auto-finished-dismiss"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-[14px] font-bold text-mint-dark transition hover:bg-white/70 active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
+          >
+            ✕
+          </button>
+        </div>
+      )}
+
+      {/* v2.0.19 — 10분 미만 이탈로 남아 있는 세션: 카메라를 자동으로 열지 않고, 사용자가 누를 때만 이어 간다 */}
+      {timer && (
+        <div
+          role="status"
+          data-testid="resume-session-banner"
+          className="flex items-center justify-between gap-3 rounded-2xl border border-mint-line bg-mint-pale px-4 py-3"
+        >
+          <div className="min-w-0">
+            <p className="text-[13px] font-bold leading-tight text-ink">공부를 잠시 멈췄어요</p>
+            <p className="mt-0.5 text-[12px] font-semibold leading-tight text-subink">
+              지금까지 {formatDuration(restoredElapsedSec)} · 이어서 할 수 있어요
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => resumeRestoredSession(Date.now())}
+            data-testid="resume-session"
+            className="shrink-0 rounded-full bg-[#0B6B50] px-4 py-2 text-[13px] font-extrabold leading-none text-white transition hover:bg-[#08543F] active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
+          >
+            이어서 공부하기
+          </button>
+        </div>
+      )}
+
       {homeLayout.order.map((block) => (
         <Fragment key={block}>
           {block === 'lastEnded' ? lastEndedSection : block === 'earned' ? earnedSection : timerSection}

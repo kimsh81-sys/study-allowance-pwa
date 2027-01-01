@@ -142,6 +142,8 @@ export interface StudySession {
   auto_credited: boolean;
   /** 웹캠 고개 판정(화면 인증)으로 집중이 확인된 세션 — 수동 결과 인증(사진·요약)을 대신한다 */
   screen_verified?: boolean;
+  /** v2.0.19 — 창 닫기·백그라운드 이탈 10분 경과로 이탈 직전 공부 시간만 반영하고 자동 종료된 세션 */
+  auto_finished?: boolean;
   /**
    * 화면 인증 집계 스냅샷 — 종료 시 confirmed/pending 판정에 쓴 숫자 카운터 (영상·랜드마크 없음).
    * Supabase 후속 마이그레이션 매핑: focus_ratio, coverage_ratio, total_samples, focus_samples,
@@ -262,6 +264,12 @@ export interface TimerState {
   planned_break_sec: number | null;
   lecture_mode: boolean;
   screen_share_enabled: boolean;
+  /** v2.0.19 — 창이 닫히거나 백그라운드로 넘어간 시각 (epoch ms). 없으면 null */
+  backgrounded_at?: number | null;
+  /** v2.0.19 — 이탈 시점까지의 누적 공부 시간(ms). 방치 시간은 포함하지 않는다 */
+  elapsed_ms_at_leave?: number | null;
+  /** v2.0.19 — 자동 종료 정산 중복 반영 방지 플래그 */
+  auto_finish_claimed?: boolean;
 }
 
 export interface BalanceThreeTiers {

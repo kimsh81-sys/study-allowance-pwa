@@ -43,6 +43,17 @@ import {
   makeFocusAggregation,
   type FocusAggregation,
 } from '../lib/focusPose';
+import {
+  autoFinishActiveMs,
+  autoFinishEndedAt,
+  claimAutoFinishOnce,
+  clearAutoFinishClaims,
+  isLeaveExpired,
+  resolveBackgroundMark,
+  safeElapsedAtLeave,
+  shouldAutoFinishTimerOnLoad,
+  type ClaimStorage,
+} from '../lib/leaveGuard';
 
 const STORAGE_KEY = 'study-allowance-v1.8-mock-v2';
 export const DEMO_PARENT_PIN = '1234';
@@ -136,6 +147,14 @@ export interface PendingFinish {
   frozenAt: number;
 }
 
+/** v2.0.19 — 10분 이탈로 자동 반영·종료된 세션을 첫 화면에서 한 번 알려 주기 위한 값 */
+export interface AutoFinishedNotice {
+  sessionId: string;
+  activeSeconds: number;
+  creditedAmount: number;
+  at: number;
+}
+
 export interface AppState {
   version: 1;
   family: AppStateFamily;
@@ -157,6 +176,8 @@ export interface AppState {
   parentPin: string;
   childCollectionPaused: boolean;
   lastEndedSessionId: string | null;
+  /** v2.0.19 — 방금 10분 이탈로 자동 반영된 세션 한 줄 배너 (없으면 null) */
+  autoFinishedNotice: AutoFinishedNotice | null;
   bankAccount: { bank: string; accountNumber: string; holder: string; tossDeepLinkBase: string };
 }
 
@@ -173,6 +194,11 @@ type Listener = () => void;
 const listeners = new Set<Listener>();
 let state: AppState = createInitialState();
 let persistedTimerAt = 0;
+/**
+ * v2.0.19 — 이번 페이지 로드에서 사용자가 직접 '공부 시작'/'이어서 공부하기'로 연 살아 있는 세션인지.
+ * 저장값에서 복원된 타이머는 false 로 시작해 카메라(StudySessionView)를 자동으로 열지 않는다.
+ */
+let liveSessionThisLoad = false;
 
 function notify() {
   for (const l of listeners) l();
@@ -738,6 +764,7 @@ export function createInitialState(now: Date = new Date()): AppState {
     parentPin: DEMO_PARENT_PIN,
     childCollectionPaused: false,
     lastEndedSessionId: null,
+    autoFinishedNotice: null,
     bankAccount: {
       bank: '토스뱅크',
       accountNumber: '1000-1234-5678',
@@ -765,6 +792,10 @@ function loadInitialState(): AppState {
           parsed = null;
         }
         if (parsed) {
+          // v2.0.19 — 예전 저장값에 없는 새 필드는 null 로 안전하게 채운다
+          if (parsed.autoFinishedNotice === undefined) {
+            parsed = { ...parsed, autoFinishedNotice: null };
+          }
           // v2.0.15 — 마이그레이션 플래그가 없는 기기에서 한 번만 옛날 기본 상한을 정리한다.
           // 플래그가 이미 있으면 그 뒤에 사용자가 다시 15000/50000 을 골랐어도 건드리지 않는다.
           if (localStorage.getItem(CAPS_UNLIMITED_MIGRATION_FLAG_KEY) !== '1') {
@@ -809,7 +840,28 @@ function loadInitialState(): AppState {
 
 state = loadInitialState();
 
+/**
+ * v2.0.19 — 앱/탭을 완전히 종료했다가 다시 켠 경우(페이지 로드),
+ * 이탈 시각 + 10분 이상 지났으면 이탈 직전까지의 공부 시간만 반영하고 세션을 자동 종료한다.
+ * (백그라운드 JS 타이머가 OS 에 의해 멈췄어도 localStorage 의 backgrounded_at 으로 보완)
+ */
+function reconcileExpiredBackgroundSession(): void {
+  const t = state.timer;
+  if (!t) return;
+  const now = Date.now();
+  if (!shouldAutoFinishTimerOnLoad(t, now)) return;
+  try {
+    autoFinishExpiredSession(now);
+  } catch {
+    // 로드 중 자동 정산 실패가 앱 진입을 막지 않는다
+  }
+}
+
+reconcileExpiredBackgroundSession();
+
 export function resetDemoData(now: Date = new Date()): void {
+  liveSessionThisLoad = false;
+  clearAutoFinishClaims();
   try {
     if (typeof localStorage !== 'undefined') localStorage.removeItem(STORAGE_KEY);
   } catch {
@@ -981,8 +1033,12 @@ export function startTimer(params: StartTimerParams, now: number = Date.now()): 
     planned_break_sec: breakSec,
     lecture_mode: params.lectureMode,
     screen_share_enabled: params.screenShare,
+    backgrounded_at: null,
+    elapsed_ms_at_leave: null,
+    auto_finish_claimed: false,
   };
-  update((d) => ({ ...d, timer, pendingFinish: null, lastEndedSessionId: null }));
+  liveSessionThisLoad = true;
+  update((d) => ({ ...d, timer, pendingFinish: null, lastEndedSessionId: null, autoFinishedNotice: null }));
 }
 
 /** 타이머 진행(1초 틱마다 호출). 집중이 끝나면 자동으로 쉬는 시간으로 넘어간다 */
@@ -1049,6 +1105,7 @@ export function pauseTimer(now: number = Date.now()): void {
 export function resumeTimer(now: number = Date.now()): void {
   const t = state.timer;
   if (!t || t.running) return;
+  liveSessionThisLoad = true;
   const pausedExtra = t.paused_at ? Math.max(0, now - t.paused_at) : 0;
   update((d) => ({
     ...d,
@@ -1091,7 +1148,163 @@ export function skipBreak(now: number = Date.now()): void {
 }
 
 export function cancelTimer(): void {
+  liveSessionThisLoad = false;
   update((d) => ({ ...d, timer: null, pendingFinish: null }));
+}
+
+// ---------------------------------------------------------------------------
+// v2.0.19 — 창 닫기 / 백그라운드 이탈 가드 · 10분 경과 자동 반영·종료 · 복원 세션 재개
+// ---------------------------------------------------------------------------
+
+/** 이번 페이지 로드에서 사용자가 직접 시작·재개한 살아 있는 세션인지 (저장값 복원 세션은 카메라를 자동으로 열지 않는다) */
+export function isSessionLiveThisLoad(): boolean {
+  return liveSessionThisLoad;
+}
+
+function getClaimStorage(): ClaimStorage | null {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface BackgroundMarkResult {
+  backgroundedAt: number;
+  elapsedMs: number;
+}
+
+/**
+ * 창이 숨겨지거나 페이지를 떠나는 순간 — 타이머를 일시정지하고
+ * `backgrounded_at`(이탈 시각)과 `elapsed_ms_at_leave`(그때까지의 누적 공부 시간)를 저장한다.
+ * · visibilitychange(hidden) → pagehide 순서로 두 번 불려도 최초 이탈 시각을 유지한다.
+ * · 진행 중인 세션이 없으면 null.
+ */
+export function markSessionBackgrounded(now: number = Date.now()): BackgroundMarkResult | null {
+  const t = state.timer;
+  if (!t) return null;
+  if (t.running) pauseTimer(now);
+  const cur = state.timer;
+  if (!cur) return null;
+  // pauseTimer 는 running 일 때만 멈추므로, 일시정지 상태로 남아 있던 타이머도 여기서 시각을 기록한다
+  const pausedCur = { ...cur, running: false };
+  const elapsedNow = getFocusElapsedMs(pausedCur, now);
+  const mark = resolveBackgroundMark(cur, now, elapsedNow);
+  const nextTimer: TimerState = {
+    ...cur,
+    running: false,
+    paused_at: cur.paused_at ?? now,
+    last_tick_at: now,
+    backgrounded_at: mark.backgroundedAt,
+    elapsed_ms_at_leave: mark.elapsedMs,
+  };
+  persistedTimerAt = now;
+  update((d) => ({ ...d, timer: nextTimer }));
+  return { backgroundedAt: mark.backgroundedAt, elapsedMs: mark.elapsedMs };
+}
+
+/** 10분 안에 돌아왔을 때 — 이탈 표시만 지우고 세션은 일시정지 상태로 둔다(사용자 탭 시 재개) */
+export function clearSessionBackgrounded(_now: number = Date.now()): void {
+  const t = state.timer;
+  if (!t || (t.backgrounded_at == null && t.elapsed_ms_at_leave == null)) return;
+  update((d) => ({
+    ...d,
+    timer: d.timer ? { ...d.timer, backgrounded_at: null, elapsed_ms_at_leave: null } : null,
+  }));
+}
+
+/**
+ * 앱을 다시 켰을 때 복원된(저장돼 있던) 세션을 사용자가 직접 이어 간다 — 이제 살아 있는 세션으로 표시한다.
+ * (카메라는 사용자가 이 함수를 부른 뒤에만 열린다)
+ */
+export function resumeRestoredSession(now: number = Date.now()): boolean {
+  const t = state.timer;
+  if (!t) return false;
+  if (t.running) tickTimer(now);
+  liveSessionThisLoad = true;
+  update((d) => ({
+    ...d,
+    timer: d.timer
+      ? {
+          ...d.timer,
+          running: false,
+          paused_at: now,
+          last_tick_at: now,
+          backgrounded_at: null,
+          elapsed_ms_at_leave: null,
+        }
+      : null,
+  }));
+  return true;
+}
+
+/** 자동 반영 한 줄 배지 닫기 */
+export function dismissAutoFinishedNotice(): void {
+  if (!state.autoFinishedNotice) return;
+  update((d) => ({ ...d, autoFinishedNotice: null }));
+}
+
+/**
+ * 이탈 후 10분 이상 지난 세션을 '이탈 직전까지의 공부 시간만' 반영하고 자동 종료한다.
+ * · ended_at = backgrounded_at · active_seconds = elapsed_ms_at_leave/1000 (방치 시간 0초 합산)
+ * · 이미 정산된 세션은 클레임(localStorage + 메모리)으로 막아 중복 반영하지 않는다
+ * · 10분이 아직 안 지났거나 진행 중인 세션이 없으면 null
+ */
+export function autoFinishExpiredSession(
+  now: number = Date.now(),
+  options: FinishSessionOptions = {},
+): FinishResult | null {
+  const t = state.timer;
+  if (!t || t.backgrounded_at == null || !isLeaveExpired(t.backgrounded_at, now)) return null;
+  if (t.auto_finish_claimed) return null;
+
+  // 중복 반영·이중 적립 방지 — 같은 세션(session_started_at)은 한 번만 정산한다
+  if (!claimAutoFinishOnce(t.session_started_at, getClaimStorage())) {
+    liveSessionThisLoad = false;
+    update((d) => ({ ...d, timer: null, pendingFinish: null }));
+    return null;
+  }
+
+  const endedAt = autoFinishEndedAt(t, now);
+  const activeMs = autoFinishActiveMs(t, now);
+  const activeSeconds = Math.max(0, Math.floor(activeMs / 1000));
+  if (activeSeconds <= 0) {
+    // 반영할 공부 시간이 없으면 세션을 만들지 않고 타이머만 정리한다
+    liveSessionThisLoad = false;
+    update((d) => ({ ...d, timer: null, pendingFinish: null }));
+    return null;
+  }
+
+  const snapshot: FinishSnapshot = {
+    mode: t.mode,
+    startedAtMs: t.session_started_at,
+    endedAtMs: endedAt,
+    activeSeconds,
+    pausedSeconds: Math.max(0, Math.floor(t.paused_ms / 1000)),
+    plannedFocusMin: t.planned_focus_sec != null ? Math.round(t.planned_focus_sec / 60) : null,
+    plannedBreakMin: t.planned_break_sec != null ? Math.round(t.planned_break_sec / 60) : null,
+    cycle: t.cycle,
+    lectureMode: t.lecture_mode,
+    screenShared: t.screen_share_enabled,
+  };
+  update((d) => ({
+    ...d,
+    timer: d.timer
+      ? {
+          ...d.timer,
+          running: false,
+          paused_at: d.timer.paused_at ?? endedAt,
+          last_tick_at: now,
+          backgrounded_at: t.backgrounded_at ?? endedAt,
+          elapsed_ms_at_leave: safeElapsedAtLeave(t),
+          auto_finish_claimed: true,
+        }
+      : null,
+    pendingFinish: { snapshot, frozenAt: now },
+  }));
+  const result = submitProofOrFinish(null, now, { ...options, autoFinished: true });
+  liveSessionThisLoad = false;
+  return result;
 }
 
 /** 현재 세그먼트 경과(ms) — v2.0.16: running 중 delta 는 MAX_TICK_DELTA_MS 로 안전 캡핑 */
@@ -1197,6 +1410,8 @@ export interface FinishSessionOptions {
    * 서버(Supabase RPC)도 같은 카운터로 버킷을 재계산해야 한다.
    */
   focusMetrics?: FocusAggregation;
+  /** v2.0.19 — 창 닫기·백그라운드 이탈 10분 경과로 자동 반영·종료된 세션 */
+  autoFinished?: boolean;
 }
 
 /**
@@ -1225,6 +1440,7 @@ export function submitProofOrFinish(
   const pf = state.pendingFinish;
   if (!pf || !state.timer) throw new RuleViolationError('진행 중인 공부 세션이 없어요.');
   const snap = pf.snapshot;
+  const autoFinished = options.autoFinished === true;
   const rules = state.rules;
   const child = state.members.find((m) => m.role === 'child') ?? state.members[0];
 
@@ -1335,6 +1551,7 @@ export function submitProofOrFinish(
     auto_credited: decision.creditedAmount > 0,
     screen_verified: verifiedByScreen,
     focus_metrics: focusMetrics,
+    ...(autoFinished ? { auto_finished: true } : {}),
     proof_id: proof ? proof.id : null,
     payout_request_id: null,
     created_at: iso(new Date(snap.endedAtMs)),
@@ -1353,6 +1570,16 @@ export function submitProofOrFinish(
       timer: null,
       pendingFinish: null,
       lastEndedSessionId: session.id,
+      ...(autoFinished
+        ? {
+            autoFinishedNotice: {
+              sessionId: session.id,
+              activeSeconds: session.active_seconds,
+              creditedAmount: decision.creditedAmount,
+              at: now,
+            },
+          }
+        : {}),
     };
     if (proof) {
       pushEvent(draft, 'proof_submitted', new Date(now), session.id, { proof_type: proof.proof_type });
@@ -1364,6 +1591,7 @@ export function submitProofOrFinish(
       confidence: confidence.level,
       timer_mode: session.timer_mode,
       screen_verified: verifiedByScreen,
+      ...(autoFinished ? { auto_finished: true } : {}),
       ...(focusMetrics
         ? {
             focus_ratio: Math.round(focusMetrics.focusRatio * 100) / 100,
@@ -1383,6 +1611,7 @@ export function submitProofOrFinish(
     return draft;
   });
 
+  liveSessionThisLoad = false;
   return { session, proof, decision, confidenceReason: confidence.reason };
 }
 
