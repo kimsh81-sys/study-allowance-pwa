@@ -13,6 +13,8 @@
 //     - down → standing 전환 시 1회 카운트(+1), 최소 쿨다운 450ms
 // 이 파일의 순수 로직은 단위 테스트(tests/squatPose.test.ts · tests/v220FocusBorderAndSplash.test.ts)로 검증한다.
 
+import type { CameraDeviceKind } from './cameraDevice';
+
 export interface PoseLandmark {
   x: number;
   y: number;
@@ -28,6 +30,12 @@ export const SQUAT_COUNT_COOLDOWN_MS = 450;
 // v2.0.20 — 발목이 안 보여 무릎까지만 보일 때 쓰는 기준(서 있을 때 엉덩이-무릎 수직거리 / 몸통길이)
 export const KNEE_ONLY_DOWN_RATIO = 0.62;
 export const KNEE_ONLY_STAND_RATIO = 0.85;
+
+// v2.0.24 — 높은 위치 웹캠은 위에서 내려다봐 무릎이 덜 접혀 보여도 앉음으로 인정한다.
+export const SQUAT_WEBCAM_STANDING_ANGLE = 150;
+export const SQUAT_WEBCAM_DOWN_ANGLE = 125;
+export const KNEE_ONLY_WEBCAM_DOWN_RATIO = 0.74;
+export const KNEE_ONLY_WEBCAM_STAND_RATIO = 0.86;
 export const KNEE_ONLY_DEFAULT_BASELINE = 1.0;
 export const KNEE_ONLY_BASELINE_MIN = 0.6;
 export const KNEE_ONLY_BASELINE_MAX = 1.9;
@@ -226,11 +234,23 @@ function cueForStatus(status: SquatPoseStatus): string {
  * · 무릎조차 안 보이면: 'no_body' + '무릎까지만 보이게 물러서 주세요', 카운트 없음, phase 'idle'.
  * · down → standing 전환 시 쿨다운(450ms)을 지났으면 +1 카운트.
  */
+export interface EvaluateSquatOptions {
+  /** v2.0.24 — 판정 기기. 기본 phone_tablet 이면 기존 기준 그대로(하위 호환) */
+  deviceKind?: CameraDeviceKind;
+}
+
 export function evaluateSquatFrame(
   state: SquatPoseState,
   landmarks: PoseLandmark[] | null | undefined,
   nowMs: number,
+  options: EvaluateSquatOptions = {},
 ): SquatFrameResult {
+  const deviceKind = options.deviceKind ?? 'phone_tablet';
+  const webcam = deviceKind === 'webcam';
+  const standingAngle = webcam ? SQUAT_WEBCAM_STANDING_ANGLE : SQUAT_STANDING_ANGLE;
+  const downAngle = webcam ? SQUAT_WEBCAM_DOWN_ANGLE : SQUAT_DOWN_ANGLE;
+  const kneeStandRatio = webcam ? KNEE_ONLY_WEBCAM_STAND_RATIO : KNEE_ONLY_STAND_RATIO;
+  const kneeDownRatio = webcam ? KNEE_ONLY_WEBCAM_DOWN_RATIO : KNEE_ONLY_DOWN_RATIO;
   const now = Number.isFinite(nowMs) ? nowMs : 0;
   const fullAngle = hasFullBody(landmarks) ? calcKneeAngle(landmarks) : null;
   const thighRatio = calcKneeOnlyThighRatio(landmarks);
@@ -245,8 +265,8 @@ export function evaluateSquatFrame(
   if (fullAngle !== null) {
     mode = 'full';
     angle = fullAngle;
-    if (fullAngle >= SQUAT_STANDING_ANGLE) isStanding = true;
-    else if (fullAngle <= SQUAT_DOWN_ANGLE) isDown = true;
+    if (fullAngle >= standingAngle) isStanding = true;
+    else if (fullAngle <= downAngle) isDown = true;
     if (thighRatio !== null) {
       if (isStanding) baseline = calibrateBaseline(baseline, thighRatio);
       if (baseline !== null && baseline > 0) depthPct = Math.round((thighRatio / baseline) * 100);
@@ -258,10 +278,10 @@ export function evaluateSquatFrame(
     if (thighRatio >= base * KNEE_ONLY_BASELINE_MAX) {
       // 몸통이 굽어 짧아 보이는 등 기준 밖 — 앉음으로 보지 않고 기준도 망치지 않는다
       isStanding = true;
-    } else if (rel >= KNEE_ONLY_STAND_RATIO) {
+    } else if (rel >= kneeStandRatio) {
       isStanding = true;
       baseline = calibrateBaseline(baseline, thighRatio);
-    } else if (rel <= KNEE_ONLY_DOWN_RATIO) {
+    } else if (rel <= kneeDownRatio) {
       isDown = true;
     }
     depthPct = Math.round(rel * 100);

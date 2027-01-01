@@ -179,20 +179,23 @@ export interface StudyProof {
   deleted_at: string | null;
 }
 
-/** 기존 320px 랜덤 스냅샷 — 선택 보조 옵션(기본 OFF)으로만 유지 */
+/** v2.0.24 — 공부 중 3장 저수지 샘플링 스냅샷 (기본 ON · 부모가 끌 수 있음 · 7일 뒤 자동 삭제) */
 export interface OptionalSnapshot {
   id: string;
   session_id: string;
   family_id: string;
   child_id: string;
   storage_label: string;
-  width_px: 320;
+  /** v2.0.24 — 긴 변 최대 480px 저화질 JPEG */
+  width_px: number;
   taken_at: string;
   expires_at: string;
   deleted_at: string | null;
+  /** 480px JPEG data URL — 7일 뒤 자동 삭제 */
+  image_data_url?: string | null;
 }
 
-/** append-only 포인트 원장. 수정·삭제 대신 반대 기입으로 상태를 옮긴다 */
+/** append-only 용돈 내역 원장. 수정·삭제 대신 반대 기입으로 상태를 옮긴다 */
 export interface LedgerEntry {
   id: string;
   family_id: string;

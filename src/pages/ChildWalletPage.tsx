@@ -89,7 +89,7 @@ export function ChildWalletPage() {
 
       <section className="card card-pad">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="section-title">포인트 원장</h2>
+          <h2 className="section-title">용돈 내역</h2>
           <span className="text-[13px] font-semibold text-muted">수정 불가</span>
         </div>
         <ul className="mt-2 divide-y divide-line">

@@ -3,6 +3,13 @@ import { EXERCISE_COPY } from '../lib/exercise';
 import { SQUAT_POSE_COPY } from '../lib/squatPose';
 import { useSquatPoseCamera } from '../lib/useSquatPoseCamera';
 import { getFocusFrameTheme, resolveSquatFrameState } from '../lib/focusFrame';
+import {
+  cameraDeviceLabel,
+  setSelectedCameraDevice,
+  useCameraDevice,
+  type CameraDeviceKind,
+} from '../lib/cameraDevice';
+import { CameraDevicePicker } from './CameraDevicePicker';
 
 /**
  * 스쿼트 자세 판독기 패널 — 자녀 `미션용`(/child/mission)과 부모 `미션용`(/parent/mission)이
@@ -51,6 +58,10 @@ export function SquatPosturePanel({
   const t = (name: string) => `${prefix}-${name}`;
   // 카메라가 다운→스탠딩을 셀 때마다 오늘 횟수에 +1
   const camera = useSquatPoseCamera(onCount);
+  // v2.0.24 — 공부 화면과 공유하는 판정 기기. 배지를 탭해 바로 바꿀 수 있다
+  const cameraDevice = useCameraDevice();
+  const deviceKind: CameraDeviceKind = cameraDevice ?? 'phone_tablet';
+  const [devicePickerOpen, setDevicePickerOpen] = useState(false);
   const [showCount, setShowCount] = useState(false);
 
   useEffect(() => {
@@ -138,6 +149,15 @@ export function SquatPosturePanel({
                     {camera.angleLabel}
                   </span>
                 )}
+                <button
+                  type="button"
+                  onClick={() => setDevicePickerOpen(true)}
+                  data-testid={t('device-badge')}
+                  aria-label={`판정 기기 변경 (지금 ${cameraDeviceLabel(deviceKind)})`}
+                  className="pointer-events-auto inline-flex min-h-[34px] items-center rounded-full bg-slate-900/70 px-3 text-[12px] font-bold leading-none text-white shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                >
+                  기기 · {cameraDeviceLabel(deviceKind)}
+                </button>
               </div>
               {showCount && (
                 <span
@@ -211,6 +231,20 @@ export function SquatPosturePanel({
             {EXERCISE_COPY.setupCue}
           </p>
 
+          {/* v2.0.24 — 현재 판정 기기 배지 · 탭하면 공부와 공유하는 기기를 바꾼다 */}
+          <div className="mt-2 flex items-center">
+            <button
+              type="button"
+              onClick={() => setDevicePickerOpen(true)}
+              data-testid={t('device-badge')}
+              aria-label={`판정 기기 변경 (지금 ${cameraDeviceLabel(deviceKind)})`}
+              className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-line bg-white px-3 text-[12px] font-bold leading-none text-mint-dark transition hover:bg-mint-soft active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
+            >
+              판정 · {cameraDeviceLabel(deviceKind)}
+              <span aria-hidden="true" className="text-[11px]">▾</span>
+            </button>
+          </div>
+
           <div className="mt-4">
             {/* 가운데 큼직한 단일 메인 CTA — 누르면 카메라가 켜지고 스쿼트 횟수를 센다 */}
             <button
@@ -243,6 +277,17 @@ export function SquatPosturePanel({
           </div>
         </>
       )}
+
+      <CameraDevicePicker
+        open={devicePickerOpen}
+        current={cameraDevice}
+        onSelect={(kind) => {
+          // 선택값은 공부 화면과 같은 스토어에 저장되고 useSquatPoseCamera 가 다음 프레임부터 적용한다
+          setSelectedCameraDevice(kind);
+          setDevicePickerOpen(false);
+        }}
+        onClose={() => setDevicePickerOpen(false)}
+      />
 
       <span className="sr-only" data-testid={t('posture-reps')}>
         {reps}

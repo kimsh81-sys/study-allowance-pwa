@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import {
+  approvePendingBatchAction,
   approveSessionAction,
   deductSessionAction,
   getActiveChildMember,
@@ -16,7 +17,7 @@ import { TransferHelperCard } from '../components/TransferHelperCard';
 import { computeBalance, getTimerPreset } from '../lib/points';
 import { formatFocusMetrics } from '../lib/focusPose';
 import { formatDuration, formatKoreanDateTime, formatNumber, formatWon } from '../lib/format';
-import { formatWeekOfMonth, getSettlementSummary } from '../lib/insights';
+import { formatWeekOfMonth, getSettlementSummary, getStudyPeriodSummary } from '../lib/insights';
 import { PRIVACY_COPY } from '../lib/privacyCopy';
 import type { PayoutBucket, StudySession } from '../types/v18';
 
@@ -35,8 +36,16 @@ function CheckCircle() {
   );
 }
 
-/** 확인 필요 세션 1건 — 승인 / 차감 */
-function ReviewCard({ session }: { session: StudySession }) {
+/** 확인 필요 세션 1건 — 승인 / 차감 (v2.0.24: 일괄 승인용 체크박스 포함) */
+function ReviewCard({
+  session,
+  selected = false,
+  onToggleSelected,
+}: {
+  session: StudySession;
+  selected?: boolean;
+  onToggleSelected?: () => void;
+}) {
   const state = useAppState();
   const [mode, setMode] = useState<'idle' | 'deduct'>('idle');
   const [deductAmount, setDeductAmount] = useState(0);
@@ -62,6 +71,16 @@ function ReviewCard({ session }: { session: StudySession }) {
 
   return (
     <article className="card card-pad" data-testid="review-card">
+      <label className="mb-2 flex min-h-[32px] cursor-pointer items-center gap-2 text-[13px] font-bold text-muted">
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={onToggleSelected}
+          data-testid={`review-select-${session.id}`}
+          className="h-5 w-5 accent-mint"
+        />
+        선택
+      </label>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="text-[14px] font-medium text-muted">
@@ -193,6 +212,10 @@ export function ParentReviewPage() {
   const [sendError, setSendError] = useState<string | null>(null);
   // v2.0.21 — 자녀가 2명 이상이면 정산서를 자녀별(childId)로 나눠서 본다
   const [pickedChildId, setPickedChildId] = useState<string | null>(null);
+  // v2.0.24 — 전체 선택 · 전체/선택 승인
+  const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
+  const [bulkNotice, setBulkNotice] = useState<string | null>(null);
+  const [bulkError, setBulkError] = useState<string | null>(null);
 
   const now = new Date();
   const joinedChildren = state.members.filter((m) => m.role === 'child' && !isPendingMember(m));
@@ -211,6 +234,60 @@ export function ParentReviewPage() {
   const reviewSessions = [...childSessions]
     .filter((s) => !s.payout_request_id && pendingNetOf(childLedger, s.id) > 0)
     .sort((a, b) => b.ended_at.localeCompare(a.ended_at));
+  const pendingChangeRequests = state.promiseChangeRequests.filter(
+    (r) => r.child_id === child.id && r.status === 'pending',
+  );
+  const pendingChoreProofs = state.choreProofs.filter(
+    (p) => p.child_id === child.id && p.status === 'pending' && p.photo_data_url,
+  );
+  const bulkKeys = [
+    ...reviewSessions.map((s) => `session:${s.id}`),
+    ...pendingChangeRequests.map((r) => `change:${r.id}`),
+    ...pendingChoreProofs.map((p) => `chore:${p.id}`),
+  ];
+  const selectedBulkKeys = bulkKeys.filter((k) => selectedKeys.has(k));
+  const allBulkSelected = bulkKeys.length > 0 && selectedBulkKeys.length === bulkKeys.length;
+  const periodSummary = getStudyPeriodSummary(childSessions, now, child.id);
+
+  const toggleBulkKey = (key: string) => {
+    setBulkNotice(null);
+    setBulkError(null);
+    setSelectedKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const toggleAllBulk = () => {
+    setBulkNotice(null);
+    setBulkError(null);
+    setSelectedKeys(allBulkSelected ? new Set() : new Set(bulkKeys));
+  };
+
+  const handleBulkApprove = () => {
+    const targetKeys = selectedBulkKeys.length > 0 ? selectedBulkKeys : bulkKeys;
+    if (targetKeys.length === 0) return;
+    try {
+      const res = approvePendingBatchAction(
+        {
+          sessionIds: targetKeys.filter((k) => k.startsWith('session:')).map((k) => k.slice('session:'.length)),
+          promiseChangeRequestIds: targetKeys
+            .filter((k) => k.startsWith('change:'))
+            .map((k) => k.slice('change:'.length)),
+          choreProofIds: targetKeys.filter((k) => k.startsWith('chore:')).map((k) => k.slice('chore:'.length)),
+        },
+        new Date(),
+      );
+      setSelectedKeys(new Set());
+      setBulkError(null);
+      setBulkNotice(`${res.approvedCount}건 승인했어요`);
+    } catch (err) {
+      setBulkNotice(null);
+      setBulkError(err instanceof Error ? err.message : '승인하지 못했어요.');
+    }
+  };
 
   const totalToSend = buckets.reduce((sum, b) => sum + b.amount, 0);
   const sentHistory = state.payoutRequests
@@ -322,6 +399,28 @@ export function ParentReviewPage() {
         </p>
       </section>
 
+      {/* v2.0.24 — 활성 자녀 기준 오늘 · 이번 주 공부 요약 (KST 월~일) */}
+      <section className="grid grid-cols-2 gap-3" data-testid="study-period-summary">
+        <div className="card rounded-[22px] px-4 py-4" data-testid="today-study-card">
+          <p className="text-[13px] font-bold text-muted">오늘 공부</p>
+          <p className="num mt-2 text-[28px] font-extrabold leading-none tracking-[-0.03em] text-ink" data-testid="today-study-time">
+            {periodSummary.todaySeconds > 0 ? formatDuration(periodSummary.todaySeconds) : '0분'}
+          </p>
+          <p className="num mt-1.5 text-[16px] font-extrabold text-mint-dark" data-testid="today-study-amount">
+            {formatWon(periodSummary.todayAmount)}
+          </p>
+        </div>
+        <div className="card rounded-[22px] px-4 py-4" data-testid="week-study-card">
+          <p className="text-[13px] font-bold text-muted">이번 주 공부</p>
+          <p className="num mt-2 text-[28px] font-extrabold leading-none tracking-[-0.03em] text-ink" data-testid="week-study-time">
+            {periodSummary.weekSeconds > 0 ? formatDuration(periodSummary.weekSeconds) : '0분'}
+          </p>
+          <p className="num mt-1.5 text-[16px] font-extrabold text-mint-dark" data-testid="week-study-amount">
+            {formatWon(periodSummary.weekAmount)}
+          </p>
+        </div>
+      </section>
+
       {/* v2.0.22 — 부모용 핫 한 줄 글귀 (진입·자녀 전환 시 로테이션, ❤️ 좋아요) */}
       <QuoteBanner
         audience="parent"
@@ -331,7 +430,11 @@ export function ParentReviewPage() {
       />
 
       {/* v2.0.22 — 자녀의 사전 약속 변경 제안·기타 사진 인증 (1탭 승인/거절) */}
-      <ParentPromisesPanel childId={child.id} />
+      <ParentPromisesPanel
+        childId={child.id}
+        selectedIds={selectedKeys}
+        onToggleSelected={toggleBulkKey}
+      />
 
       {/* 과목별 내역 카드 */}
       <section className="card rounded-[28px] px-6 py-5" data-testid="settlement-breakdown">
@@ -396,10 +499,62 @@ export function ParentReviewPage() {
         <p className="px-1 text-[14px] font-medium leading-relaxed text-muted" data-testid="parent-pending-note">
           {PRIVACY_COPY.parentPendingNote}
         </p>
+        {bulkKeys.length > 0 && (
+          <div className="card card-pad space-y-3" data-testid="review-bulk-bar">
+            <div className="flex items-center justify-between gap-2">
+              <label className="flex min-h-[40px] cursor-pointer items-center gap-2 text-[14px] font-extrabold text-ink">
+                <input
+                  type="checkbox"
+                  checked={allBulkSelected}
+                  onChange={toggleAllBulk}
+                  data-testid="review-select-all"
+                  className="h-5 w-5 accent-mint"
+                />
+                전체 선택
+              </label>
+              <span className="num text-[13px] font-semibold text-muted">승인 대기 {bulkKeys.length}건</span>
+            </div>
+            <button
+              type="button"
+              onClick={handleBulkApprove}
+              data-testid="review-bulk-approve"
+              className="btn-primary !min-h-[52px] w-full"
+            >
+              {selectedBulkKeys.length > 0
+                ? `선택 승인 (${selectedBulkKeys.length}건)`
+                : `전체 승인 (${bulkKeys.length}건)`}
+            </button>
+          </div>
+        )}
+        {bulkNotice && (
+          <p
+            role="status"
+            data-testid="review-bulk-toast"
+            className="rounded-2xl bg-okay-soft px-4 py-3 text-[14px] font-semibold text-okay-dark"
+          >
+            {bulkNotice}
+          </p>
+        )}
+        {bulkError && (
+          <p
+            role="alert"
+            data-testid="review-bulk-error"
+            className="rounded-2xl bg-danger-soft px-4 py-3 text-[14px] font-semibold text-danger"
+          >
+            {bulkError}
+          </p>
+        )}
         {reviewSessions.length === 0 ? (
           <div className="card card-pad py-10 text-center text-[14px] font-medium text-muted">확인할 세션이 없어요.</div>
         ) : (
-          reviewSessions.map((s) => <ReviewCard key={s.id} session={s} />)
+          reviewSessions.map((s) => (
+            <ReviewCard
+              key={s.id}
+              session={s}
+              selected={selectedKeys.has(`session:${s.id}`)}
+              onToggleSelected={() => toggleBulkKey(`session:${s.id}`)}
+            />
+          ))
         )}
       </section>
 

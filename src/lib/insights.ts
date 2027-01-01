@@ -25,7 +25,7 @@ export function resolveSessionSubject(
   proof?: Pick<StudyProof, 'summary_text' | 'photo_name'> | null,
 ): SubjectKey {
   const text = `${proof?.summary_text ?? ''} ${proof?.photo_name ?? ''}`;
-  if (/수학|연립|방정식|오답노트|도형|함수|수식/.test(text)) return '수학';
+  if (/수학|도형|함수|수식/.test(text)) return '수학';
   if (/영어|단어|영문|리스닝|영작/.test(text)) return '영어';
   if (/국어|독서|문학|어휘|지문/.test(text)) return '국어';
   return '자율';
@@ -107,6 +107,77 @@ export function getWeeklyStudy(sessions: StudySession[], now: Date): WeeklyStudy
     days,
     totalSeconds: days.reduce((a, d) => a + d.seconds, 0),
     maxSeconds: Math.max(1, ...days.map((d) => d.seconds)),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// v2.0.24 — 오늘 · 이번 주 공부 요약 (KST 월~일 고정 경계)
+// ---------------------------------------------------------------------------
+const KST_OFFSET_MS = 9 * 3600 * 1000;
+const DAY_MS = 24 * 3600 * 1000;
+
+export interface StudyPeriodSummary {
+  todaySeconds: number;
+  todayAmount: number;
+  todaySessionCount: number;
+  weekSeconds: number;
+  weekAmount: number;
+  weekSessionCount: number;
+  /** KST 오늘 시작(epoch ms), 이번 주 월요일 시작(epoch ms) */
+  dayStartMs: number;
+  weekStartMs: number;
+}
+
+/**
+ * KST(UTC+9, DST 없음) 기준으로 오늘 00:00~ / 이번 주 월요일 00:00~일요일 끝 의 공부 시간과 적립·예정 용돈을 합산한다.
+ * · childId 를 주면 그 자녀의 세션만 센다.
+ * · 미래에 끝난 세션(시계 오차 등)과 지난주 기록은 제외한다.
+ */
+export function getStudyPeriodSummary(
+  sessions: StudySession[],
+  now: Date,
+  childId?: string,
+): StudyPeriodSummary {
+  const nowMs = now.getTime();
+  const kst = new Date(nowMs + KST_OFFSET_MS);
+  const dayStartMs = Date.UTC(kst.getUTCFullYear(), kst.getUTCMonth(), kst.getUTCDate()) - KST_OFFSET_MS;
+  const dayEndMs = dayStartMs + DAY_MS;
+  const mondayOffset = (kst.getUTCDay() + 6) % 7; // 0=월 ... 6=일
+  const weekStartMs = dayStartMs - mondayOffset * DAY_MS;
+  const weekEndMs = weekStartMs + 7 * DAY_MS;
+
+  let todaySeconds = 0;
+  let todayAmount = 0;
+  let todaySessionCount = 0;
+  let weekSeconds = 0;
+  let weekAmount = 0;
+  let weekSessionCount = 0;
+
+  for (const s of sessions) {
+    if (childId && s.child_id !== childId) continue;
+    const ended = new Date(s.ended_at).getTime();
+    if (!Number.isFinite(ended)) continue;
+    if (ended >= weekStartMs && ended < weekEndMs && ended <= nowMs) {
+      weekSeconds += Math.max(0, s.active_seconds);
+      weekAmount += Math.max(0, s.credited_amount);
+      weekSessionCount += 1;
+    }
+    if (ended >= dayStartMs && ended < dayEndMs && ended <= nowMs) {
+      todaySeconds += Math.max(0, s.active_seconds);
+      todayAmount += Math.max(0, s.credited_amount);
+      todaySessionCount += 1;
+    }
+  }
+
+  return {
+    todaySeconds,
+    todayAmount,
+    todaySessionCount,
+    weekSeconds,
+    weekAmount,
+    weekSessionCount,
+    dayStartMs,
+    weekStartMs,
   };
 }
 

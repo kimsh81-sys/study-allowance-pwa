@@ -18,6 +18,7 @@ import {
   type SquatPoseStatus,
 } from './squatPose';
 import { drawSquatSkeleton } from './squatSkeleton';
+import { useCameraDevice } from './cameraDevice';
 
 export const SQUAT_POSE_INTERVAL_MS = 100;
 
@@ -53,6 +54,10 @@ export interface SquatPoseCameraController {
  * @param onCount 다운→스탠딩 전환이 카운트 될 때 한 번 호출된다 (부모 reps +1)
  */
 export function useSquatPoseCamera(onCount: () => void): SquatPoseCameraController {
+  // v2.0.24 — 공부 화면과 공유하는 판정 기기(없으면 phone_tablet 기준 그대로)
+  const deviceKind = useCameraDevice();
+  const deviceKindRef = useRef(deviceKind ?? 'phone_tablet');
+  deviceKindRef.current = deviceKind ?? 'phone_tablet';
   const [status, setStatus] = useState<SquatCameraStatus>('off');
   const [modelStatus, setModelStatus] = useState<SquatModelStatus>('idle');
   const [error, setError] = useState<string | null>(null);
@@ -215,7 +220,9 @@ export function useSquatPoseCamera(onCount: () => void): SquatPoseCameraControll
       } catch {
         return;
       }
-      const result = evaluateSquatFrame(poseStateRef.current, landmarks, performance.now());
+      const result = evaluateSquatFrame(poseStateRef.current, landmarks, performance.now(), {
+        deviceKind: deviceKindRef.current,
+      });
       poseStateRef.current = result.state;
       drawSkeleton(landmarks, result.status);
       setPoseView((prev) =>

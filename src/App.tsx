@@ -58,7 +58,7 @@ function StartRoute() {
  *  /start          — 공부용 시작(스플래시·로그인·역할 선택·온보딩) / 재방문 시 시작 화면
  *  /start/account  — 기존 시작 화면(초대코드·역할 전환·체험 PIN)
  *  /child/*        — 공부용 · 미션용 · 기록 · 용돈 · 마이 (v2.0.7 홈 탭 제거: /child 는 /child/study 로 이어진다)
- *  /parent/*       — 정산서 · 규칙 · 미션용 · 영수증 · 설정 (부모 재인증 게이트 + 비개인맞춤 광고 슬롯)
+ *  /parent/*       — 정산서 · 규칙 · 미션용 · 용돈 내역 · 설정 (부모 재인증 게이트 + 비개인맞춤 광고 슬롯)
  */
 export default function App() {
   return (

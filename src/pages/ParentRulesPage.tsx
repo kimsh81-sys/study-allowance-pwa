@@ -8,7 +8,7 @@ import {
 } from '../data/mockStore';
 import { AdSlot } from '../components/AdSlot';
 import { PrivacySheet } from '../components/PrivacySheet';
-import { PromiseBuilderCard, PromiseListCard } from '../components/PromiseBuilderCard';
+import { PromiseListCard } from '../components/PromiseListCard';
 import { RuleHistoryList } from '../components/RuleHistoryList';
 import { SquatRewardSettingCard } from '../components/SquatRewardSettingCard';
 import { formatKoreanDateTime, formatNumber, formatWon } from '../lib/format';
@@ -278,7 +278,7 @@ export function ParentRulesPage() {
       </section>
 
       <form className="card card-pad space-y-5" onSubmit={handleSave}>
-        <h2 className="section-title">포인트 규칙</h2>
+        <h2 className="section-title">용돈 규칙</h2>
 
         {/* v2.0.14 — ① 학년 선택 + 그 학년 권장 평균 시간당 용돈 안내 */}
         <div data-testid="grade-band-section">
@@ -456,7 +456,7 @@ export function ParentRulesPage() {
             <div>
               <div className="text-[15px] font-bold text-ink">저화질 스냅샷 (선택 동의)</div>
               <div className="mt-0.5 text-[13px] font-medium text-muted">
-                기본 OFF · 부모가 켤 때만 최대 3장 · 7일 이내 삭제
+                기본 ON · 부모가 끌 수 있어요 · 최대 3장 · 7일 이내 삭제
               </div>
             </div>
             <Toggle
@@ -619,8 +619,7 @@ export function ParentRulesPage() {
         </button>
       </form>
 
-      {/* v2.0.22 — 자연어 약속 잡기 빌더 + 약속 현황 */}
-      <PromiseBuilderCard />
+      {/* v2.0.24 — 중복된 약속 빌더는 규칙 화면에서 제거, 기존 약속 현황·변경 제안은 보존 */}
       <PromiseListCard />
 
       {/* v2.0.9 — 학생 미션용 화면에 있던 스쿼트 보상 조건 설정을 부모 규칙으로 이전 */}

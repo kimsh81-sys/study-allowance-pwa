@@ -79,9 +79,9 @@ const CHILD = FILE.quotes.filter((q) => q.audience === 'child');
 const PARENT = FILE.quotes.filter((q) => q.audience === 'parent');
 
 // ---------------------------------------------------------------------------
-// A. public/quotes.json — v2.0.23 진짜 명언·책 발췌 계약
+// A. public/quotes.json — v2.0.24 진짜 명언·책 발췌 계약
 // ---------------------------------------------------------------------------
-describe('v2.0.23 진짜 명언 — public/quotes.json', () => {
+describe('v2.0.24 진짜 명언 — public/quotes.json', () => {
   it('quotesVersion = 2027-01-01-v2-real-quotes · 아이용 27개 · 부모용 22개', () => {
     expect(FILE.quotesVersion).toBe('2027-01-01-v2-real-quotes');
     expect(FILE.updatedAt).toBe('2027-01-01');
@@ -232,7 +232,7 @@ describe('v2.0.23 진짜 명언 — public/quotes.json', () => {
 // ---------------------------------------------------------------------------
 // B. 출처 표기 헬퍼 · 좋아요 스냅샷(author·source) · 예전 저장값 호환
 // ---------------------------------------------------------------------------
-describe('v2.0.23 출처 표기 — — 저자, 〈출처〉', () => {
+describe('v2.0.24 출처 표기 — — 저자, 〈출처〉', () => {
   it("formatQuoteAttribution: source 가 있으면 '— 저자, 〈출처〉', 없으면 '— 저자', 저자가 없으면 빈 문자열", () => {
     expect(formatQuoteAttribution('제임스 클리어', '아주 작은 습관의 힘')).toBe('— 제임스 클리어, 〈아주 작은 습관의 힘〉');
     expect(formatQuoteAttribution('공자', undefined)).toBe('— 공자');
@@ -242,7 +242,7 @@ describe('v2.0.23 출처 표기 — — 저자, 〈출처〉', () => {
   });
 });
 
-describe('v2.0.23 좋아요 스냅샷 — author·source 함께 저장', () => {
+describe('v2.0.24 좋아요 스냅샷 — author·source 함께 저장', () => {
   it('좋아요 저장 시 author·source 스냅샷이 localStorage 에 남고, 원본이 바뀌어도 유지된다', async () => {
     const storage = makeStorage();
     const lib = await loadQuotesLib(storage);
@@ -308,7 +308,7 @@ describe('v2.0.23 좋아요 스냅샷 — author·source 함께 저장', () => {
 // ---------------------------------------------------------------------------
 // C. 화면 계약 — 배너·좋아요 목록의 출처 표기
 // ---------------------------------------------------------------------------
-describe('v2.0.23 화면 계약 — 출처 표시', () => {
+describe('v2.0.24 화면 계약 — 출처 표시', () => {
   it('QuoteBanner: 문장 아래 — 저자, 〈출처〉 줄을 그리고 data-quote-author 로 노출한다', () => {
     const banner = read('src/components/QuoteBanner.tsx');
     expect(banner).toContain('formatQuoteAttribution');
@@ -326,10 +326,10 @@ describe('v2.0.23 화면 계약 — 출처 표시', () => {
     expect(page).toContain('unlikeQuote');
   });
 
-  it('버전 v2.0.23 · sw.js 캐시 v2.0.23 · quotes.json 프리캐시', () => {
-    expect(APP_VERSION).toBe('v2.0.23');
+  it('버전 v2.0.24 · sw.js 캐시 v2.0.24 · quotes.json 프리캐시', () => {
+    expect(APP_VERSION).toBe('v2.0.24');
     const sw = read('public/sw.js');
-    expect(sw).toContain("study-allowance-shell-v2.0.23");
+    expect(sw).toContain("study-allowance-shell-v2.0.24");
     expect(sw).toContain("new URL('quotes.json', BASE_URL)");
   });
 });

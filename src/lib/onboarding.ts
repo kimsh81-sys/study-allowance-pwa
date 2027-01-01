@@ -282,7 +282,7 @@ export function hasCompletedOnboarding(storage?: KeyValueStorage | null): boolea
 }
 
 // ---------------------------------------------------------------------------
-// 하단 내비게이션 — 자녀: 공부용 · 미션용 · 마이 (v2.0.7 홈 탭 제거) / 부모: 정산서 · 규칙 · 미션용 · 영수증 · 설정
+// 하단 내비게이션 — 자녀: 공부용 · 미션용 · 마이 (v2.0.7 홈 탭 제거) / 부모: 정산서 · 규칙 · 미션용 · 용돈 내역 · 설정
 // ---------------------------------------------------------------------------
 export type BottomNavKey = 'study' | 'mission' | 'my' | 'settlement' | 'rules' | 'ledger' | 'settings';
 
@@ -302,7 +302,7 @@ export const PARENT_BOTTOM_NAV: BottomNavItem[] = [
   { key: 'settlement', label: '정산서', href: '/parent/payouts' },
   { key: 'rules', label: '규칙', href: '/parent/rules' },
   { key: 'mission', label: '미션용', href: '/parent/mission' },
-  { key: 'ledger', label: '영수증', href: '/parent/ledger' },
+  { key: 'ledger', label: '용돈 내역', href: '/parent/ledger' },
   { key: 'settings', label: '설정', href: '/parent/my' },
 ];
 

@@ -102,6 +102,8 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
   // v2.0.19 — 10분 미만 이탈에서 돌아왔을 때: 카메라 자동 재개 없이 사용자가 '계속하기'를 누를 때까지 대기
   const [awaitingReturn, setAwaitingReturn] = useState(false);
   const metricsRef = useRef<FocusAggregation>(makeFocusAggregation());
+  // v2.0.24 — 카메라 메모리 저수지(3칸)에 남은 저화질 스냅샷을 종료 시 세션에 붙인다
+  const snapshotsRef = useRef<string[]>([]);
   const leaveTimerRef = useRef<number | null>(null);
 
   const clearLeaveTimer = useCallback(() => {
@@ -312,7 +314,10 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
         focusDurationMs,
       });
       const verification = evaluateFocusVerification(agg);
-      finishSessionNow({ screenVerified: verification.verified, focusMetrics: agg }, finishNow);
+      finishSessionNow(
+        { screenVerified: verification.verified, focusMetrics: agg, snapshotDataUrls: snapshotsRef.current },
+        finishNow,
+      );
     } catch {
       // 이미 종료된 세션
     }
@@ -398,6 +403,9 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
             onGateChange={handleGateChange}
             onMetricsChange={(agg) => {
               metricsRef.current = agg;
+            }}
+            onSnapshotsChange={(urls) => {
+              snapshotsRef.current = urls;
             }}
           />
         </div>

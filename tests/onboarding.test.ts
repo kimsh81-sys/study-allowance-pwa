@@ -101,7 +101,7 @@ describe('공부용 온보딩 문구 (v1.8.2 교정안)', () => {
   });
 });
 
-describe('하단 내비게이션 — 자녀(공부용 · 미션용 · 마이) / 부모(정산서 · 규칙 · 미션용 · 영수증 · 설정)', () => {
+describe('하단 내비게이션 — 자녀(공부용 · 미션용 · 마이) / 부모(정산서 · 규칙 · 미션용 · 용돈 내역 · 설정)', () => {
   it('자녀 3탭: 공부용 · 미션용 · 마이 — 홈 탭은 제거됐고 각 탭이 실제 라우트로 이동한다', () => {
     expect(CHILD_BOTTOM_NAV.map((i) => i.label)).toEqual(['공부용', '미션용', '마이']);
     expect(CHILD_BOTTOM_NAV.map((i) => i.href)).toEqual([
@@ -114,8 +114,8 @@ describe('하단 내비게이션 — 자녀(공부용 · 미션용 · 마이) / 
     expect(getBottomNavItems('child')).toEqual(CHILD_BOTTOM_NAV);
   });
 
-  it('부모 5탭: 정산서 · 규칙 · 미션용 · 영수증 · 설정 — 기존 부모 라우트를 그대로 잇는다', () => {
-    expect(PARENT_BOTTOM_NAV.map((i) => i.label)).toEqual(['정산서', '규칙', '미션용', '영수증', '설정']);
+  it('부모 5탭: 정산서 · 규칙 · 미션용 · 용돈 내역 · 설정 — 기존 부모 라우트를 그대로 잇는다', () => {
+    expect(PARENT_BOTTOM_NAV.map((i) => i.label)).toEqual(['정산서', '규칙', '미션용', '용돈 내역', '설정']);
     expect(PARENT_BOTTOM_NAV.map((i) => i.href)).toEqual([
       '/parent/payouts',
       '/parent/rules',
@@ -138,7 +138,7 @@ describe('하단 내비게이션 — 자녀(공부용 · 미션용 · 마이) / 
     expect(isBottomNavActive(childNav('study'), '/child/mission', 'child')).toBe(false);
   });
 
-  it('기존 라우트가 탭 활성 상태로 이어진다 (부모: 정산서 · 규칙 · 미션용 · 영수증 · 설정)', () => {
+  it('기존 라우트가 탭 활성 상태로 이어진다 (부모: 정산서 · 규칙 · 미션용 · 용돈 내역 · 설정)', () => {
     const parentNav = (key: string) => PARENT_BOTTOM_NAV.find((i) => i.key === key)!;
     expect(isBottomNavActive(parentNav('settlement'), '/parent', 'parent')).toBe(true);
     expect(isBottomNavActive(parentNav('settlement'), '/parent/payouts', 'parent')).toBe(true);

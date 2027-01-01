@@ -129,11 +129,11 @@ describe('과목 분류', () => {
     expect(parseSubject(null)).toBe('수학');
     expect(SUBJECTS).toEqual(['수학', '영어', '국어', '자율']);
 
-    expect(resolveSessionSubject({ proof_id: 'p1' }, proof('p1', { summary_text: '영어 단어 30개 암기' }))).toBe('영어');
-    expect(resolveSessionSubject({ proof_id: 'p2' }, proof('p2', { photo_name: '수학_오답노트.jpg' }))).toBe('수학');
-    expect(resolveSessionSubject({ proof_id: 'p3' }, proof('p3', { summary_text: '수학 연립방정식 문제 12개' }))).toBe('수학');
+    expect(resolveSessionSubject({ proof_id: 'p1' }, proof('p1', { summary_text: '영어 공부 완료' }))).toBe('영어');
+    expect(resolveSessionSubject({ proof_id: 'p2' }, proof('p2', { photo_name: '수학_문제집.jpg' }))).toBe('수학');
+    expect(resolveSessionSubject({ proof_id: 'p3' }, proof('p3', { summary_text: '수학 공부 완료' }))).toBe('수학');
     expect(resolveSessionSubject({ proof_id: 'p4' }, proof('p4', { photo_name: '국어_문제집_3쪽.jpg' }))).toBe('국어');
-    expect(resolveSessionSubject({ proof_id: 'p5' }, proof('p5', { summary_text: '과학 2단원 요점 정리' }))).toBe('자율');
+    expect(resolveSessionSubject({ proof_id: 'p5' }, proof('p5', { summary_text: '오늘 공부 완료' }))).toBe('자율');
     expect(resolveSessionSubject({ proof_id: null }, null)).toBe('자율');
   });
 });
@@ -168,9 +168,9 @@ describe('부모 정산서 요약 — 승인 대기 금액 · 과목별 · 평�
       proof_id: null,
     });
     const proofs = [
-      proof('p_paid', { summary_text: '국어 독서' }),
-      proof('p_math', { photo_name: '수학_오답노트.jpg' }),
-      proof('p_eng', { summary_text: '영어 단어 30개 암기' }),
+      proof('p_paid', { summary_text: '국어 공부 완료' }),
+      proof('p_math', { photo_name: '수학_문제집.jpg' }),
+      proof('p_eng', { summary_text: '영어 공부 완료' }),
     ];
     const ledger = [
       credit(paid, 'confirmed'),

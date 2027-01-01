@@ -2,6 +2,8 @@
 // MediaPipe FaceLandmarker 의 468 랜드마크에서 고개 방향을 추정하고,
 // '이 방향이 공부' 2D 캘리브레이션과 PC 인강 모드 예외를 적용해 순공/경고를 판정한다.
 
+import type { CameraDeviceKind, CalibrationProfile } from './cameraDevice';
+
 export interface FaceLandmark {
   x: number;
   y: number;
@@ -242,6 +244,63 @@ export type StudyAttention = 'focused' | 'looking_at_phone' | 'not_focused' | 'e
 export interface JudgeStudyAttentionOptions {
   /** PC 인강 모드(lectureMode) — true 면 화면 정면 응시를 기존 취지대로 허용 */
   lectureMode: boolean;
+  /** v2.0.24 — 판정 기기(기본 phone_tablet: 기존 기준 그대로) */
+  deviceKind?: CameraDeviceKind;
+  /** v2.0.24 — 그 기기의 2초 캘리브레이션 기준점 */
+  calibration?: CalibrationProfile | null;
+}
+
+/** v2.0.24 — 기기별 여유 판정 설정. phone_tablet 은 v2.0.23 기준과 동일하다 */
+export const DEVICE_ATTENTION_PROFILES: Record<
+  CameraDeviceKind,
+  {
+    downPitch: number;
+    frontYaw: number;
+    calibrationYawTolerance: number;
+    calibrationPitchTolerance: number;
+    /** 높은 웹캠은 eyeLookDown 을 강제하지 않는다 */
+    requireEyeDown: boolean;
+    /** 웹캠 고개 이탈 상한 */
+    maxYaw: number;
+  }
+> = {
+  phone_tablet: {
+    downPitch: ATTENTION_THRESHOLDS.downPitch,
+    frontYaw: ATTENTION_THRESHOLDS.frontYaw,
+    calibrationYawTolerance: POSE_THRESHOLDS.calibrationYawTolerance,
+    calibrationPitchTolerance: POSE_THRESHOLDS.calibrationPitchTolerance,
+    requireEyeDown: true,
+    maxYaw: 1,
+  },
+  laptop: {
+    downPitch: 0.12,
+    frontYaw: 0.22,
+    calibrationYawTolerance: 0.26,
+    calibrationPitchTolerance: 0.2,
+    requireEyeDown: true,
+    maxYaw: 1,
+  },
+  webcam: {
+    downPitch: 0.06,
+    frontYaw: 0.3,
+    calibrationYawTolerance: 0.3,
+    calibrationPitchTolerance: 0.24,
+    requireEyeDown: false,
+    maxYaw: 0.42,
+  },
+};
+
+/** 기기별 캘리브레이션 기준점 주변인지 */
+export function isNearDeviceCalibration(
+  pose: Pose,
+  calibration: CalibrationProfile,
+  deviceKind: CameraDeviceKind = 'phone_tablet',
+): boolean {
+  const p = DEVICE_ATTENTION_PROFILES[deviceKind];
+  return (
+    Math.abs(pose.yaw - calibration.yaw) <= p.calibrationYawTolerance &&
+    Math.abs(pose.pitch - calibration.pitch) <= p.calibrationPitchTolerance
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -347,6 +406,10 @@ export function judgeStudyAttention(
 ): StudyAttention {
   if (!pose) return 'no_face';
   if (options.lectureMode) return 'focused';
+  const deviceKind = options.deviceKind ?? 'phone_tablet';
+  if (deviceKind !== 'phone_tablet') {
+    return judgeDeviceStudyAttention(pose, gaze, deviceKind, options.calibration ?? null);
+  }
   const absYaw = Math.abs(pose.yaw);
   const vertical = gaze ? gaze.vertical : null;
 
@@ -373,6 +436,69 @@ export function judgeStudyAttention(
   }
 
   // 5) 나머지 — 옆을 보거나 화면 밖을 응시
+  return 'not_focused';
+}
+
+/**
+ * v2.0.24 — laptop(중간) · webcam(높은 위치) 판정.
+ * · 저장한 기기별 기준점이 있으면 그 주변(여유 허용치)을 우선 순공으로 본다.
+ * · webcam 은 높은 각도에서 eyeLookDown 이 잡히지 않아도 기준 자세/고개 숙임(pitch >= 0.06)이면 순공.
+ * · 고개 이탈·강한 위쪽 시선(폰 응시)은 계속 걸러 낸다. 졸음·자리 비움·누움·딴짓 물체는 엔진/게이트가 따로 막는다.
+ */
+function judgeDeviceStudyAttention(
+  pose: Pose,
+  gaze: EyeGaze | null,
+  deviceKind: Exclude<CameraDeviceKind, 'phone_tablet'>,
+  calibration: CalibrationProfile | null,
+): StudyAttention {
+  const p = DEVICE_ATTENTION_PROFILES[deviceKind];
+  const absYaw = Math.abs(pose.yaw);
+  const vertical = gaze ? gaze.vertical : null;
+
+  if (calibration) {
+    if (isNearDeviceCalibration(pose, calibration, deviceKind)) {
+      if (deviceKind === 'webcam' && vertical !== null) {
+        // 기준 시선보다 훨씬 위(폰 화면)를 강하게 보는 경우만 폰 응시로 막는다
+        const base = calibration.eyeGazeVertical;
+        const jumpedUp = typeof base === 'number' ? vertical - base >= 0.28 : vertical >= 0.35;
+        if (vertical >= 0.3 && jumpedUp) return 'looking_at_phone';
+      }
+      return 'focused';
+    }
+    if (deviceKind === 'webcam') {
+      if (vertical !== null && vertical >= 0.32) return 'looking_at_phone';
+      return 'not_focused';
+    }
+    // laptop: 기준점을 벗어나도 예전처럼 정면 응시는 폰으로, 아래 숙임은 책으로 본다
+    if (absYaw <= p.frontYaw && pose.pitch < p.downPitch) return 'looking_at_phone';
+    if (vertical !== null && vertical >= ATTENTION_THRESHOLDS.gazeUpMin) return 'looking_at_phone';
+    if (pose.pitch >= p.downPitch) {
+      if (vertical === null || vertical <= -ATTENTION_THRESHOLDS.gazeDownMin) return 'focused';
+      return 'looking_at_phone';
+    }
+    if (vertical !== null && vertical <= -ATTENTION_THRESHOLDS.gazeDownMin) return 'focused';
+    return 'not_focused';
+  }
+
+  if (deviceKind === 'webcam') {
+    // 고개 이탈: 좌우로 크게 돌아간 경우만 경고(여유 ±0.42)
+    if (absYaw > p.maxYaw) return 'not_focused';
+    // 높은 곳에서 내려다보는 카메라: 아래 숙임 기준을 0.06 으로 완화하고 eyeLookDown 은 강제하지 않는다
+    if (pose.pitch >= p.downPitch) return 'focused';
+    // 고개는 세워져 있지만 눈이 뚜렷하게 위(폰·화면)를 향할 때만 폰 응시
+    if (vertical !== null && vertical >= 0.28) return 'looking_at_phone';
+    // 시선 정보가 없거나 정면 부근이어도 자리 이탈·눈 감음·딴짓 물체가 아니면 여유 있게 순공
+    return 'focused';
+  }
+
+  // laptop 기본(캘리브레이션 없음): 기존 기준에서 아래 숙임만 소폭 완화(pitch >= 0.12)
+  if (absYaw <= p.frontYaw && pose.pitch < p.downPitch) return 'looking_at_phone';
+  if (vertical !== null && vertical >= ATTENTION_THRESHOLDS.gazeUpMin) return 'looking_at_phone';
+  if (pose.pitch >= p.downPitch) {
+    if (vertical === null || vertical <= -ATTENTION_THRESHOLDS.gazeDownMin) return 'focused';
+    return 'looking_at_phone';
+  }
+  if (vertical !== null && vertical <= -ATTENTION_THRESHOLDS.gazeDownMin) return 'focused';
   return 'not_focused';
 }
 

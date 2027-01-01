@@ -211,8 +211,8 @@ describe('v2.0.22 스토어 — 약속 잡기 · 변경 제안 · 사진 인증'
     expect(chore.photo_proof_enabled).toBe(true);
     const study = mine.find((p) => p.kind === 'study')!;
     expect(study.photo_proof_enabled).toBe(false);
-    // 기존 규칙 호환 — 웹캠 스냅샷은 여전히 기본 OFF
-    expect(s.rules.optional_snapshot_enabled).toBe(false);
+    // v2.0.24 — 2027-01-01 16:10 승환님 지시로 스냅샷 기본 ON
+    expect(s.rules.optional_snapshot_enabled).toBe(true);
   });
 
   it('createPromiseAction: 결정한 약속이 활성 자녀(childId)에 붙고 기존 규칙·기록은 그대로다', async () => {
@@ -550,7 +550,7 @@ describe('v2.0.22 기타 사진 — 캔버스 재인코딩(EXIF 제거) · 리�
 // ---------------------------------------------------------------------------
 // D. 핫한 글귀 — public/quotes.json 콘텐츠 계약
 // ---------------------------------------------------------------------------
-describe('v2.0.23 진짜 명언 글귀 — public/quotes.json', () => {
+describe('v2.0.24 진짜 명언 글귀 — public/quotes.json', () => {
   const file = JSON.parse(read('public/quotes.json')) as {
     quotesVersion: string;
     updatedAt?: string;
@@ -792,9 +792,9 @@ describe('v2.0.22 좋아요(❤️) — quoteId + text 스냅샷 + likedAt, 역�
 // F. 화면·소스 계약 — 빌더 · 변경 제안 · 사진 모달 · 글귀 배너 · 좋아요 모아보기
 // ---------------------------------------------------------------------------
 describe('v2.0.22 화면 계약', () => {
-  it('부모 규칙 화면에 자연어 약속 빌더와 약속 현황이 있고, 액션은 결정 / 결정 후 하나 더 / 취소다', () => {
+  it('부모 규칙 화면에서 중복 약속 빌더를 빼고 약속 현황을 유지한다 — 빌더 액션은 결정 / 결정 후 하나 더 / 취소다', () => {
     const rules = read('src/pages/ParentRulesPage.tsx');
-    expect(rules).toContain('PromiseBuilderCard');
+    expect(rules).not.toContain('PromiseBuilderCard');
     expect(rules).toContain('PromiseListCard');
     const builder = read('src/components/PromiseBuilderCard.tsx');
     expect(builder).toContain('결정 후 하나 더');
@@ -897,9 +897,9 @@ describe('v2.0.22 화면 계약', () => {
     expect(read('src/lib/onboarding.ts')).toContain("path === '/parent/quotes'");
   });
 
-  it('서비스 워커 프리캐시에 quotes.json 이 포함되고 캐시는 v2.0.23', () => {
+  it('서비스 워커 프리캐시에 quotes.json 이 포함되고 캐시는 v2.0.24', () => {
     const sw = read('public/sw.js');
-    expect(sw).toContain("study-allowance-shell-v2.0.23");
+    expect(sw).toContain("study-allowance-shell-v2.0.24");
     expect(sw).toContain("new URL('quotes.json', BASE_URL)");
   });
 });

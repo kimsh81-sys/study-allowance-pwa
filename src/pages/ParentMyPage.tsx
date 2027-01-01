@@ -7,7 +7,7 @@ const PARENT_MY_MENU = [
   { to: '/parent/quotes', label: '좋아요한 글귀', desc: '하트 누른 한 줄 모아보기', icon: '❤️' },
   { to: '/family', label: '가족 관리', desc: '가족 구성 · 초대 · 삭제', icon: '👨‍👩‍👧‍👦' },
   { to: '/parent/rules', label: '규칙', desc: '시급 · 주·월 상한 · 지급 주기', icon: '⚙️' },
-  { to: '/parent/ledger', label: '공부 원장', desc: '승인·차감·송금 기록', icon: '📊' },
+  { to: '/parent/ledger', label: '용돈 내역', desc: '승인·차감·송금 기록', icon: '📊' },
   { to: '/start', label: '역할 전환 · 로그인', desc: '부모님 · 학생 전환, 초대코드', icon: '🔁' },
 ];
 

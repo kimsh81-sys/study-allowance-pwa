@@ -65,7 +65,7 @@ export function ChildLayout() {
 }
 
 /**
- * 부모 레이아웃 — 하단 탭: 정산서 · 규칙 · 영수증 · 설정
+ * 부모 레이아웃 — 하단 탭: 정산서 · 규칙 · 용돈 내역 · 설정
  * 광고 슬롯은 부모 화면 전용(비개인맞춤)이다.
  */
 export function ParentLayout() {

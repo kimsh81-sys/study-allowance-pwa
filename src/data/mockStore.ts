@@ -79,11 +79,11 @@ export const CAPS_UNLIMITED_MIGRATION_FLAG_KEY = 'study-allowance-v2-caps-unlimi
 export const LEGACY_DEFAULT_WEEKLY_CAP = 15000;
 export const LEGACY_DEFAULT_MONTHLY_CAP = 50000;
 
-// v2.0.17 — 저화질 스냅샷 기본값 OFF (2027-01-01 사용자 결정: 파일럿·외부 공개부터 옵트인).
-// 부모가 규칙 화면에서 직접 켜면 ruleHistory 에 optional_snapshot_enabled 변경 기록이 남는다.
-// 기존 기기에 시드 기본값(true)만 남아 있던 경우에 한해 1회 false 로 정리한다.
+// v2.0.24 — 2027-01-01 16:10 승환님 지시("스냅샷 기본으로 넣자.")로 저화질 스냅샷을 기본 ON 으로 전환.
+// 부모가 규칙 화면에서 끄면 updateRules 가 ruleHistory 에 변경 기록을 남기고, 그 선택은 보존한다.
 export const SNAPSHOT_DEFAULT_OFF_MIGRATION_FLAG_KEY = 'study-allowance-v2-snapshot-default-off-migrated-v1';
-export const DEFAULT_OPTIONAL_SNAPSHOT_ENABLED = false;
+export const SNAPSHOT_DEFAULT_ON_MIGRATION_FLAG_KEY = 'study-allowance-v2-snapshot-default-on-migrated-v1';
+export const DEFAULT_OPTIONAL_SNAPSHOT_ENABLED = true;
 
 // v2.0.16 — 앱/탭이 닫혀·백그라운드에 있던 시간이 공부 시간으로 합산되던 버그 방지
 /** tickTimer·getSegmentElapsedMs 가 한 번에 더할 수 있는 최대 delta (10초) */
@@ -125,10 +125,8 @@ export interface SnapshotRuleMigratable {
 }
 
 /**
- * v2.0.17 — 옛 시드 기본값(스냅샷 ON)만 남아 있는 기기를 1회 OFF 로 정리한다.
- * · 부모가 규칙 화면에서 직접 켰다면 updateRules 가 ruleHistory 에
- *   field === 'optional_snapshot_enabled' 기록을 남기므로 건드리지 않는다(명시적 선택 보존).
- * · 이미 OFF 거나 변경 기록이 있으면 같은 객체를 그대로 돌려준다(변경 없음).
+ * v2.0.17 — 옛 시드 기본값(스냅샷 ON)만 남아 있던 기기를 1회 OFF 로 정리하던 마이그레이션.
+ * v2.0.24 에서는 기본 ON 으로 돌아가므로 새 마이그레이션만 사용한다(옛 테스트·이력 호환용으로 함수 유지).
  */
 export function migrateSnapshotDefaultToOff<T extends SnapshotRuleMigratable>(parsed: T): T {
   if (!parsed.rules.optional_snapshot_enabled) return parsed;
@@ -137,7 +135,23 @@ export function migrateSnapshotDefaultToOff<T extends SnapshotRuleMigratable>(pa
   if (explicitChoice) return parsed;
   return {
     ...parsed,
-    rules: { ...parsed.rules, optional_snapshot_enabled: DEFAULT_OPTIONAL_SNAPSHOT_ENABLED },
+    rules: { ...parsed.rules, optional_snapshot_enabled: false },
+  };
+}
+
+/**
+ * v2.0.24 — 2027-01-01 16:10 승환님 지시("스냅샷 기본으로 넣자.")로 기본값을 ON 으로 되돌린다.
+ * · v2.0.17 기본 OFF 마이그레이션으로 false 가 됐지만 부모가 직접 바꾼 기록(ruleHistory)이 없는 기기만 1회 ON.
+ * · 부모가 규칙 화면에서 직접 끈 기록이 있으면(OFF 선택) 그대로 보존한다.
+ */
+export function migrateSnapshotDefaultToOn<T extends SnapshotRuleMigratable>(parsed: T): T {
+  if (parsed.rules.optional_snapshot_enabled) return parsed;
+  const explicitChoice = Array.isArray(parsed.ruleHistory)
+    && parsed.ruleHistory.some((rc) => rc && rc.field === 'optional_snapshot_enabled');
+  if (explicitChoice) return parsed;
+  return {
+    ...parsed,
+    rules: { ...parsed.rules, optional_snapshot_enabled: true },
   };
 }
 
@@ -429,7 +443,7 @@ export function createInitialState(now: Date = new Date()): AppState {
     monthly_cap: 0,
     payout_cycle: 'weekly',
     lecture_mode_enabled: true,
-    // 저화질 스냅샷(순공 60분당 랜덤 최대 3장, 7일 후 자동 삭제) — v2.0.17부터 기본 OFF(옵트인)
+    // 저화질 스냅샷(공부 중 저수지 샘플링 3장, 7일 후 자동 삭제) — v2.0.24부터 기본 ON(부모가 끌 수 있음)
     optional_snapshot_enabled: DEFAULT_OPTIONAL_SNAPSHOT_ENABLED,
     proof_required: true,
     proof_retention_days: 7,
@@ -521,7 +535,7 @@ export function createInitialState(now: Date = new Date()): AppState {
       familyId,
       childId,
       proofType: 'summary',
-      summaryText: '영어 단어 30개 암기하고 예문 5개 소리 내어 읽음',
+      summaryText: '오늘 공부 완료',
       createdAt: s1End,
       retentionDays,
     }),
@@ -531,7 +545,7 @@ export function createInitialState(now: Date = new Date()): AppState {
       familyId,
       childId,
       proofType: 'photo',
-      photoName: '수학_오답노트.jpg',
+      photoName: '수학_문제집.jpg',
       createdAt: s2End,
       retentionDays,
     }),
@@ -541,7 +555,7 @@ export function createInitialState(now: Date = new Date()): AppState {
       familyId,
       childId,
       proofType: 'summary',
-      summaryText: '과학 2단원 요점 정리 노트 한 장 완성',
+      summaryText: '오늘 공부 완료',
       createdAt: s3End,
       retentionDays,
     }),
@@ -561,7 +575,7 @@ export function createInitialState(now: Date = new Date()): AppState {
       familyId,
       childId,
       proofType: 'summary',
-      summaryText: '수학 연립방정식 문제 12개 풀고 오답 표시함',
+      summaryText: '오늘 공부 완료',
       createdAt: s6End,
       retentionDays,
     }),
@@ -891,6 +905,11 @@ function loadInitialState(): AppState {
           if (parsed.autoFinishedNotice === undefined) {
             parsed = { ...parsed, autoFinishedNotice: null };
           }
+          // v2.0.24 — 예전 저장값에 snapshots 배열이 없으면 빈 배열로 채운다
+          if (!Array.isArray(parsed.snapshots)) {
+            parsed = { ...parsed, snapshots: [] };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+          }
           // v2.0.21 — 가족 구성·자녀 분리 필드(activeChildId) 없으면 기본값으로
           const withFamily = migrateFamilyFields(parsed);
           if (withFamily !== parsed) {
@@ -914,14 +933,14 @@ function loadInitialState(): AppState {
             }
             localStorage.setItem(CAPS_UNLIMITED_MIGRATION_FLAG_KEY, '1');
           }
-          // v2.0.17 — 스냅샷 기본 OFF 1회성 마이그레이션(부모가 직접 켠 기록이 있으면 보존)
-          if (localStorage.getItem(SNAPSHOT_DEFAULT_OFF_MIGRATION_FLAG_KEY) !== '1') {
-            const migratedSnapshot = migrateSnapshotDefaultToOff(parsed);
+          // v2.0.24 — 스냅샷 기본 ON 1회성 마이그레이션(부모가 직접 끈 기록이 있으면 보존)
+          if (localStorage.getItem(SNAPSHOT_DEFAULT_ON_MIGRATION_FLAG_KEY) !== '1') {
+            const migratedSnapshot = migrateSnapshotDefaultToOn(parsed);
             if (migratedSnapshot !== parsed) {
               parsed = migratedSnapshot;
               localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
             }
-            localStorage.setItem(SNAPSHOT_DEFAULT_OFF_MIGRATION_FLAG_KEY, '1');
+            localStorage.setItem(SNAPSHOT_DEFAULT_ON_MIGRATION_FLAG_KEY, '1');
           }
           // v2.0.16 — 저장된 timer 가 running 인 채 5초 이상 지났으면(앱/탭이 닫혀 있었음)
           // 닫혀 있던 시간은 0ms 로 처리하고 일시정지 상태로 복구한다.
@@ -968,6 +987,8 @@ reconcileExpiredBackgroundSession();
 
 // v2.0.22 — 앱 로드 시 미처리 기타 사진 인증이 7일을 넘겼으면 사진 데이터를 자동 삭제한다
 purgeExpiredChoreProofs(Date.now());
+// v2.0.24 — 보관 7일이 지난 선택 스냅샷도 앱 로드 시 자동 삭제한다
+purgeExpiredOptionalSnapshots(new Date());
 
 export function resetDemoData(now: Date = new Date()): void {
   liveSessionThisLoad = false;
@@ -1599,6 +1620,7 @@ export function cancelFinish(now: number = Date.now()): void {
 
 export interface SubmitProofInput {
   proofType: ProofType;
+  /** v2.0.24 — 자녀가 공부 내용을 타이핑하지 않는다. 요약 증빙은 자동 문구로만 남는다 */
   summaryText?: string;
   photoName?: string;
   photoDataUrl?: string;
@@ -1616,6 +1638,8 @@ export interface FinishResult {
 export interface FinishSessionOptions {
   /** 화면 인증(웹캠 고개 판정)으로 집중이 확인된 세션 — 수동 결과 인증을 대신하는 신뢰 근거 */
   screenVerified?: boolean;
+  /** v2.0.24 — 공부 중 메모리 저수지(3칸)에 남은 저화질 JPEG data URL. 종료 시 세션에 붙여 7일 보관 */
+  snapshotDataUrls?: string[];
   /**
    * 화면 인증 집계 — 있으면 이 값으로 evaluateFocusVerification 을 실행해
    * confirmed / pending 을 다시 결정한다 (screenVerified 불리언보다 우선).
@@ -1637,7 +1661,11 @@ export function finishSessionNow(
 ): FinishResult | null {
   if (!state.timer) return null;
   requestFinish(now);
-  return submitProofOrFinish(null, now, { screenVerified: options.screenVerified, focusMetrics: options.focusMetrics });
+  return submitProofOrFinish(null, now, {
+    screenVerified: options.screenVerified,
+    focusMetrics: options.focusMetrics,
+    snapshotDataUrls: options.snapshotDataUrls,
+  });
 }
 
 /**
@@ -1663,9 +1691,8 @@ export function submitProofOrFinish(
       throw new RuleViolationError('업로드 전에 "제가 직접 공부한 결과가 맞아요" 본인 확인을 체크해 주세요.');
     }
     if (input.proofType === 'summary') {
-      const text = (input.summaryText ?? '').replace(/\s+/g, ' ').trim();
-      if (!text) throw new RuleViolationError('오늘 공부한 내용을 한 줄로 적어 주세요.');
-      if (text.length > 120) throw new RuleViolationError('핵심 요약은 한 줄(120자)까지 적을 수 있어요.');
+      // v2.0.24 — 자녀가 공부 내용을 직접 타이핑하지 않는다. 요약은 간결한 자동 문구로만 남긴다
+      const text = '오늘 공부 완료';
       proofSubmitted = true;
       proof = {
         id: makeId('prf'),
@@ -1774,10 +1801,37 @@ export function submitProofOrFinish(
     if (decision.creditedAmount > 0) {
       ledger.push(buildAutoCreditEntry(session, decision.bucket, session.ended_at));
     }
+    // v2.0.24 — 저수지 3칸에 남은 저화질 JPEG 을 이번 세션에 붙인다. 7일 지난 스냅샷은 함께 정리
+    const nowDate = new Date(now);
+    const aliveSnapshots = d.snapshots.filter((snap) => {
+      const exp = new Date(snap.expires_at).getTime();
+      return !snap.deleted_at && Number.isFinite(exp) && exp > nowDate.getTime();
+    });
+    const newSnapshots: OptionalSnapshot[] = [];
+    if (d.rules.optional_snapshot_enabled && !d.childCollectionPaused && Array.isArray(options.snapshotDataUrls)) {
+      const retentionDays = d.rules.snapshot_retention_days || 7;
+      for (const dataUrl of options.snapshotDataUrls.slice(0, 3)) {
+        if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/jpeg')) continue;
+        const takenDate = new Date(snap.endedAtMs);
+        newSnapshots.push({
+          id: makeId('snp'),
+          session_id: session.id,
+          family_id: d.family.id,
+          child_id: child.id,
+          storage_label: 'local-480px-jpeg',
+          width_px: 480,
+          taken_at: iso(takenDate),
+          expires_at: iso(new Date(snap.endedAtMs + retentionDays * 24 * 3600 * 1000)),
+          deleted_at: null,
+          image_data_url: dataUrl,
+        });
+      }
+    }
     const draft: AppState = {
       ...d,
       sessions: [session, ...d.sessions],
       proofs: proof ? [proof, ...d.proofs] : d.proofs,
+      snapshots: [...aliveSnapshots, ...newSnapshots],
       ledger,
       timer: null,
       pendingFinish: null,
@@ -1845,6 +1899,114 @@ export function approveSessionAction(sessionId: string, now: Date = new Date()):
     pushEvent(draft, 'review_approved', now, sessionId, {});
     return draft;
   });
+}
+
+export interface BulkApprovePendingInput {
+  sessionIds?: string[];
+  promiseChangeRequestIds?: string[];
+  choreProofIds?: string[];
+}
+
+export interface BulkApprovePendingResult {
+  approvedCount: number;
+  sessions: number;
+  promiseChanges: number;
+  choreProofs: number;
+}
+
+/**
+ * v2.0.24 — 정산서 `전체 승인`/`선택 승인` 일괄 처리.
+ * · 확인 필요 세션·약속 변경 제안·기타 결과물 사진 인증을 한 번의 상태 업데이트로 처리한다.
+ * · 이미 승인됐거나 대기 금액이 0인 항목은 건너뛰어 중복 적립을 막는다.
+ * · 사진 인증은 개별 승인과 똑같이 즉시 사진 데이터(dataURL)를 지우고 기록만 남긴다.
+ */
+export function approvePendingBatchAction(
+  input: BulkApprovePendingInput,
+  now: Date = new Date(),
+): BulkApprovePendingResult {
+  const result: BulkApprovePendingResult = { approvedCount: 0, sessions: 0, promiseChanges: 0, choreProofs: 0 };
+  update((d) => {
+    const parentName = d.members.find((m) => m.role === 'parent')?.display_name ?? '부모님';
+    let ledger = [...d.ledger];
+    let sessions = [...d.sessions];
+    const approvedSessionIds: string[] = [];
+
+    for (const sessionId of new Set(input.sessionIds ?? [])) {
+      const session = sessions.find((s) => s.id === sessionId);
+      if (!session) continue;
+      const pending = ledger
+        .filter((e) => e.session_id === sessionId && e.bucket === 'pending')
+        .reduce((sum, e) => sum + e.amount, 0);
+      if (pending <= 0) continue;
+      try {
+        const res = approvePendingSession(session, ledger, parentName, now);
+        ledger = [...ledger, ...res.entries];
+        sessions = sessions.map((s) => (s.id === sessionId ? res.session : s));
+        approvedSessionIds.push(sessionId);
+      } catch {
+        // 이미 처리된 항목은 건너뛴다
+      }
+    }
+
+    let promises = [...d.promises];
+    const requests = [...d.promiseChangeRequests];
+    for (const requestId of new Set(input.promiseChangeRequestIds ?? [])) {
+      const idx = requests.findIndex((r) => r.id === requestId);
+      if (idx < 0 || requests[idx].status !== 'pending') continue;
+      const request = requests[idx];
+      const pidx = promises.findIndex((p) => p.id === request.promise_id);
+      if (pidx < 0) continue;
+      promises = promises.map((p) =>
+        p.id === request.promise_id
+          ? { ...p, target: request.proposed_target, amount: request.proposed_amount, updated_at: iso(now) }
+          : p,
+      );
+      requests[idx] = {
+        ...request,
+        status: 'approved',
+        decided_at: iso(now),
+        decided_by_name: parentName,
+      };
+      result.promiseChanges += 1;
+    }
+
+    let choreProofs = [...d.choreProofs];
+    for (const proofId of new Set(input.choreProofIds ?? [])) {
+      const idx = choreProofs.findIndex((p) => p.id === proofId);
+      if (idx < 0 || choreProofs[idx].status !== 'pending') continue;
+      const proof = choreProofs[idx];
+      choreProofs = choreProofs.map((p) =>
+        p.id === proofId
+          ? {
+              ...proof,
+              status: 'approved' as const,
+              decided_at: iso(now),
+              decided_by_name: parentName,
+              photo_data_url: null,
+              photo_purged: true,
+              purged_at: iso(now),
+            }
+          : p,
+      );
+      result.choreProofs += 1;
+    }
+
+    const draft: AppState = {
+      ...d,
+      sessions,
+      ledger,
+      promises,
+      promiseChangeRequests: requests,
+      choreProofs,
+    };
+    for (const sessionId of approvedSessionIds) {
+      pushEvent(draft, 'review_approved', now, sessionId, {});
+    }
+    result.sessions = approvedSessionIds.length;
+    result.approvedCount = result.sessions + result.promiseChanges + result.choreProofs;
+    return draft;
+  });
+  return result;
 }
 
 /** 부모: 확인 필요 세션 차감 확정 */
@@ -1931,7 +2093,7 @@ export const RULE_FIELD_LABELS: Record<RuleField, string> = {
   monthly_cap: '월 상한',
   payout_cycle: '송금 주기',
   lecture_mode_enabled: 'PC 인강 모드 허용',
-  optional_snapshot_enabled: '선택 스냅샷(320px)',
+  optional_snapshot_enabled: '저화질 스냅샷(480px · 3장)',
   proof_required: '결과 인증 필수',
   proof_retention_days: '증거 보관 기간(일)',
   snapshot_retention_days: '스냅샷 보관 기간(일)',
@@ -2062,9 +2224,31 @@ export function setChildCollectionPaused(paused: boolean, now: Date = new Date()
   );
 }
 
-/** 선택 스냅샷(320px) — rules.optional_snapshot_enabled 가 켜져 있고 자녀가 중단하지 않았을 때만 허용 */
+/** 선택 스냅샷(480px · 최대 3장) — rules.optional_snapshot_enabled 가 켜져 있고 자녀가 중단하지 않았을 때만 허용 */
 export function canCollectOptionalSnapshot(s: AppState = state): boolean {
   return s.rules.optional_snapshot_enabled && !s.childCollectionPaused;
+}
+
+/** v2.0.24 — 7일이 지난 선택 스냅샷은 이미지 데이터와 함께 자동 삭제한다 */
+export function purgeExpiredOptionalSnapshots(now: Date = new Date()): void {
+  const nowMs = now.getTime();
+  const list = Array.isArray(state.snapshots) ? state.snapshots : [];
+  let changed = false;
+  for (const snap of list) {
+    const exp = new Date(snap.expires_at).getTime();
+    if (!Number.isFinite(exp) || exp <= nowMs) {
+      changed = true;
+      break;
+    }
+  }
+  if (!changed) return;
+  update((d) => ({
+    ...d,
+    snapshots: (Array.isArray(d.snapshots) ? d.snapshots : []).filter((snap) => {
+      const exp = new Date(snap.expires_at).getTime();
+      return !snap.deleted_at && Number.isFinite(exp) && exp > nowMs;
+    }),
+  }));
 }
 
 /** 최근 종료 세션 + 결과 요약 */

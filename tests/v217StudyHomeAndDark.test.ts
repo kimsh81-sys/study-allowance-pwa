@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import {
   DEFAULT_OPTIONAL_SNAPSHOT_ENABLED,
-  SNAPSHOT_DEFAULT_OFF_MIGRATION_FLAG_KEY,
+  SNAPSHOT_DEFAULT_ON_MIGRATION_FLAG_KEY,
   createInitialState,
-  migrateSnapshotDefaultToOff,
+  migrateSnapshotDefaultToOn,
 } from '../src/data/mockStore';
 import {
   LAST_ENDED_VISIBLE_MS,
@@ -130,39 +130,39 @@ describe('v2.0.17 방금 끝난 공부 2시간 기준', () => {
   });
 });
 
-describe('v2.0.17 저화질 스냅샷 기본 OFF · 옵트인', () => {
-  it('새 시드의 스냅샷 기본값은 false 이고 보관 기간은 7일이다', () => {
-    expect(DEFAULT_OPTIONAL_SNAPSHOT_ENABLED).toBe(false);
+describe('v2.0.24 저화질 스냅샷 기본 ON · 부모 토글 OFF 유지', () => {
+  it('새 시드의 스냅샷 기본값은 true 이고 보관 기간은 7일이다', () => {
+    expect(DEFAULT_OPTIONAL_SNAPSHOT_ENABLED).toBe(true);
     const initial = createInitialState(new Date(NOW));
-    expect(initial.rules.optional_snapshot_enabled).toBe(false);
+    expect(initial.rules.optional_snapshot_enabled).toBe(true);
     expect(initial.rules.snapshot_retention_days).toBe(7);
     expect(initial.rules.proof_retention_days).toBe(7);
-    expect(SNAPSHOT_DEFAULT_OFF_MIGRATION_FLAG_KEY).toContain('snapshot-default-off');
+    expect(SNAPSHOT_DEFAULT_ON_MIGRATION_FLAG_KEY).toContain('snapshot-default-on');
   });
 
-  it('기존 기기의 옛 시드 기본값(true, 변경 기록 없음)은 1회 OFF 로 정리된다', () => {
+  it('기존 기기의 옛 기본 OFF(false, 변경 기록 없음)는 1회 ON 으로 되돌린다', () => {
     const legacy = {
-      rules: { optional_snapshot_enabled: true },
+      rules: { optional_snapshot_enabled: false },
       ruleHistory: [{ field: 'rate_per_hour' }],
     };
-    const migrated = migrateSnapshotDefaultToOff(legacy);
+    const migrated = migrateSnapshotDefaultToOn(legacy);
     expect(migrated).not.toBe(legacy);
-    expect(migrated.rules.optional_snapshot_enabled).toBe(false);
+    expect(migrated.rules.optional_snapshot_enabled).toBe(true);
     expect(migrated.rules).not.toBe(legacy.rules);
   });
 
-  it('부모가 규칙 화면에서 직접 켠 기록(ruleHistory)이 있으면 선택을 보존한다', () => {
-    const explicitOn = {
-      rules: { optional_snapshot_enabled: true },
+  it('부모가 규칙 화면에서 직접 끈 기록(ruleHistory)이 있으면 OFF 선택을 보존한다', () => {
+    const explicitOff = {
+      rules: { optional_snapshot_enabled: false },
       ruleHistory: [{ field: 'optional_snapshot_enabled' }],
     };
-    expect(migrateSnapshotDefaultToOff(explicitOn)).toBe(explicitOn);
-    expect(migrateSnapshotDefaultToOff(explicitOn).rules.optional_snapshot_enabled).toBe(true);
+    expect(migrateSnapshotDefaultToOn(explicitOff)).toBe(explicitOff);
+    expect(migrateSnapshotDefaultToOn(explicitOff).rules.optional_snapshot_enabled).toBe(false);
   });
 
-  it('이미 OFF 인 기기는 그대로 둔다 (불필요한 상태 변경 없음)', () => {
-    const off = { rules: { optional_snapshot_enabled: false }, ruleHistory: [] };
-    expect(migrateSnapshotDefaultToOff(off)).toBe(off);
+  it('이미 ON 인 기기는 그대로 둔다 (불필요한 상태 변경 없음)', () => {
+    const on = { rules: { optional_snapshot_enabled: true }, ruleHistory: [] };
+    expect(migrateSnapshotDefaultToOn(on)).toBe(on);
   });
 
   it('ParentRulesPage: 부모가 직접 켜는 토글은 유지하고 기본 안내 문구가 정책과 일치한다', () => {
@@ -171,15 +171,15 @@ describe('v2.0.17 저화질 스냅샷 기본 OFF · 옵트인', () => {
     expect(rules).toContain('data-testid={testId}');
     expect(rules).toContain('checked={snapshotEnabled}');
     expect(rules).toContain('onChange={setSnapshotEnabled}');
-    expect(rules).toContain('기본 OFF · 부모가 켤 때만 최대 3장 · 7일 이내 삭제');
+    expect(rules).toContain('기본 ON · 부모가 끌 수 있어요 · 최대 3장 · 7일 이내 삭제');
     expect(rules).toContain("rules.optional_snapshot_enabled ? '켜짐' : '꺼짐'");
   });
 
   it('mockStore 로드 시 스냅샷 기본 OFF 마이그레이션 플래그를 1회만 쓴다', () => {
     const store = read('src/data/mockStore.ts');
-    expect(store).toContain('SNAPSHOT_DEFAULT_OFF_MIGRATION_FLAG_KEY');
-    expect(store).toContain('migrateSnapshotDefaultToOff(parsed)');
-    expect(store).toContain("localStorage.setItem(SNAPSHOT_DEFAULT_OFF_MIGRATION_FLAG_KEY, '1')");
+    expect(store).toContain('SNAPSHOT_DEFAULT_ON_MIGRATION_FLAG_KEY');
+    expect(store).toContain('migrateSnapshotDefaultToOn(parsed)');
+    expect(store).toContain("localStorage.setItem(SNAPSHOT_DEFAULT_ON_MIGRATION_FLAG_KEY, '1')");
   });
 });
 
@@ -313,10 +313,10 @@ describe('v2.0.17 공부하는 모습 공룡 마스코트 (mascot-study.png)', (
   it('서비스워커 프리캐시에 mascot/mascot-study.png 가 포함된다', () => {
     const sw = read('public/sw.js');
     expect(sw).toContain("new URL('mascot/mascot-study.png', BASE_URL)");
-    expect(sw).toContain('study-allowance-shell-v2.0.23');
+    expect(sw).toContain('study-allowance-shell-v2.0.24');
   });
 
   it('앱 버전은 v2.0.20 이다', () => {
-    expect(APP_VERSION).toBe('v2.0.23');
+    expect(APP_VERSION).toBe('v2.0.24');
   });
 });

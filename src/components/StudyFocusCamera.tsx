@@ -36,6 +36,37 @@ import {
   type FacingMode,
   type StudyGateResult,
 } from '../lib/studyFocus';
+import {
+  CALIBRATION_COPY,
+  buildCalibrationProfile,
+  calibrationAudioUrl,
+  calibrationCueAt,
+  calibrationCueText,
+  calibrationEndMs,
+  cameraDeviceLabel,
+  getCalibrationProfile,
+  isCalibrationSampling,
+  setCalibrationProfile,
+  setSelectedCameraDevice,
+  useCalibrationProfiles,
+  useCameraDevice,
+  type CalibrationCue,
+  type CalibrationMode,
+  type CalibrationProfile,
+  type CalibrationSample,
+  type CameraDeviceKind,
+} from '../lib/cameraDevice';
+import { CameraDevicePicker } from './CameraDevicePicker';
+import {
+  SNAPSHOT_CAPTURE_INTERVAL_MS,
+  SNAPSHOT_RESERVOIR_K,
+  addSnapshotCandidate,
+  captureLowQualitySnapshotJpeg,
+  createSnapshotReservoir,
+  snapshotSlots,
+  type SnapshotReservoirState,
+} from '../lib/snapshotReservoir';
+import { canCollectOptionalSnapshot, getAppState } from '../data/mockStore';
 
 const DETECT_INTERVAL_MS = 250;
 /** 딴짓 물체가 연속 감지되면 3초 동안 일시정지를 유지한다 */
@@ -64,6 +95,27 @@ export interface StudyFocusCameraProps {
   onGateChange: (gate: StudyGateResult) => void;
   /** 세션 종료 시 confirmed/pending 판정에 쓰는 숫자 집계 (영상·랜드마크는 넘기지 않는다) */
   onMetricsChange?: (agg: FocusAggregation) => void;
+  /** v2.0.24 — 메모리 저수지 3칸에 남은 저화질 스냅샷(JPEG data URL) 목록이 바뀔 때마다 호출 */
+  onSnapshotsChange?: (dataUrls: string[]) => void;
+}
+
+type CalibrationPhase = 'idle' | 'waiting' | 'running' | 'done' | 'no_face' | 'unavailable';
+
+interface CalibrationUiState {
+  phase: CalibrationPhase;
+  kind: CameraDeviceKind;
+  mode: CalibrationMode | null;
+  cue: CalibrationCue;
+}
+
+interface CalibrationRun {
+  kind: CameraDeviceKind;
+  token: number;
+  mode: CalibrationMode;
+  startedAt: number;
+  audio: HTMLAudioElement | null;
+  samples: CalibrationSample[];
+  sampling: boolean;
 }
 
 function SwapGlyph() {
@@ -88,6 +140,7 @@ export function StudyFocusCamera({
   sessionActive,
   onGateChange,
   onMetricsChange,
+  onSnapshotsChange,
 }: StudyFocusCameraProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -118,6 +171,33 @@ export function StudyFocusCamera({
   // v2.0.16 — 폰 거치 각도(DeviceOrientationEvent)·움직임(DeviceMotionEvent). 센서가 없으면 tilt='none' 안전 폴백
   const devicePosture = useDevicePosture(true);
 
+  // v2.0.24 — 기기 선택·기기별 2초 캘리브레이션
+  const selectedCameraDevice = useCameraDevice();
+  const selectedDeviceRef = useRef<CameraDeviceKind>('phone_tablet');
+  selectedDeviceRef.current = selectedCameraDevice ?? 'phone_tablet';
+  const calibrationProfiles = useCalibrationProfiles();
+  const focusCalibrationRef = useRef<CalibrationProfile | null>(null);
+  focusCalibrationRef.current = selectedCameraDevice ? calibrationProfiles[selectedCameraDevice] : null;
+  const [devicePickerOpen, setDevicePickerOpen] = useState(false);
+  const [calibration, setCalibration] = useState<CalibrationUiState>({
+    phase: 'idle',
+    kind: selectedCameraDevice ?? 'phone_tablet',
+    mode: null,
+    cue: 'prompt',
+  });
+  const calibrationRunRef = useRef<CalibrationRun | null>(null);
+  const calibrationTokenRef = useRef(0);
+  const calibrationTickRef = useRef<number | null>(null);
+  const calibrationAudioRef = useRef<HTMLAudioElement | null>(null);
+  const calibrationAutoCloseRef = useRef<number | null>(null);
+  const calibrationAutoAttemptedRef = useRef<Set<CameraDeviceKind>>(new Set());
+  const onSnapshotsChangeRef = useRef(onSnapshotsChange);
+  onSnapshotsChangeRef.current = onSnapshotsChange;
+  const snapshotReservoirRef = useRef<SnapshotReservoirState<string>>(
+    createSnapshotReservoir<string>(SNAPSHOT_RESERVOIR_K),
+  );
+  const lastSnapshotAtRef = useRef(0);
+
   const lectureModeRef = useRef(lectureMode);
   lectureModeRef.current = lectureMode;
   const runningRef = useRef(running);
@@ -132,6 +212,172 @@ export function StudyFocusCamera({
   const emitMetrics = useCallback(() => {
     onMetricsChangeRef.current?.(makeFocusAggregation(countersRef.current));
   }, []);
+
+  const clearCalibrationTimers = useCallback(() => {
+    if (calibrationTickRef.current !== null) {
+      window.clearInterval(calibrationTickRef.current);
+      calibrationTickRef.current = null;
+    }
+    if (calibrationAutoCloseRef.current !== null) {
+      window.clearTimeout(calibrationAutoCloseRef.current);
+      calibrationAutoCloseRef.current = null;
+    }
+  }, []);
+
+  const stopCalibrationAudio = useCallback(() => {
+    const audio = calibrationAudioRef.current;
+    if (audio) {
+      try {
+        audio.pause();
+        audio.currentTime = 0;
+      } catch {
+        // 이미 끝난 오디오 정리는 조용히 무시
+      }
+    }
+    calibrationAudioRef.current = null;
+  }, []);
+
+  const finishCalibration = useCallback((run: CalibrationRun, token: number) => {
+    if (token !== calibrationTokenRef.current) return;
+    if (calibrationTickRef.current !== null) {
+      window.clearInterval(calibrationTickRef.current);
+      calibrationTickRef.current = null;
+    }
+    calibrationRunRef.current = null;
+    const audio = calibrationAudioRef.current ?? run.audio;
+    if (audio) {
+      try {
+        audio.pause();
+      } catch {
+        // ignore
+      }
+    }
+    calibrationAudioRef.current = null;
+    const profile = buildCalibrationProfile(run.samples, Date.now());
+    engineRef.current = createAttentionEngine();
+    if (profile) {
+      setCalibrationProfile(run.kind, profile);
+      setCalibration({ phase: 'done', kind: run.kind, mode: run.mode, cue: 'two' });
+      try {
+        if (typeof Audio !== 'undefined') {
+          const doneAudio = new Audio(calibrationAudioUrl('calib-done.mp3'));
+          calibrationAudioRef.current = doneAudio;
+          const played = doneAudio.play();
+          if (played && typeof played.catch === 'function') played.catch(() => undefined);
+        }
+      } catch {
+        // 완료 음성 실패는 화면 안내로 대신한다
+      }
+      if (calibrationAutoCloseRef.current !== null) window.clearTimeout(calibrationAutoCloseRef.current);
+      calibrationAutoCloseRef.current = window.setTimeout(() => {
+        calibrationAutoCloseRef.current = null;
+        stopCalibrationAudio();
+        setCalibration((prev) => (prev.phase === 'done' ? { ...prev, phase: 'idle' } : prev));
+      }, 6500);
+    } else {
+      setCalibration({ phase: 'no_face', kind: run.kind, mode: run.mode, cue: 'two' });
+    }
+  }, [stopCalibrationAudio]);
+
+  const tickCalibration = useCallback((run: CalibrationRun, token: number) => {
+    if (token !== calibrationTokenRef.current || calibrationRunRef.current !== run) return;
+    let elapsedMs: number;
+    if (run.mode === 'audio' && run.audio) {
+      elapsedMs = run.audio.ended ? calibrationEndMs('audio') : run.audio.currentTime * 1000;
+    } else {
+      elapsedMs = performance.now() - run.startedAt;
+    }
+    const cue = calibrationCueAt(elapsedMs, run.mode);
+    run.sampling = isCalibrationSampling(elapsedMs, run.mode);
+    setCalibration((prev) =>
+      prev.phase === 'running' && prev.cue === cue && prev.mode === run.mode
+        ? prev
+        : { ...prev, phase: 'running', cue, mode: run.mode },
+    );
+    if (elapsedMs >= calibrationEndMs(run.mode)) finishCalibration(run, token);
+  }, [finishCalibration]);
+
+  const launchCalibration = useCallback(async (kind: CameraDeviceKind, token: number) => {
+    if (token !== calibrationTokenRef.current) return;
+    clearCalibrationTimers();
+    stopCalibrationAudio();
+    const run: CalibrationRun = {
+      kind,
+      token,
+      mode: 'fallback',
+      startedAt: performance.now(),
+      audio: null,
+      samples: [],
+      sampling: false,
+    };
+    calibrationRunRef.current = run;
+    setCalibration({ phase: 'running', kind, mode: 'fallback', cue: 'prompt' });
+    if (typeof Audio !== 'undefined') {
+      let audio: HTMLAudioElement | null = null;
+      try {
+        audio = new Audio(calibrationAudioUrl('calib-start.mp3'));
+        audio.preload = 'auto';
+        calibrationAudioRef.current = audio;
+        const played = audio.play();
+        await Promise.race([
+          played,
+          new Promise<never>((_, reject) => {
+            window.setTimeout(() => reject(new Error('audio-timeout')), 700);
+          }),
+        ]);
+        if (token !== calibrationTokenRef.current) {
+          try {
+            audio.pause();
+          } catch {
+            // ignore
+          }
+          return;
+        }
+        run.mode = 'audio';
+        run.audio = audio;
+        run.startedAt = performance.now();
+        setCalibration((prev) => ({ ...prev, phase: 'running', mode: 'audio', cue: calibrationCueAt(0, 'audio') }));
+      } catch {
+        if (token !== calibrationTokenRef.current) return;
+        try {
+          audio?.pause();
+        } catch {
+          // ignore
+        }
+        if (calibrationAudioRef.current === audio) calibrationAudioRef.current = null;
+        run.mode = 'fallback';
+        run.audio = null;
+        run.startedAt = performance.now();
+        setCalibration((prev) => ({ ...prev, phase: 'running', mode: 'fallback', cue: calibrationCueAt(0, 'fallback') }));
+      }
+    }
+    calibrationTickRef.current = window.setInterval(() => tickCalibration(run, token), 50);
+    tickCalibration(run, token);
+  }, [clearCalibrationTimers, stopCalibrationAudio, tickCalibration]);
+
+  const beginCalibration = useCallback((kind: CameraDeviceKind) => {
+    clearCalibrationTimers();
+    stopCalibrationAudio();
+    calibrationTokenRef.current += 1;
+    calibrationRunRef.current = null;
+    calibrationAutoAttemptedRef.current.add(kind);
+    setDevicePickerOpen(false);
+    setCalibration({ phase: 'waiting', kind, mode: null, cue: 'prompt' });
+  }, [clearCalibrationTimers, stopCalibrationAudio]);
+
+  const closeCalibrationOverlay = useCallback(() => {
+    clearCalibrationTimers();
+    stopCalibrationAudio();
+    calibrationTokenRef.current += 1;
+    calibrationRunRef.current = null;
+    engineRef.current = createAttentionEngine();
+    setCalibration((prev) => ({ ...prev, phase: 'idle' }));
+  }, [clearCalibrationTimers, stopCalibrationAudio]);
+
+  const handleSelectDevice = useCallback((kind: CameraDeviceKind) => {
+    setSelectedCameraDevice(kind);
+    beginCalibration(kind);
+  }, [beginCalibration]);
 
   const clearStream = useCallback(() => {
     streamRef.current?.getTracks().forEach((track) => track.stop());
@@ -225,9 +471,42 @@ export function StudyFocusCamera({
       objectProviderRef.current?.close?.();
       objectProviderRef.current = null;
       if (distractionTimerRef.current) window.clearTimeout(distractionTimerRef.current);
+      clearCalibrationTimers();
+      stopCalibrationAudio();
+      calibrationTokenRef.current += 1;
+      calibrationRunRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // v2.0.24 — 기기가 아직 선택 안 됐으면 선택 모달을 먼저 띄운다
+  useEffect(() => {
+    if (!cameraOn || aiState !== 'ready') return;
+    if (!selectedCameraDevice) setDevicePickerOpen(true);
+  }, [cameraOn, aiState, selectedCameraDevice]);
+
+  // v2.0.24 — 세션 시작 시 그 기기의 기준점이 없으면 카메라·모델 준비 후 자동으로 2초 캘리브레이션
+  useEffect(() => {
+    if (!cameraOn || aiState !== 'ready' || calibration.phase !== 'idle') return;
+    const kind = selectedCameraDevice;
+    if (!kind) return;
+    if (calibrationAutoAttemptedRef.current.has(kind)) return;
+    if (getCalibrationProfile(kind)) return;
+    beginCalibration(kind);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cameraOn, aiState, selectedCameraDevice, calibration.phase, calibrationProfiles, beginCalibration]);
+
+  // v2.0.24 — 대기 중이던 캘리브레이션은 카메라·모델이 준비되는 대로 시작한다
+  useEffect(() => {
+    if (calibration.phase !== 'waiting') return;
+    if (cameraError || aiState === 'error') {
+      setCalibration((prev) => (prev.phase === 'waiting' ? { ...prev, phase: 'unavailable' } : prev));
+      return;
+    }
+    if (cameraOn && aiState === 'ready') {
+      void launchCalibration(calibration.kind, calibrationTokenRef.current);
+    }
+  }, [calibration.phase, calibration.kind, cameraOn, aiState, cameraError, launchCalibration]);
 
   // <video> 가 그려진 뒤 스트림을 연결한다
   useEffect(() => {
@@ -278,6 +557,26 @@ export function StudyFocusCamera({
       const landmarks = result.faceLandmarks?.[0];
       const counting = runningRef.current;
       const lectureMode = lectureModeRef.current;
+      const attentionOptions = {
+        lectureMode,
+        deviceKind: selectedDeviceRef.current,
+        calibration: focusCalibrationRef.current,
+      };
+
+      // v2.0.24 — 캘리브레이션 중에는 판정/집계를 멈추고 '시이작~둘' 구간의 유효 얼굴 pose만 모은다
+      const calibRun = calibrationRunRef.current;
+      if (calibRun) {
+        if (landmarks && landmarks.length > 0 && calibRun.sampling) {
+          const calibPose = poseFromLandmarks(landmarks);
+          const calibGaze = gazeFromBlendshapes(result.faceBlendshapes?.[0]?.categories);
+          calibRun.samples.push({
+            yaw: calibPose.yaw,
+            pitch: calibPose.pitch,
+            eyeGazeVertical: calibGaze ? calibGaze.vertical : null,
+          });
+        }
+        return;
+      }
 
       if (!landmarks || landmarks.length === 0) {
         // 얼굴이 안 보임 = 책만 비추기·자리 비움 — book 감지 여부와 무관하게 집중 아님
@@ -285,7 +584,7 @@ export function StudyFocusCamera({
           countersRef.current.totalSamples += 1;
           countersRef.current.noFaceSamples += 1;
         }
-        const next = stepAttentionEngine(engineRef.current, { pose: null, gaze: null }, { lectureMode });
+        const next = stepAttentionEngine(engineRef.current, { pose: null, gaze: null }, attentionOptions);
         engineRef.current = next;
         if (counting) emitMetrics();
         applyConfirmedAttention(next.stabilizer.current);
@@ -298,9 +597,29 @@ export function StudyFocusCamera({
       const gaze = gazeFromBlendshapes(result.faceBlendshapes?.[0]?.categories);
       // blendshape 가 없을 때만 468 랜드마크의 눈 뜬 정도(EAR)를 폴백으로 쓴다
       const eyeAspect = gaze ? null : eyeAspectFromLandmarks(landmarks);
-      const next = stepAttentionEngine(engineRef.current, { pose, gaze, eyeAspect, rollDeg }, { lectureMode });
+      const next = stepAttentionEngine(engineRef.current, { pose, gaze, eyeAspect, rollDeg }, attentionOptions);
       engineRef.current = next;
       const confirmed = next.stabilizer.current;
+
+      // v2.0.24 — 선택 스냅샷이 ON 일 때만, 집중 상태에서 12초마다 후보 1장을 저수지 3칸에 넣는다
+      if (counting && confirmed === 'focused' && canCollectOptionalSnapshot(getAppState())) {
+        try {
+          const nowPerf = performance.now();
+          if (
+            lastSnapshotAtRef.current === 0 ||
+            nowPerf - lastSnapshotAtRef.current >= SNAPSHOT_CAPTURE_INTERVAL_MS
+          ) {
+            lastSnapshotAtRef.current = nowPerf;
+            const dataUrl = captureLowQualitySnapshotJpeg(video);
+            if (dataUrl) {
+              snapshotReservoirRef.current = addSnapshotCandidate(snapshotReservoirRef.current, dataUrl);
+              onSnapshotsChangeRef.current?.(snapshotSlots(snapshotReservoirRef.current));
+            }
+          }
+        } catch {
+          // 스냅샷 캡처 실패는 학습 판정·타이머에 영향을 주지 않는다
+        }
+      }
 
       if (counting) {
         countersRef.current.totalSamples += 1;
@@ -370,13 +689,15 @@ export function StudyFocusCamera({
   }, [cameraOn]);
 
   // 게이트 결과를 상위(세션 화면)로 올린다
+  // v2.0.24 — 기기 선택/2초 캘리브레이션 오버레이 중에는 타이머를 흘리지 않는다
+  const calibrationBlocking = calibration.phase !== 'idle';
   const gate = useMemo(
     () =>
       evaluateStudyGate({
         cameraOn,
         cameraError,
         aiState,
-        faceState,
+        faceState: calibrationBlocking ? null : faceState,
         verdictStatus,
         distractionActive,
         phonePosture: devicePosture.tilt === 'none' ? null : devicePosture.tilt,
@@ -391,6 +712,7 @@ export function StudyFocusCamera({
       distractionActive,
       devicePosture.tilt,
       devicePosture.moving,
+      calibrationBlocking,
     ],
   );
 
@@ -477,6 +799,21 @@ export function StudyFocusCamera({
         )}
       </div>
 
+      {/* v2.0.24 — 현재 판정 기기 + 상시 노출 `자세 조정` 버튼 */}
+      <div className="flex items-center justify-between gap-2 border-t border-[#24332D] px-3 py-2.5">
+        <span className="min-w-0 truncate text-[12px] font-bold text-[#93A69D]" data-testid="camera-device-current">
+          판정 · <span className="text-[#34D399]">{selectedCameraDevice ? cameraDeviceLabel(selectedCameraDevice) : '미선택'}</span>
+        </span>
+        <button
+          type="button"
+          onClick={() => setDevicePickerOpen(true)}
+          data-testid="posture-adjust-button"
+          className="min-h-[40px] shrink-0 rounded-full border border-[#2A3A34] bg-[#131B18] px-4 text-[13px] font-extrabold leading-none text-[#E7EEEB] transition hover:border-[#34D399] hover:text-white active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399]"
+        >
+          자세 조정
+        </button>
+      </div>
+
       {aiState === 'error' && (
         <p className="px-3 py-2 text-[12px] font-semibold leading-snug text-[#E8B45C]" data-testid="ai-error">
           집중 판정을 못 켰어요 · 수동으로 타이머를 계속/일시정지할 수 있어요
@@ -486,6 +823,124 @@ export function StudyFocusCamera({
         <p className="sr-only" data-testid="camera-state">
           {mirrored ? '전면 셀프캠 · 미러링' : '후면캠 · 미러링 없음'}
         </p>
+      )}
+
+      {/* v2.0.24 — 기기 선택 모달 (`뭘로 판정하나요?`) */}
+      <CameraDevicePicker
+        open={devicePickerOpen}
+        current={selectedCameraDevice}
+        onSelect={handleSelectDevice}
+        onClose={() => setDevicePickerOpen(false)}
+      />
+
+      {/* v2.0.24 — 큰 카운트다운 오버레이 · 오디오/타이머 폴백 */}
+      {calibration.phase !== 'idle' && (
+        <div
+          className="fixed inset-0 z-[75] flex items-center justify-center bg-black/80 p-5 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          aria-label="자세 캘리브레이션"
+          data-testid="calibration-overlay"
+          data-calibration-phase={calibration.phase}
+          data-calibration-mode={calibration.mode ?? 'pending'}
+          data-calibration-device={calibration.kind}
+        >
+          <div className="w-full max-w-sm rounded-[28px] border border-[#2A3A34] bg-[#0D1110] px-6 py-8 text-center text-[#F2F5F3] shadow-2xl">
+            <p className="text-[13px] font-bold text-[#7E938A]" data-testid="calibration-device-label">
+              {cameraDeviceLabel(calibration.kind)}
+            </p>
+            {calibration.phase === 'waiting' && (
+              <>
+                <h2 className="mt-5 text-[24px] font-extrabold leading-snug tracking-[-0.02em]">
+                  {CALIBRATION_COPY.prompt}
+                </h2>
+                <p className="mt-4 text-[15px] font-semibold text-[#93A69D]" data-testid="calibration-waiting">
+                  카메라 준비 중…
+                </p>
+              </>
+            )}
+            {calibration.phase === 'running' && (
+              <>
+                {calibration.cue === 'prompt' ? (
+                  <h2 className="mt-5 text-[26px] font-extrabold leading-snug tracking-[-0.02em]" data-testid="calibration-cue">
+                    {CALIBRATION_COPY.prompt}
+                  </h2>
+                ) : (
+                  <h2
+                    className="mt-5 text-[72px] font-black leading-none tracking-[-0.04em] text-[#34D399]"
+                    data-testid="calibration-cue"
+                  >
+                    {calibrationCueText(calibration.cue)}
+                  </h2>
+                )}
+                <p className="mt-5 text-[14px] font-semibold text-[#93A69D]">
+                  {calibration.mode === 'audio' ? '목소리에 맞춰 재는 중' : '2초 재는 중'}
+                </p>
+              </>
+            )}
+            {calibration.phase === 'done' && (
+              <>
+                <div className="mx-auto mt-5 flex h-16 w-16 items-center justify-center rounded-full bg-[#10241D] text-[30px] text-[#34D399]">
+                  ✓
+                </div>
+                <p
+                  className="mt-5 text-[19px] font-extrabold leading-relaxed tracking-[-0.02em]"
+                  data-testid="calibration-done-message"
+                >
+                  {CALIBRATION_COPY.done}
+                </p>
+                <button
+                  type="button"
+                  onClick={closeCalibrationOverlay}
+                  data-testid="calibration-close"
+                  className="mt-6 min-h-[52px] w-full rounded-[18px] bg-[#0E7C5F] px-5 text-[17px] font-extrabold text-white transition hover:bg-[#0B6B50] active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399]"
+                >
+                  닫기
+                </button>
+              </>
+            )}
+            {calibration.phase === 'no_face' && (
+              <>
+                <p className="mt-5 text-[20px] font-extrabold leading-relaxed" data-testid="calibration-noface-message">
+                  {CALIBRATION_COPY.noFace}
+                </p>
+                <div className="mt-6 grid gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => beginCalibration(calibration.kind)}
+                    data-testid="calibration-retry"
+                    className="min-h-[52px] w-full rounded-[18px] bg-[#0E7C5F] px-5 text-[17px] font-extrabold text-white transition hover:bg-[#0B6B50] active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399]"
+                  >
+                    다시 맞추기
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closeCalibrationOverlay}
+                    data-testid="calibration-close"
+                    className="min-h-[48px] w-full rounded-[18px] border border-[#2A3A34] px-5 text-[15px] font-bold text-[#E7EEEB] transition hover:bg-[#16211D] active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399]"
+                  >
+                    닫기
+                  </button>
+                </div>
+              </>
+            )}
+            {calibration.phase === 'unavailable' && (
+              <>
+                <p className="mt-5 text-[18px] font-extrabold leading-relaxed" data-testid="calibration-unavailable-message">
+                  {CALIBRATION_COPY.unavailable}
+                </p>
+                <button
+                  type="button"
+                  onClick={closeCalibrationOverlay}
+                  data-testid="calibration-close"
+                  className="mt-6 min-h-[52px] w-full rounded-[18px] border border-[#2A3A34] px-5 text-[16px] font-bold text-[#E7EEEB] transition hover:bg-[#16211D] active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399]"
+                >
+                  닫기
+                </button>
+              </>
+            )}
+          </div>
+        </div>
       )}
     </section>
   );

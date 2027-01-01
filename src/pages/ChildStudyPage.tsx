@@ -40,6 +40,14 @@ import {
 import { resolveStudyHomeLayout } from '../lib/studyHome';
 import { requestDeviceSensorPermissions } from '../lib/useDevicePosture';
 import type { TimerMode } from '../types/v18';
+import {
+  CAMERA_DEVICE_OPTIONS,
+  CAMERA_DEVICE_QUESTION,
+  cameraDeviceLabel,
+  setSelectedCameraDevice,
+  useCameraDevice,
+  type CameraDeviceKind,
+} from '../lib/cameraDevice';
 
 function readSubject(): SubjectKey {
   try {
@@ -77,6 +85,13 @@ export function ChildStudyPage() {
   const [guideOpen, setGuideOpen] = useState(false);
   // v2.0.19 — 이탈 알림 권한 상태(커버 기기: granted / new: default / 거부·미지원). 자동 팝업 없이 한 줄 버튼으로만 요청한다
   const [notifyPerm, setNotifyPerm] = useState<NotifyPermission>(() => getNotifyPermission());
+  // v2.0.24 — 뭘로 판정하나요? 공부·운동 공용 기기 선택(아직 안 골랐으면 선택 카드를 먼저 보여 준다)
+  const selectedCameraDevice = useCameraDevice();
+  const [deviceOptionsOpen, setDeviceOptionsOpen] = useState(false);
+  const chooseCameraDevice = (kind: CameraDeviceKind) => {
+    setSelectedCameraDevice(kind);
+    setDeviceOptionsOpen(false);
+  };
 
   const selectSubject = (next: SubjectKey) => {
     setSubject(next);
@@ -88,6 +103,11 @@ export function ChildStudyPage() {
   };
 
   const handleStart = () => {
+    // v2.0.24 — 판정 기기를 아직 고르지 않았으면 선택 카드를 먼저 펼쳐 보여 준다
+    if (!selectedCameraDevice) {
+      setDeviceOptionsOpen(true);
+      return;
+    }
     const t = Date.now();
     // v2.0.19 — 저장값에서 복원된(10분 미만 이탈) 세션이 있으면 새 세션을 만들지 않고 사용자가 직접 이어 간다
     // (이 탭 전에는 카메라가 열리지 않는다)
@@ -260,6 +280,53 @@ export function ChildStudyPage() {
             {formatHmsClock(0)}
           </div>
         </div>
+
+        {/* v2.0.24 — 뭘로 판정하나요? 기기 선택 카드 (공부·운동 공용, localStorage 저장) */}
+        <div className="mt-2.5" data-testid="prestart-camera-device">
+          {selectedCameraDevice && !deviceOptionsOpen ? (
+            <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#24332D] bg-[#131B18] px-3.5 py-2.5">
+              <span className="min-w-0 truncate text-[13px] font-bold text-[#93A69D]" data-testid="prestart-camera-device-current">
+                판정 · <span className="text-[#34D399]">{cameraDeviceLabel(selectedCameraDevice)}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setDeviceOptionsOpen(true)}
+                data-testid="prestart-camera-device-change"
+                className="min-h-[36px] shrink-0 rounded-full border border-[#2A3A34] px-3 text-[12px] font-bold leading-none text-[#E7EEEB] transition hover:bg-[#16211D] active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399]"
+              >
+                변경
+              </button>
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-[#1F4A3B] bg-[#10241D] p-3" data-testid="prestart-camera-device-card">
+              <p className="text-[17px] font-extrabold tracking-[-0.02em] text-[#F2F5F3]" data-testid="camera-device-question-inline">
+                {CAMERA_DEVICE_QUESTION}
+              </p>
+              <div className="mt-2.5 grid gap-2">
+                {CAMERA_DEVICE_OPTIONS.map((option) => {
+                  const active = selectedCameraDevice === option.kind;
+                  return (
+                    <button
+                      key={option.kind}
+                      type="button"
+                      onClick={() => chooseCameraDevice(option.kind)}
+                      data-testid={`camera-device-option-${option.kind}`}
+                      aria-pressed={active}
+                      className={`flex min-h-[48px] items-center justify-between rounded-[14px] border px-4 text-left text-[16px] font-extrabold transition active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399] ${
+                        active
+                          ? 'border-[#34D399] bg-[#0B6B50] text-white'
+                          : 'border-[#2A3A34] bg-[#131B18] text-[#F2F5F3] hover:border-[#3C544B]'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+
         <button
           type="button"
           onClick={handleStart}

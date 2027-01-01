@@ -498,12 +498,12 @@ describe('v2.0.21 가입 직후 가족 초대 → 가족 구성 → 홈 흐름',
 });
 
 describe('v2.0.22 버전 · 서비스워커', () => {
-  it('APP_VERSION v2.0.23 · package 2.0.23 · sw.js 캐시 study-allowance-shell-v2.0.23', () => {
-    expect(APP_VERSION).toBe('v2.0.23');
-    expect(JSON.parse(read('package.json')).version).toBe('2.0.23');
-    expect(JSON.parse(read('package-lock.json')).version).toBe('2.0.23');
+  it('APP_VERSION v2.0.24 · package 2.0.23 · sw.js 캐시 study-allowance-shell-v2.0.24', () => {
+    expect(APP_VERSION).toBe('v2.0.24');
+    expect(JSON.parse(read('package.json')).version).toBe('2.0.24');
+    expect(JSON.parse(read('package-lock.json')).version).toBe('2.0.24');
     const sw = read('public/sw.js');
-    expect(sw).toContain("study-allowance-shell-v2.0.23");
+    expect(sw).toContain("study-allowance-shell-v2.0.24");
     expect(sw).not.toContain('study-allowance-shell-v2.0.20');
   });
 });

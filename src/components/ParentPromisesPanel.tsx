@@ -20,7 +20,16 @@ function proofLabel(promise: AllowancePromise | undefined): string {
  * ① 자녀가 미리 보낸 약속 변경 제안 → 한 줄 확인 + [승인]/[거절] 1탭 (승인 시 약속 조건 즉시 변경)
  * ② 기타 약속 결과물 사진 인증 → 썸네일 탭 → 확대 모달 → [승인]/[거절] 1탭 (즉시 사진 데이터 삭제, 기록만 남김)
  */
-export function ParentPromisesPanel({ childId }: { childId: string }) {
+export function ParentPromisesPanel({
+  childId,
+  selectedIds,
+  onToggleSelected,
+}: {
+  childId: string;
+  /** v2.0.24 — 정산서 전체/선택 승인용 체크 상태 (키: `change:{id}` · `chore:{id}`) */
+  selectedIds?: Set<string>;
+  onToggleSelected?: (key: string) => void;
+}) {
   const state = useAppState();
   const [error, setError] = useState<string | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
@@ -87,6 +96,16 @@ export function ParentPromisesPanel({ childId }: { childId: string }) {
         const promise = state.promises.find((p) => p.id === r.promise_id);
         return (
           <article key={r.id} className="card card-pad" data-testid={`change-request-${r.id}`}>
+            <label className="mb-2 flex min-h-[32px] cursor-pointer items-center gap-2 text-[13px] font-bold text-muted">
+              <input
+                type="checkbox"
+                checked={Boolean(selectedIds?.has(`change:${r.id}`))}
+                onChange={() => onToggleSelected?.(`change:${r.id}`)}
+                data-testid={`select-change-${r.id}`}
+                className="h-5 w-5 accent-mint"
+              />
+              선택
+            </label>
             <p className="text-[15px] font-extrabold text-ink">{r.requested_by_name}님의 약속 변경 제안</p>
             {promise && (
               <p className="num mt-1 text-[13px] font-semibold text-muted">{promiseSentence(promise)}</p>
@@ -120,6 +139,14 @@ export function ParentPromisesPanel({ childId }: { childId: string }) {
         const promise = state.promises.find((x) => x.id === p.promise_id);
         return (
           <article key={p.id} className="card flex items-center gap-3 px-4 py-3" data-testid={`chore-proof-card-${p.id}`}>
+            <input
+              type="checkbox"
+              checked={Boolean(selectedIds?.has(`chore:${p.id}`))}
+              onChange={() => onToggleSelected?.(`chore:${p.id}`)}
+              aria-label="사진 인증 선택"
+              data-testid={`select-chore-${p.id}`}
+              className="h-5 w-5 shrink-0 accent-mint"
+            />
             <button
               type="button"
               onClick={() => setViewingId(p.id)}

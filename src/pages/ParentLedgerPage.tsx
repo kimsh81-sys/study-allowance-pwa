@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { useAppState } from '../data/mockStore';
+import { getActiveChildMember, useAppState } from '../data/mockStore';
 import { BalanceThreeTier } from '../components/BalanceThreeTier';
 import { calcCapUsage, computeBalance } from '../lib/points';
 import { capPercent, formatCapProgress } from '../lib/allowancePresets';
-import { formatKoreanDateTime, formatSignedWon, formatWon } from '../lib/format';
+import { formatDuration, formatKoreanDateTime, formatSignedWon, formatWon } from '../lib/format';
+import { getStudyPeriodSummary } from '../lib/insights';
 import type { LedgerBucket, LedgerEntryType } from '../types/v18';
 
 type BucketFilter = 'all' | LedgerBucket;
@@ -29,13 +30,20 @@ const ENTRY_LABELS: Record<LedgerEntryType, string> = {
   adjustment: '조정',
 };
 
-/** /parent/ledger — 정산 원장 */
+/** /parent/ledger — 용돈 내역 */
 export function ParentLedgerPage() {
   const state = useAppState();
   const [filter, setFilter] = useState<BucketFilter>('all');
 
   const balance = computeBalance(state.ledger);
-  const usage = calcCapUsage(state.sessions, new Date());
+  const now = new Date();
+  const usage = calcCapUsage(state.sessions, now);
+  const activeChild = getActiveChildMember(state);
+  const periodSummary = getStudyPeriodSummary(
+    state.sessions.filter((s) => s.child_id === activeChild.id),
+    now,
+    activeChild.id,
+  );
   const ledger = useMemo(() => {
     const sorted = [...state.ledger].sort((a, b) => b.created_at.localeCompare(a.created_at));
     return filter === 'all' ? sorted : sorted.filter((e) => e.bucket === filter);
@@ -60,12 +68,34 @@ export function ParentLedgerPage() {
   return (
     <div className="space-y-5">
       <section>
-        <p className="text-[13px] font-bold text-mint-dark">공부 원장</p>
+        <p className="text-[13px] font-bold text-mint-dark">용돈 기록</p>
         <div className="mt-1.5 flex items-center justify-between gap-3">
-          <h1 className="hero-title text-[28px]">정산 원장</h1>
+          <h1 className="hero-title text-[28px]">용돈 내역</h1>
           <span className="rounded-full bg-slate-50 px-3 py-1.5 text-[13px] font-semibold leading-none text-muted">
             수정 불가
           </span>
+        </div>
+      </section>
+
+      {/* v2.0.24 — 활성 자녀 기준 오늘 · 이번 주 공부 요약 (KST 월~일) */}
+      <section className="grid grid-cols-2 gap-3" data-testid="ledger-study-period-summary">
+        <div className="card rounded-[22px] px-4 py-4" data-testid="ledger-today-study-card">
+          <p className="text-[13px] font-bold text-muted">오늘 공부</p>
+          <p className="num mt-2 text-[28px] font-extrabold leading-none tracking-[-0.03em] text-ink" data-testid="ledger-today-study-time">
+            {periodSummary.todaySeconds > 0 ? formatDuration(periodSummary.todaySeconds) : '0분'}
+          </p>
+          <p className="num mt-1.5 text-[16px] font-extrabold text-mint-dark" data-testid="ledger-today-study-amount">
+            {formatWon(periodSummary.todayAmount)}
+          </p>
+        </div>
+        <div className="card rounded-[22px] px-4 py-4" data-testid="ledger-week-study-card">
+          <p className="text-[13px] font-bold text-muted">이번 주 공부</p>
+          <p className="num mt-2 text-[28px] font-extrabold leading-none tracking-[-0.03em] text-ink" data-testid="ledger-week-study-time">
+            {periodSummary.weekSeconds > 0 ? formatDuration(periodSummary.weekSeconds) : '0분'}
+          </p>
+          <p className="num mt-1.5 text-[16px] font-extrabold text-mint-dark" data-testid="ledger-week-study-amount">
+            {formatWon(periodSummary.weekAmount)}
+          </p>
         </div>
       </section>
 
@@ -100,7 +130,7 @@ export function ParentLedgerPage() {
 
       <section className="card card-pad">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="section-title">포인트 원장</h2>
+          <h2 className="section-title">용돈 내역</h2>
         </div>
         <div className="no-scrollbar -mx-1 mt-3 flex gap-2 overflow-x-auto px-1 pb-1">
           {BUCKET_FILTERS.map((f) => (
