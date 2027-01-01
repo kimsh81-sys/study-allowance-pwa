@@ -1,6 +1,6 @@
-// 공부하면 용돈줌 v2.0.18 — 최소 오프라인 셸 서비스 워커
+// 공부하면 용돈줌 v2.0.19 — 최소 오프라인 셸 서비스 워커
 // 프로덕션 빌드에서만 등록됩니다 (src/main.tsx 참고).
-const CACHE = 'study-allowance-shell-v2.0.18';
+const CACHE = 'study-allowance-shell-v2.0.19';
 const BASE_URL = new URL('./', self.registration.scope);
 const INDEX_URL = new URL('index.html', BASE_URL).href;
 const CORE = [
@@ -72,5 +72,30 @@ self.addEventListener('fetch', (event) => {
         .catch(() => cached);
       return cached || network;
     }),
+  );
+});
+
+// v2.0.19 — 공부 중 이탈 알림(`공부중이에요~!!`) · 자동 반영 알림을 누르면
+// 공부/카메라 화면이 아니라 앱 첫 화면(start)으로 연다.
+self.addEventListener('notificationclick', (event) => {
+  const notification = event.notification;
+  if (notification && typeof notification.close === 'function') notification.close();
+  const startUrl = new URL('start', BASE_URL).href;
+  event.waitUntil(
+    self.clients
+      .matchAll({ type: 'window', includeUncontrolled: true })
+      .then((clientList) => {
+        for (const client of clientList) {
+          if ('focus' in client) {
+            const focused = client.url !== startUrl && typeof client.navigate === 'function'
+              ? client.navigate(startUrl).catch(() => client)
+              : Promise.resolve(client);
+            return focused.then((target) => (target && 'focus' in target ? target.focus() : undefined));
+          }
+        }
+        if (self.clients.openWindow) return self.clients.openWindow(startUrl);
+        return undefined;
+      })
+      .catch(() => undefined),
   );
 });
