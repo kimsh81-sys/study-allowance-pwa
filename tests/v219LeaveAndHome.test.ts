@@ -804,10 +804,10 @@ describe('v2.0.19 재실행 첫 화면 진입 — 카메라는 사용자가 시�
     expect(read('src/components/StudySessionView.tsx')).toContain('StudyFocusCamera');
   });
 
-  it('sw.js: v2.0.19 캐시 · notificationclick 은 첫 화면(start)으로 · Range 우회/캐시 전략 유지', () => {
+  it('sw.js: v2.0.20 캐시 · notificationclick 은 첫 화면(start)으로 · Range 우회/캐시 전략 유지', () => {
     const sw = read('public/sw.js');
-    expect(APP_VERSION).toBe('v2.0.19');
-    expect(sw).toContain('study-allowance-shell-v2.0.19');
+    expect(APP_VERSION).toBe('v2.0.20');
+    expect(sw).toContain('study-allowance-shell-v2.0.20');
     expect(sw).not.toContain('study-allowance-shell-v2.0.18');
     expect(sw).toContain("addEventListener('notificationclick'");
     expect(sw).toContain("new URL('start', BASE_URL)");
@@ -822,7 +822,7 @@ describe('v2.0.19 재실행 첫 화면 진입 — 카메라는 사용자가 시�
     const core = sw.slice(sw.indexOf('const CORE'), sw.indexOf('];', sw.indexOf('const CORE')));
     expect(core).not.toContain('splash-');
     // 버전 표기
-    expect(JSON.parse(read('package.json')).version).toBe('2.0.19');
+    expect(JSON.parse(read('package.json')).version).toBe('2.0.20');
   });
 
   it('leaveNotify.ts: showNotification 우선 · new Notification 폴백 · 조용한 실패', () => {

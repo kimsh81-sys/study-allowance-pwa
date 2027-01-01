@@ -15,7 +15,8 @@ import {
  * 공부하면 용돈줌 v2.0.18 — 가입 전 첫 화면(스플래시) 영상 오버레이.
  * · 현재 테마(라이트 #FFFFFF / 다크 #0D1110)에 맞는 mp4 를 자동 선택한다.
  * · 앱 첫 진입 시 세션당 1회(sessionStorage)만 재생하고, ?splash=1 로 강제 재생, ?splash=0 으로 숨길 수 있다.
- * · 우상단 `건너뛰기` · `소리 켜기/끄기`(탭 시 음소거 해제), 영상 실패·자동재생 차단·6.5초 초과 시 즉시 앱으로 넘어간다.
+ * · v2.0.20 — 우상단 `건너뛰기` 버튼만 남긴다(별도 소리 버튼 제거). 영상은 무음 자동재생.
+ * · 영상 실패·자동재생 차단·6.5초 초과 시 즉시 앱으로 넘어간다.
  * · 화면 아래 앱은 그대로 렌더되므로 이 오버레이가 앱 진입을 막지 않는다.
  */
 
@@ -43,26 +44,9 @@ function decideInitialShow(): boolean {
   return show;
 }
 
-function SoundIcon({ on }: { on: boolean }) {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M4 9.5v5h3.5L12 18V6L7.5 9.5H4z" fill="currentColor" stroke="none" />
-      {on ? (
-        <>
-          <path d="M15.5 9a4.2 4.2 0 0 1 0 6" />
-          <path d="M18.2 6.4a8 8 0 0 1 0 11.2" />
-        </>
-      ) : (
-        <path d="m16 9.5 5 5m0-5-5 5" />
-      )}
-    </svg>
-  );
-}
-
 export function SplashScreen() {
   const [show, setShow] = useState<boolean>(() => decideInitialShow());
   const [variant, setVariant] = useState<SplashVariant>(() => detectSplashVariant());
-  const [muted, setMuted] = useState(true);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const doneRef = useRef(false);
 
@@ -112,22 +96,6 @@ export function SplashScreen() {
   const src = splashVideoUrl(variant, BASE_URL);
   const bg = variant === 'dark' ? SPLASH_DARK_BG : SPLASH_LIGHT_BG;
 
-  const toggleSound = () => {
-    const video = videoRef.current;
-    const nextMuted = !muted;
-    setMuted(nextMuted);
-    if (!video) return;
-    video.muted = nextMuted;
-    if (!nextMuted) {
-      // 사용자 탭(제스처) 안에서 음소거를 풀고 재생을 이어 간다
-      try {
-        void video.play();
-      } catch {
-        // ignore
-      }
-    }
-  };
-
   const chipClass =
     'pointer-events-auto inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-[#0D1110]/60 px-3.5 py-2 text-[13px] font-bold leading-none text-white shadow-sm backdrop-blur-sm transition active:scale-[0.97] focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70';
 
@@ -149,7 +117,7 @@ export function SplashScreen() {
         style={{ backgroundColor: bg }}
         autoPlay
         playsInline
-        muted={muted}
+        muted
         preload="auto"
         controls={false}
         disablePictureInPicture
@@ -165,17 +133,6 @@ export function SplashScreen() {
           paddingRight: 'max(1rem, env(safe-area-inset-right))',
         }}
       >
-        <button
-          type="button"
-          className={chipClass}
-          onClick={toggleSound}
-          aria-pressed={!muted}
-          aria-label={muted ? '소리 켜기' : '소리 끄기'}
-          data-testid="splash-sound"
-        >
-          <SoundIcon on={!muted} />
-          {muted ? '소리 켜기' : '소리 끄기'}
-        </button>
         <button
           type="button"
           className={chipClass}

@@ -27,7 +27,7 @@ export const EXERCISE_COPY = {
   fullTitle: '미션하면 용돈줌',
   title: '스쿼트',
   ruleLead: '기본 예시: 10개당 100원 (부모님이 금액 변경 가능)',
-  setupCue: '폰을 세워두고 전신이 보이게 서세요',
+  setupCue: '폰을 세워두고 무릎까지 보이게 서세요',
   localNote: '부모 확인 후 수동 송금',
   rewardSource: '부모 용돈에서 지급',
   choreTitle: '심부름',

@@ -154,7 +154,7 @@ describe('v2.0.18 GitHub Pages 하위 경로(BASE_URL) · 컴포넌트 연동', 
     expect(splashVideoUrl('light', '/')).toBe('/splash-light.mp4');
   });
 
-  it('SplashScreen 은 테마별 영상 · 세션 1회 · 건너뛰기 · 소리 토글 · 안전장치를 갖춘다', () => {
+  it('SplashScreen 은 테마별 영상 · 세션 1회 · 건너뛰기 · 무음 자동재생 · 안전장치를 갖추고 소리 버튼은 없다', () => {
     const splash = read('src/components/SplashScreen.tsx');
     expect(splash).toContain('import.meta.env.BASE_URL');
     expect(splash).toContain('splashVideoUrl(variant, BASE_URL)');
@@ -163,17 +163,20 @@ describe('v2.0.18 GitHub Pages 하위 경로(BASE_URL) · 컴포넌트 연동', 
     expect(splash).toContain('<video');
     expect(splash).toContain('autoPlay');
     expect(splash).toContain('playsInline');
-    expect(splash).toContain('muted={muted}');
+    expect(splash).toMatch(/<video[\s\S]*?\bmuted\b/);
     expect(splash).toContain('preload="auto"');
     expect(splash).toContain('onEnded={dismiss}');
     expect(splash).toContain('onError={dismiss}');
     expect(splash).toContain('SPLASH_MAX_MS');
     expect(splash).toContain('건너뛰기');
-    expect(splash).toContain('소리 켜기');
-    expect(splash).toContain('소리 끄기');
     expect(splash).toContain('data-testid="splash-screen"');
     expect(splash).toContain('data-testid="splash-skip"');
-    expect(splash).toContain('data-testid="splash-sound"');
+    // v2.0.20 — 소리 켜기/끄기 버튼·토글 UI 완전 제거
+    expect(splash).not.toContain('소리 켜기');
+    expect(splash).not.toContain('소리 끄기');
+    expect(splash).not.toContain('splash-sound');
+    expect(splash).not.toContain('toggleSound');
+    expect(splash).not.toContain('SoundIcon');
     // 자동재생 차단 시 즉시 닫기
     expect(splash).toContain('played.catch');
   });
@@ -190,10 +193,10 @@ describe('v2.0.18 GitHub Pages 하위 경로(BASE_URL) · 컴포넌트 연동', 
     expect(welcome).toContain("useState<Stage>('login')");
   });
 
-  it('서비스워커는 v2.0.18 캐시를 쓰고 mp4 Range 요청은 가로채지 않으며 기존 캐시 전략은 그대로다', () => {
+  it('서비스워커는 v2.0.20 캐시를 쓰고 mp4 Range 요청은 가로채지 않으며 기존 캐시 전략은 그대로다', () => {
     const sw = read('public/sw.js');
-    expect(APP_VERSION).toBe('v2.0.19');
-    expect(sw).toContain('study-allowance-shell-v2.0.19');
+    expect(APP_VERSION).toBe('v2.0.20');
+    expect(sw).toContain('study-allowance-shell-v2.0.20');
     expect(sw).toContain("req.headers.has('range')");
     expect(sw).toContain("req.mode === 'navigate'");
     expect(sw).toContain('caches.open(CACHE).then((c) => c.put(req, copy))');

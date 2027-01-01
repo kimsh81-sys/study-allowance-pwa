@@ -35,6 +35,7 @@ import {
 } from '../lib/studyFocus';
 import { isLeaveExpired, remainingLeaveMs } from '../lib/leaveGuard';
 import { notifyStudyAutoFinished, notifyStudyLeft } from '../lib/leaveNotify';
+import { getFocusFrameTheme, resolveFocusFrameState } from '../lib/focusFrame';
 
 const DARK_OUTLINE_BTN =
   'flex min-h-[56px] w-full items-center justify-center gap-2 rounded-[18px] border border-[#2A3A34] bg-transparent px-4 text-[16px] font-bold text-[#E7EEEB] transition hover:bg-[#16211D] active:scale-[0.99] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#34D399]';
@@ -327,13 +328,27 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
 
   const showResumeButton = manualPaused || gateFailure;
 
+  // v2.0.20 — 화면 주변 전체 상태색: 집중 중(타이머가 실제로 흐르는 중) = 에메랄드 초록, 그 밖에는 노란색
+  const frameState = resolveFocusFrameState({ phase: timer.phase, running: timer.running });
+  const frame = getFocusFrameTheme(frameState);
+
   return (
     <section
-      className="fixed inset-0 z-40 overflow-y-auto bg-[#0D1110] text-[#F2F5F3]"
+      className="fixed inset-0 z-40 overflow-y-auto p-4 transition-colors duration-300 sm:p-8"
+      style={{ backgroundColor: frame.bg }}
       aria-label="집중 타이머"
       data-testid="focus-immersive"
+      data-focus-frame={frame.state}
+      data-focus-frame-color={frame.bg}
     >
-      <div className="relative mx-auto flex min-h-[100dvh] w-full max-w-md flex-col px-5 pb-6 pt-5">
+      <div
+        className="relative mx-auto flex min-h-[calc(100dvh-2rem)] w-full max-w-md flex-col rounded-[26px] border-[3px] bg-[#0D1110] px-4 pb-6 pt-5 text-[#F2F5F3] transition-[background-color,border-color,box-shadow] duration-300 sm:min-h-[calc(100dvh-4rem)] sm:px-5"
+        style={{
+          borderColor: frame.border,
+          boxShadow: `0 0 0 3px ${frame.border}, 0 0 32px 6px ${frame.glow}`,
+        }}
+        data-testid="focus-frame-card"
+      >
         {/* 상단: 과목 + 상태 배지 */}
         <header className="flex items-start justify-between gap-3">
           <div className="min-w-0 pt-0.5">

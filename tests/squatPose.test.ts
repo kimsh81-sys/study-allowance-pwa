@@ -177,12 +177,12 @@ describe('v2.0.5 스쿼트 상태머신', () => {
     expect(later.state.reps).toBe(2);
   });
 
-  it('전신이 안 보이면 "전신이 보이게" 안내를 돌려주고 카운트하지 않는다 (phase 초기화)', () => {
+  it('전신이 안 보이면 "무릎까지만 보이게 물러서 주세요" 안내를 돌려주고 카운트하지 않는다 (phase 초기화)', () => {
     let s = step(createSquatPoseState(), 170, 0).state;
     s = step(s, 95, 400).state;
     const lost = evaluateSquatFrame(s, null, 800);
     expect(lost.status).toBe('no_body');
-    expect(lost.cue).toBe('전신이 보이게');
+    expect(lost.cue).toBe('무릎까지만 보이게 물러서 주세요');
     expect(lost.counted).toBe(false);
     expect(lost.angle).toBeNull();
     expect(lost.state.reps).toBe(0);
@@ -200,10 +200,10 @@ describe('v2.0.5 스쿼트 상태머신', () => {
     expect(r.cue).toBe(SQUAT_POSE_COPY.idle);
   });
 
-  it('배지 문구: 서 있음 / 앉음! 올라오세요 / 전신이 보이게 / 무릎 {angle}° / +1', () => {
+  it('배지 문구: 서 있음 / 앉음! 올라오세요 / 무릎까지만 보이게 물러서 주세요 / 무릎 {angle}° / +1', () => {
     expect(SQUAT_POSE_COPY.standing).toBe('서 있음');
     expect(SQUAT_POSE_COPY.down).toBe('앉음! 올라오세요');
-    expect(SQUAT_POSE_COPY.noBody).toBe('전신이 보이게');
+    expect(SQUAT_POSE_COPY.noBody).toBe('무릎까지만 보이게 물러서 주세요');
     expect(SQUAT_POSE_COPY.count).toBe('+1');
     expect(formatKneeAngleLabel(123.6)).toBe('무릎 124°');
     const r = step(createSquatPoseState(), 140, 0);

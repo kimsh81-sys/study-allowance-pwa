@@ -200,7 +200,7 @@ describe('미션용 문구 (v2.0.1): 풀네임 · 세워두기 안내 · 10개 �
     const copy = Object.values(EXERCISE_COPY).join('\n');
     expect(EXERCISE_COPY.sectionLabel).toBe('미션용');
     expect(EXERCISE_COPY.fullTitle).toBe('미션하면 용돈줌');
-    expect(EXERCISE_COPY.setupCue).toBe('폰을 세워두고 전신이 보이게 서세요');
+    expect(EXERCISE_COPY.setupCue).toBe('폰을 세워두고 무릎까지 보이게 서세요');
     expect(EXERCISE_COPY.ruleLead).toContain('기본 예시: 10개당 100원');
     expect(EXERCISE_COPY.ruleLead).toContain('부모님이 금액 변경 가능');
     expect(EXERCISE_COPY.unitNote).toBe('10개 단위로만 적립돼요(10개 미만 미적립)');

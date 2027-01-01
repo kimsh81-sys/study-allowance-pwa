@@ -38,6 +38,8 @@ export interface SquatPoseCameraController {
   error: string | null;
   cue: string;
   angleLabel: string | null;
+  /** v2.0.20 — 현재 자세 판독 상태(no_body · idle · standing · down). 모델 준비 전에는 null */
+  poseStatus: SquatPoseStatus | null;
   /** 카운트가 한 번 늘 때마다 +1 — '+1' 토스트 표시용 */
   countTick: number;
   videoRef: React.RefObject<HTMLVideoElement>;
@@ -54,9 +56,14 @@ export function useSquatPoseCamera(onCount: () => void): SquatPoseCameraControll
   const [status, setStatus] = useState<SquatCameraStatus>('off');
   const [modelStatus, setModelStatus] = useState<SquatModelStatus>('idle');
   const [error, setError] = useState<string | null>(null);
-  const [poseView, setPoseView] = useState<{ cue: string; angleLabel: string | null }>({
+  const [poseView, setPoseView] = useState<{
+    cue: string;
+    angleLabel: string | null;
+    status: SquatPoseStatus | null;
+  }>({
     cue: '',
     angleLabel: null,
+    status: null,
   });
   const [countTick, setCountTick] = useState(0);
 
@@ -126,7 +133,7 @@ export function useSquatPoseCamera(onCount: () => void): SquatPoseCameraControll
     setStatus('off');
     setModelStatus('idle');
     setError(null);
-    setPoseView({ cue: '', angleLabel: null });
+    setPoseView({ cue: '', angleLabel: null, status: null });
   }, []);
 
   const start = useCallback(() => {
@@ -193,7 +200,7 @@ export function useSquatPoseCamera(onCount: () => void): SquatPoseCameraControll
     }
     poseStateRef.current = createSquatPoseState();
     lastVideoTimeRef.current = -1;
-    setPoseView({ cue: '', angleLabel: null });
+    setPoseView({ cue: '', angleLabel: null, status: null });
 
     const step = () => {
       const v = videoRef.current;
@@ -212,9 +219,9 @@ export function useSquatPoseCamera(onCount: () => void): SquatPoseCameraControll
       poseStateRef.current = result.state;
       drawSkeleton(landmarks, result.status);
       setPoseView((prev) =>
-        prev.cue === result.cue && prev.angleLabel === result.angleLabel
+        prev.cue === result.cue && prev.angleLabel === result.angleLabel && prev.status === result.status
           ? prev
-          : { cue: result.cue, angleLabel: result.angleLabel },
+          : { cue: result.cue, angleLabel: result.angleLabel, status: result.status },
       );
       if (result.counted) {
         setCountTick((n) => n + 1);
@@ -254,6 +261,7 @@ export function useSquatPoseCamera(onCount: () => void): SquatPoseCameraControll
     error,
     cue,
     angleLabel: modelStatus === 'ready' ? poseView.angleLabel : null,
+    poseStatus: modelStatus === 'ready' ? poseView.status : null,
     countTick,
     videoRef,
     canvasRef,
