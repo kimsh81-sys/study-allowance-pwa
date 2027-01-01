@@ -1,4 +1,4 @@
-import { getPayoutBuckets, useAppState } from '../data/mockStore';
+import { getActiveChildMember, getPayoutBuckets, useAppState } from '../data/mockStore';
 import { AdSlot } from '../components/AdSlot';
 import { BalanceThreeTier } from '../components/BalanceThreeTier';
 import { RuleHistoryList } from '../components/RuleHistoryList';
@@ -23,12 +23,15 @@ const ENTRY_LABELS: Record<LedgerEntryType, string> = {
 /** /child/wallet — 내 용돈 */
 export function ChildWalletPage() {
   const state = useAppState();
-  const balance = computeBalance(state.ledger);
-  const buckets = getPayoutBuckets(state);
-  const ledger = [...state.ledger].sort((a, b) => b.created_at.localeCompare(a.created_at));
-  const payouts = [...state.payoutRequests].sort((a, b) =>
-    (b.marked_sent_at ?? b.created_at).localeCompare(a.marked_sent_at ?? a.created_at),
-  );
+  // v2.0.21 — 자녀별(childId) 용돈·원장 분리
+  const activeChild = getActiveChildMember(state);
+  const myLedger = state.ledger.filter((e) => e.child_id === activeChild.id);
+  const balance = computeBalance(myLedger);
+  const buckets = getPayoutBuckets(state, activeChild.id);
+  const ledger = [...myLedger].sort((a, b) => b.created_at.localeCompare(a.created_at));
+  const payouts = state.payoutRequests
+    .filter((p) => p.child_id === activeChild.id)
+    .sort((a, b) => (b.marked_sent_at ?? b.created_at).localeCompare(a.marked_sent_at ?? a.created_at));
 
   return (
     <div className="space-y-5">

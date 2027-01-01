@@ -296,7 +296,8 @@ describe('v2.0.5 UI 문구 — 기타·조이스틱·게임기 0건 · 스쿼트
     const files = sourceFiles('src').filter((f) => !f.endsWith('objectDetect.ts'));
     const hits: string[] = [];
     for (const f of files) {
-      const text = stripComments(read(f));
+      // v2.0.21 — 가족 초대 공유 버튼 이름 `문자/기타 공유`만 예외(악기 '기타' 아님)
+      const text = stripComments(read(f)).split('문자/기타 공유').join('');
       for (const word of ['기타', '조이스틱', '게임기', '스쿼트 인증 사진']) {
         if (text.includes(word)) hits.push(`${f}: ${word}`);
       }

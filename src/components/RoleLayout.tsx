@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link, Outlet, useLocation } from 'react-router-dom';
-import { useAppState, verifyParentPin } from '../data/mockStore';
+import { getActiveChildMember, useAppState, verifyParentPin } from '../data/mockStore';
 import { getPayoutBuckets } from '../data/mockStore';
 import { getChildHeaderTitle } from '../lib/onboarding';
 import { calcStudyStreak } from '../lib/insights';
@@ -17,8 +17,11 @@ import { DinoSilhouette, GongbuyongMascot } from './GongbuyongMascot';
 export function ChildLayout() {
   const state = useAppState();
   const location = useLocation();
-  const child = state.members.find((m) => m.role === 'child');
-  const streak = calcStudyStreak(state.sessions, new Date());
+  const child = getActiveChildMember(state);
+  const streak = calcStudyStreak(
+    state.sessions.filter((s) => s.child_id === child.id),
+    new Date(),
+  );
   const sectionTitle = getChildHeaderTitle(location.pathname);
 
   return (

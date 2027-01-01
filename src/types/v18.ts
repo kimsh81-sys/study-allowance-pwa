@@ -56,6 +56,8 @@ export interface FamilyMember {
   is_under_14: boolean;
   birth_date: string | null;
   joined_at: string;
+  /** v2.0.21 — joined(합류 완료, 기본값) / pending(이름만 먼저 등록한 초대 대기) */
+  membership_status?: 'joined' | 'pending';
 }
 
 /** 1회용 양방향 초대코드 */
@@ -71,6 +73,8 @@ export interface FamilyInvite {
   used_at: string | null;
   expires_at: string;
   created_at: string;
+  /** v2.0.21 — 이름만 먼저 등록(초대 대기)한 가족과 연결된 초대면 그 구성원 id */
+  target_member_id?: string | null;
 }
 
 export interface Rules {

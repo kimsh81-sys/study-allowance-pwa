@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { enterRole } from '../data/mockStore';
+import { enterRole, useAppState } from '../data/mockStore';
 import { dataBackend, supabase } from '../lib/supabaseClient';
 import { GongbuyongMascot } from '../components/GongbuyongMascot';
 import { RoleAvatar } from '../components/RoleAvatar';
+import { FamilyInvitePanel } from '../components/FamilyInvitePanel';
+import { FamilyMembersPanel } from '../components/FamilyMembersPanel';
+import { resolveSelfMember } from '../lib/family';
 import {
   LANGUAGE_OPTIONS,
   ROLE_OPTIONS,
@@ -17,7 +20,7 @@ import {
 } from '../lib/onboarding';
 import type { Role } from '../types/v18';
 
-type Stage = 'login' | 'role' | 'onboarding';
+type Stage = 'login' | 'role' | 'onboarding' | 'family-invite' | 'family-members' | 'family-invite-target';
 
 function BackIcon() {
   return (
@@ -93,10 +96,12 @@ const PROVIDER_CLASS: Record<SocialProvider['id'], string> = {
  */
 export function WelcomeFlowPage() {
   const navigate = useNavigate();
+  const state = useAppState();
   const [stage, setStage] = useState<Stage>('login');
   const [role, setRole] = useState<Role | null>(null);
   const [cardIndex, setCardIndex] = useState(0);
   const [language, setLanguage] = useState<AppLanguage>('ko');
+  const [inviteTarget, setInviteTarget] = useState<{ role: Role; memberId: string | null } | null>(null);
   const touchStartX = useRef<number | null>(null);
 
   const cards = role ? getOnboardingCards(role) : [];
@@ -119,13 +124,22 @@ export function WelcomeFlowPage() {
     }
   }, [language, navigate, role]);
 
+  // v2.0.21 — 온보딩 카드를 마치면(또는 건너뛰면) 가입 직후 가족 초대 화면으로 이어진다
+  const goFamilyInvite = useCallback(() => {
+    setStage('family-invite');
+  }, []);
+
+  const myName = role
+    ? resolveSelfMember(state.members, role, state.activeChildId)?.display_name ?? (role === 'parent' ? '부모님' : '학생')
+    : '';
+
   const goNextCard = useCallback(() => {
     if (cardIndex >= cards.length - 1) {
-      finish();
+      goFamilyInvite();
       return;
     }
     setCardIndex(cardIndex + 1);
-  }, [cardIndex, cards.length, finish]);
+  }, [cardIndex, cards.length, goFamilyInvite]);
 
   const goPrevCard = useCallback(() => {
     setCardIndex((i) => Math.max(0, i - 1));
@@ -309,6 +323,54 @@ export function WelcomeFlowPage() {
     );
   }
 
+  // ── 5) 가입 직후 가족 초대 화면 (v2.0.21) ───────────────────
+  if (stage === 'family-invite') {
+    return (
+      <FamilyInvitePanel
+        key="family-invite"
+        myRole={role ?? 'child'}
+        name={myName}
+        onSkip={() => setStage('family-members')}
+        onNext={() => setStage('family-members')}
+      />
+    );
+  }
+
+  // ── 5-b) 가족 구성 현황에서 `초대 링크 만들기`로 들어온 초대 화면 ──
+  if (stage === 'family-invite-target' && inviteTarget) {
+    return (
+      <FamilyInvitePanel
+        key={`family-invite-target-${inviteTarget.role}-${inviteTarget.memberId ?? 'any'}`}
+        myRole={role ?? 'child'}
+        name={myName}
+        targetRole={inviteTarget.role}
+        targetMemberId={inviteTarget.memberId}
+        onSkip={() => setStage('family-members')}
+        onNext={() => setStage('family-members')}
+      />
+    );
+  }
+
+  // ── 6) 가족 구성 현황 화면 (v2.0.21) ────────────────────────
+  if (stage === 'family-members') {
+    return (
+      <FamilyMembersPanel
+        viewerRole={role ?? 'child'}
+        name={myName}
+        onSkip={finish}
+        onInvite={(targetRole, memberId) => {
+          setInviteTarget({ role: targetRole, memberId });
+          setStage('family-invite-target');
+        }}
+        footer={
+          <button type="button" className="btn-primary btn-lg" onClick={finish} data-testid="family-members-done">
+            시작하기
+          </button>
+        }
+      />
+    );
+  }
+
   // ── 4) 온보딩 카드 (자녀 3장 / 부모 4장) ───────────────────
   if (!currentCard) return null;
 
@@ -324,7 +386,7 @@ export function WelcomeFlowPage() {
           </span>
           <button
             type="button"
-            onClick={finish}
+            onClick={goFamilyInvite}
             className="rounded-full px-3 py-2 text-[14px] font-semibold text-muted hover:text-subink focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
             data-testid="onboarding-skip"
           >

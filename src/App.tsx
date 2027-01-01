@@ -1,10 +1,13 @@
 import { useState } from 'react';
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ChildLayout, ParentLayout, ParentReauthGate } from './components/RoleLayout';
 import { SplashScreen } from './components/SplashScreen';
 import { hasCompletedOnboarding, resetOnboardingState } from './lib/onboarding';
+import { parseInviteQuery } from './lib/family';
 import { StartPage } from './pages/StartPage';
 import { WelcomeFlowPage } from './pages/WelcomeFlowPage';
+import { InviteJoinPage } from './pages/InviteJoinPage';
+import { FamilyManagePage } from './pages/FamilyManagePage';
 import { ChildStudyPage } from './pages/ChildStudyPage';
 import { ChildRecordsPage } from './pages/ChildRecordsPage';
 import { ChildWalletPage } from './pages/ChildWalletPage';
@@ -24,11 +27,18 @@ function LandingRedirect() {
 }
 
 /**
- * /start — 첫 방문에는 공부용 시작 흐름(스플래시 → 간편 로그인 → 역할 선택 → 온보딩 카드),
+ * /start — 첫 방문에는 공부용 시작 흐름(스플래시 → 간편 로그인 → 역할 선택 → 온보딩 카드 → 가족 초대 → 가족 구성),
  * 온보딩을 마친 재방문 사용자에게는 기존 시작 화면(역할 전환·초대코드·체험 초기화)을 보여준다.
+ * v2.0.21 — `?invite=<token>&role=<child|parent>` 초대 링크로 들어오면 온보딩 여부와 무관하게
+ * 홍보 슬라이드 → (역할 선택 없이) 지정된 역할 합류 화면으로 보낸다.
  */
 function StartRoute() {
+  const location = useLocation();
+  const invite = parseInviteQuery(location.search);
   const [onboardingDone, setOnboardingDone] = useState(() => hasCompletedOnboarding());
+  if (invite) {
+    return <InviteJoinPage key={`${invite.code}:${invite.role}`} code={invite.code} role={invite.role} />;
+  }
   if (onboardingDone) {
     return (
       <StartPage
@@ -59,6 +69,7 @@ export default function App() {
         <Route path="/" element={<LandingRedirect />} />
         <Route path="/start" element={<StartRoute />} />
         <Route path="/start/account" element={<StartPage />} />
+        <Route path="/family" element={<FamilyManagePage />} />
 
         <Route path="/child" element={<ChildLayout />}>
           <Route index element={<Navigate to="/child/study" replace />} />

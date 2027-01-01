@@ -2,10 +2,12 @@ import { useState } from 'react';
 import {
   approveSessionAction,
   deductSessionAction,
+  getActiveChildMember,
   getPayoutBuckets,
   markPayoutSentAction,
   useAppState,
 } from '../data/mockStore';
+import { isPendingMember } from '../lib/family';
 import { ConfidenceBadge } from '../components/ConfidenceBadge';
 import { GongbuyongMascot, DinoSilhouette } from '../components/GongbuyongMascot';
 import { TransferHelperCard } from '../components/TransferHelperCard';
@@ -187,21 +189,29 @@ export function ParentReviewPage() {
   const state = useAppState();
   const [sentNotice, setSentNotice] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
+  // v2.0.21 — 자녀가 2명 이상이면 정산서를 자녀별(childId)로 나눠서 본다
+  const [pickedChildId, setPickedChildId] = useState<string | null>(null);
 
   const now = new Date();
-  const child = state.members.find((m) => m.role === 'child');
-  const balance = computeBalance(state.ledger);
-  const buckets = getPayoutBuckets(state);
-  const settlement = getSettlementSummary(state.sessions, state.ledger, state.proofs);
+  const joinedChildren = state.members.filter((m) => m.role === 'child' && !isPendingMember(m));
+  const childId = joinedChildren.some((c) => c.id === pickedChildId)
+    ? (pickedChildId as string)
+    : joinedChildren[0]?.id ?? getActiveChildMember(state).id;
+  const child = joinedChildren.find((c) => c.id === childId) ?? getActiveChildMember(state);
+  const childSessions = state.sessions.filter((s) => s.child_id === child.id);
+  const childLedger = state.ledger.filter((e) => e.child_id === child.id);
+  const balance = computeBalance(childLedger);
+  const buckets = getPayoutBuckets(state, child.id);
+  const settlement = getSettlementSummary(childSessions, childLedger, state.proofs);
   const weekLabel = formatWeekOfMonth(now);
 
-  const reviewSessions = [...state.sessions]
-    .filter((s) => !s.payout_request_id && pendingNetOf(state.ledger, s.id) > 0)
+  const reviewSessions = [...childSessions]
+    .filter((s) => !s.payout_request_id && pendingNetOf(childLedger, s.id) > 0)
     .sort((a, b) => b.ended_at.localeCompare(a.ended_at));
 
   const totalToSend = buckets.reduce((sum, b) => sum + b.amount, 0);
-  const sentHistory = [...state.payoutRequests]
-    .filter((p) => p.status === 'marked_sent')
+  const sentHistory = state.payoutRequests
+    .filter((p) => p.status === 'marked_sent' && p.child_id === child.id)
     .sort((a, b) => (b.marked_sent_at ?? '').localeCompare(a.marked_sent_at ?? ''))
     .slice(0, 5);
 
@@ -239,7 +249,7 @@ export function ParentReviewPage() {
           </div>
         </div>
 
-        <div className="mt-6 flex items-end justify-between gap-2">
+        <div className="mt-2 flex items-end justify-between gap-2">
           <div className="min-w-0 flex-1">
             <p className="text-[15px] font-semibold text-muted">{child?.display_name ?? '자녀'} · 승인 대기 금액</p>
             <div className="mt-1.5 flex items-baseline gap-1.5">
@@ -260,6 +270,28 @@ export function ParentReviewPage() {
             labelled
           />
         </div>
+        {joinedChildren.length >= 2 && (
+          <div className="mt-5 flex flex-wrap gap-2" data-testid="parent-child-filter" role="tablist" aria-label="자녀 선택">
+            {joinedChildren.map((c) => {
+              const selected = c.id === child.id;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => setPickedChildId(c.id)}
+                  className={`min-h-[44px] rounded-full px-5 text-[15px] font-extrabold transition ${
+                    selected ? 'pill-active' : 'bg-slate-50 text-subink hover:bg-slate-100'
+                  }`}
+                  data-testid={`parent-child-chip-${c.id}`}
+                >
+                  {c.display_name}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <p className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-[14px] font-semibold text-subink">
           <span>
             총 순공{' '}

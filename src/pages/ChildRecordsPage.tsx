@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { setChildCollectionPaused, useAppState } from '../data/mockStore';
+import { getActiveChildMember, setChildCollectionPaused, useAppState } from '../data/mockStore';
 import { AdSlot } from '../components/AdSlot';
 import { SessionCard } from '../components/SessionCard';
 
@@ -16,8 +16,13 @@ export function ChildRecordsPage() {
   const state = useAppState();
   const [filter, setFilter] = useState<RecordFilter>('all');
 
+  // v2.0.21 — 자녀가 2명 이상이면 지금 선택된 자녀(childId)의 기록만 보여 준다
+  const activeChild = getActiveChildMember(state);
+
   const sessions = useMemo(() => {
-    const sorted = [...state.sessions].sort((a, b) => b.ended_at.localeCompare(a.ended_at));
+    const sorted = [...state.sessions]
+      .filter((s) => s.child_id === activeChild.id)
+      .sort((a, b) => b.ended_at.localeCompare(a.ended_at));
     switch (filter) {
       case 'needs_review':
         return sorted.filter((s) => s.confidence_level === 'needs_review');
@@ -33,7 +38,7 @@ export function ChildRecordsPage() {
       default:
         return sorted;
     }
-  }, [state.sessions, state.ledger, filter]);
+  }, [state.sessions, state.ledger, filter, activeChild.id]);
 
   return (
     <div className="space-y-5">

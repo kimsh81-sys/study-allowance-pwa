@@ -54,6 +54,11 @@ import {
   shouldAutoFinishTimerOnLoad,
   type ClaimStorage,
 } from '../lib/leaveGuard';
+import {
+  isPendingMember,
+  resolveActiveChildMember,
+  resolveJoinedMembers,
+} from '../lib/family';
 
 const STORAGE_KEY = 'study-allowance-v1.8-mock-v2';
 export const DEMO_PARENT_PIN = '1234';
@@ -126,6 +131,16 @@ export function migrateSnapshotDefaultToOff<T extends SnapshotRuleMigratable>(pa
   };
 }
 
+/**
+ * v2.0.21 — 가족 구성·자녀 분리 마이그레이션 (기존 단일 자녀 데이터 보호).
+ * · 예전 저장값의 구성원에는 membership_status 가 없어도 전부 'joined' 로 본다(값을 새로 심지 않는다).
+ * · activeChildId 가 없으면 null 로 채워 첫 합류 자녀가 그대로 기본 자녀가 된다.
+ */
+export function migrateFamilyFields<T extends { members: FamilyMember[]; activeChildId?: string | null }>(parsed: T): T {
+  if (parsed.activeChildId !== undefined) return parsed;
+  return { ...parsed, activeChildId: null };
+}
+
 // ---------------------------------------------------------------------------
 // 타입 보강 (store 전용)
 // ---------------------------------------------------------------------------
@@ -179,6 +194,8 @@ export interface AppState {
   /** v2.0.19 — 방금 10분 이탈로 자동 반영된 세션 한 줄 배너 (없으면 null) */
   autoFinishedNotice: AutoFinishedNotice | null;
   bankAccount: { bank: string; accountNumber: string; holder: string; tossDeepLinkBase: string };
+  /** v2.0.21 — 지금 공부 중인 자녀 id (자녀가 2명 이상일 때 자녀별 기록·용돈을 나눈다). null 이면 첫 합류 자녀 */
+  activeChildId?: string | null;
 }
 
 interface AppStateFamily {
@@ -765,6 +782,7 @@ export function createInitialState(now: Date = new Date()): AppState {
     childCollectionPaused: false,
     lastEndedSessionId: null,
     autoFinishedNotice: null,
+    activeChildId: null,
     bankAccount: {
       bank: '토스뱅크',
       accountNumber: '1000-1234-5678',
@@ -795,6 +813,12 @@ function loadInitialState(): AppState {
           // v2.0.19 — 예전 저장값에 없는 새 필드는 null 로 안전하게 채운다
           if (parsed.autoFinishedNotice === undefined) {
             parsed = { ...parsed, autoFinishedNotice: null };
+          }
+          // v2.0.21 — 가족 구성·자녀 분리 필드(activeChildId) 없으면 기본값으로
+          const withFamily = migrateFamilyFields(parsed);
+          if (withFamily !== parsed) {
+            parsed = withFamily;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
           }
           // v2.0.15 — 마이그레이션 플래그가 없는 기기에서 한 번만 옛날 기본 상한을 정리한다.
           // 플래그가 이미 있으면 그 뒤에 사용자가 다시 15000/50000 을 골랐어도 건드리지 않는다.
@@ -919,6 +943,67 @@ export function setParentPin(newPin: string): void {
 }
 
 // ---------------------------------------------------------------------------
+// 가족 구성 (v2.0.21) — 부모 2명 이상 공동 권한 · 자녀 2명 이상 childId 분리
+// ---------------------------------------------------------------------------
+
+/** 지금 공부 중인 자녀 — activeChildId 가 없거나 사라졌으면 첫 합류 자녀(기존 단일 자녀 데이터와 호환) */
+export function getActiveChildMember(current: AppState = state): FamilyMember {
+  return (
+    resolveActiveChildMember(current.members, current.activeChildId) ??
+    current.members.find((m) => m.role === 'child') ??
+    current.members[0]
+  );
+}
+
+/** 자녀 전환 — 자녀가 2명 이상일 때 공부·기록·용돈의 기준 자녀를 바꾼다 */
+export function setActiveChild(childId: string): void {
+  const target = state.members.find((m) => m.id === childId && m.role === 'child');
+  if (!target) throw new RuleViolationError('자녀를 찾을 수 없어요.');
+  update((d) => ({ ...d, activeChildId: childId }));
+}
+
+/** 이름 + 역할만 먼저 등록(초대 대기) — 링크로 실제 합류하기 전까지는 기록·권한에 넣지 않는다 */
+export function addPendingFamilyMember(input: { name: string; role: Role; now?: Date }): FamilyMember {
+  const name = input.name.replace(/\s+/g, ' ').trim();
+  if (!name) throw new RuleViolationError('이름을 입력해 주세요.');
+  if (name.length > 12) throw new RuleViolationError('이름은 12자까지 적을 수 있어요.');
+  if (state.members.some((m) => m.role === input.role && m.display_name === name)) {
+    throw new RuleViolationError('같은 이름의 가족이 이미 있어요.');
+  }
+  const now = input.now ?? new Date();
+  const member: FamilyMember = {
+    id: makeId('mem'),
+    family_id: state.family.id,
+    role: input.role,
+    display_name: name,
+    is_under_14: input.role === 'child',
+    birth_date: null,
+    joined_at: iso(now),
+    membership_status: 'pending',
+  };
+  update((d) => ({ ...d, members: [...d.members, member] }));
+  return member;
+}
+
+/** 가족 삭제 — 초대 대기 구성원 또는 여분의 합류 구성원. 역할별 마지막 합류 구성원은 지울 수 없다 */
+export function removeFamilyMember(memberId: string): void {
+  const target = state.members.find((m) => m.id === memberId);
+  if (!target) throw new RuleViolationError('가족을 찾을 수 없어요.');
+  const joinedSameRole = resolveJoinedMembers(state.members, target.role);
+  if (!isPendingMember(target) && joinedSameRole.length <= 1) {
+    throw new RuleViolationError('가족은 한 명 이상 남아 있어야 해요.');
+  }
+  update((d) => {
+    const members = d.members.filter((m) => m.id !== memberId);
+    const activeChildId =
+      d.activeChildId === memberId
+        ? (members.find((m) => m.role === 'child' && !isPendingMember(m))?.id ?? null)
+        : d.activeChildId;
+    return { ...d, members, activeChildId };
+  });
+}
+
+// ---------------------------------------------------------------------------
 // 초대코드 (1회용 양방향 초대)
 // ---------------------------------------------------------------------------
 const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -931,7 +1016,11 @@ function randomCodePart(len: number): string {
   return out;
 }
 
-export function createInvite(targetRole: Role, now: Date = new Date()): FamilyInvite {
+export function createInvite(
+  targetRole: Role,
+  now: Date = new Date(),
+  options: { targetMemberId?: string | null } = {},
+): FamilyInvite {
   const issuer = state.members.find((m) => m.role === (state.currentRole ?? 'parent')) ?? state.members[0];
   const code = `${targetRole === 'parent' ? 'P' : 'C'}-${randomCodePart(4)}-${randomCodePart(4)}`;
   const invite: FamilyInvite = {
@@ -946,6 +1035,7 @@ export function createInvite(targetRole: Role, now: Date = new Date()): FamilyIn
     used_at: null,
     expires_at: iso(new Date(now.getTime() + 24 * 3600 * 1000)),
     created_at: iso(now),
+    target_member_id: options.targetMemberId ?? null,
   };
   update((d) => {
     const draft: AppState = { ...d, invites: [invite, ...d.invites] };
@@ -959,9 +1049,15 @@ export interface RedeemResult {
   invite: FamilyInvite;
   role: Role;
   memberName: string;
+  memberId: string;
 }
 
-/** 1회용 초대코드 사용 — 만료·사용 여부·대상 역할을 검사한다 */
+/**
+ * 1회용 초대 사용 (v2.0.21) — 역할 선택 없이 지정된 역할로 새 가족 구성원을 합류시킨다.
+ * · 부모 초대 → 부모 2명째도 같은 규칙·승인 권한을 가진다(같은 가족 상태 공유).
+ * · 자녀 초대 → 자녀마다 새 childId 로 합류하고, 합류한 자녀가 현재 자녀로 선택된다(기록·용돈 분리).
+ * · 이름만 먼저 등록(초대 대기)해 둔 구성원과 연결된 초대면 그 구성원을 합류 상태로 바꿀다.
+ */
 export function redeemInvite(
   rawCode: string,
   role: Role,
@@ -970,30 +1066,60 @@ export function redeemInvite(
 ): RedeemResult {
   const code = rawCode.trim().toUpperCase();
   const invite = state.invites.find((i) => i.code.toUpperCase() === code);
-  if (!invite) throw new RuleViolationError('초대코드를 찾을 수 없어요. 코드를 다시 확인해 주세요.');
-  if (invite.used_at) throw new RuleViolationError('이미 사용된 1회용 초대코드예요.');
+  if (!invite) throw new RuleViolationError('초대 링크를 찾을 수 없어요. 새 링크를 받아 주세요.');
+  if (invite.used_at) throw new RuleViolationError('이미 사용된 1회용 초대예요.');
   if (new Date(invite.expires_at).getTime() < now.getTime()) {
-    throw new RuleViolationError('초대코드가 만료됐어요. 새 코드를 받아 주세요.');
+    throw new RuleViolationError('초대 링크가 만료됐어요. 새 링크를 받아 주세요.');
   }
   if (invite.target_role !== role) {
     throw new RuleViolationError(
       invite.target_role === 'child'
-        ? '이 코드는 학생용 초대코드예요. "학생이에요"를 선택해 주세요.'
-        : '이 코드는 부모님용 초대코드예요. "부모님이에요"를 선택해 주세요.',
+        ? '이 링크는 자녀 초대 링크예요. 자녀로 합류해 주세요.'
+        : '이 링크는 부모 초대 링크예요. 부모로 합류해 주세요.',
     );
   }
-  const name = displayName.trim() || (role === 'parent' ? '부모님' : '학생');
+  const name = displayName.replace(/\s+/g, ' ').trim() || (role === 'parent' ? '부모님' : '학생');
+  const pendingTarget = invite.target_member_id
+    ? state.members.find((m) => m.id === invite.target_member_id)
+    : undefined;
+  const newMemberId = pendingTarget?.id ?? makeId('mem');
   update((d) => {
     const invites = d.invites.map((i) =>
       i.id === invite.id ? { ...i, used_by_name: name, used_at: iso(now) } : i,
     );
-    const members = d.members.map((m) => (m.role === role ? { ...m, display_name: name } : m));
-    const draft: AppState = { ...d, invites, members, currentRole: role };
+    let members = d.members;
+    if (pendingTarget) {
+      members = members.map((m) =>
+        m.id === pendingTarget.id
+          ? { ...m, display_name: name, membership_status: 'joined' as const, joined_at: iso(now) }
+          : m,
+      );
+    } else {
+      members = [
+        ...members,
+        {
+          id: newMemberId,
+          family_id: d.family.id,
+          role,
+          display_name: name,
+          is_under_14: role === 'child',
+          birth_date: null,
+          joined_at: iso(now),
+          membership_status: 'joined' as const,
+        },
+      ];
+    }
+    const activeChildId = role === 'child' ? newMemberId : d.activeChildId;
+    const parentUnlockedAt = role === 'parent' ? now.getTime() : d.parentUnlockedAt;
+    const draft: AppState = { ...d, invites, members, activeChildId, parentUnlockedAt, currentRole: role };
     pushEvent(draft, 'invite_redeemed', now, null, { role, code });
     return draft;
   });
-  return { invite, role, memberName: name };
+  return { invite, role, memberName: name, memberId: newMemberId };
 }
+
+/** 초대 링크 합류 — redeemInvite 와 같은 동작(역할은 링크가 정한다) */
+export const redeemInviteLink = redeemInvite;
 
 // ---------------------------------------------------------------------------
 // 타이머 (25/5 · 50/10 · 90/20 · 직접 설정 · 자유 공부) + 잠깐 쉬기
@@ -1442,7 +1568,7 @@ export function submitProofOrFinish(
   const snap = pf.snapshot;
   const autoFinished = options.autoFinished === true;
   const rules = state.rules;
-  const child = state.members.find((m) => m.role === 'child') ?? state.members[0];
+  const child = getActiveChildMember(state);
 
   let proof: StudyProof | null = null;
   let proofSubmitted = false;
@@ -1667,9 +1793,10 @@ export function deductSessionAction(
 // ---------------------------------------------------------------------------
 // 송금 완료 체크 (부모가 토스/은행으로 직접 보낸 뒤 체크)
 // ---------------------------------------------------------------------------
-export function getPayoutBuckets(current?: AppState): PayoutBucket[] {
+export function getPayoutBuckets(current?: AppState, childId?: string): PayoutBucket[] {
   const s = current ?? state;
-  return buildPayoutBuckets(s.sessions, s.ledger, s.rules.payout_cycle);
+  const sessions = childId ? s.sessions.filter((x) => x.child_id === childId) : s.sessions;
+  return buildPayoutBuckets(sessions, s.ledger, s.rules.payout_cycle);
 }
 
 export function markPayoutSentAction(
@@ -1683,7 +1810,7 @@ export function markPayoutSentAction(
     bucket,
     ledger: state.ledger,
     familyId: state.family.id,
-    childId: child.id,
+    childId: bucket.sessions[0]?.child_id ?? child.id,
     cycle: state.rules.payout_cycle,
     method: params.method,
     transferRef: params.transferRef,

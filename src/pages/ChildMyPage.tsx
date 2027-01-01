@@ -1,9 +1,10 @@
 import { Link } from 'react-router-dom';
-import { useAppState } from '../data/mockStore';
+import { getActiveChildMember, useAppState } from '../data/mockStore';
 import { GongbuyongMascot } from '../components/GongbuyongMascot';
 import { APP_VERSION } from '../lib/version';
 
 const CHILD_MY_MENU = [
+  { to: '/family', label: '가족 관리', desc: '가족 구성 · 초대 · 삭제', icon: '👨‍👩‍👧‍👦' },
   { to: '/child/records', label: '내 기록', desc: '공부 기록 · 화면 인증', icon: '📒' },
   { to: '/child/wallet', label: '내 용돈', desc: '확정 · 확인 대기 · 송금 내역', icon: '💰' },
   { to: '/start', label: '역할 전환 · 로그인', desc: '부모님 · 학생 전환, 초대코드', icon: '🔁' },
@@ -12,7 +13,7 @@ const CHILD_MY_MENU = [
 /** /child/my — 마이 탭 (기존 기록·용돈 화면으로 이어지는 메뉴) */
 export function ChildMyPage() {
   const state = useAppState();
-  const child = state.members.find((m) => m.role === 'child');
+  const child = getActiveChildMember(state);
 
   return (
     <div className="space-y-5">

@@ -139,11 +139,11 @@ describe('v2.0.20 SplashScreen — 첫 화면 소리 켜기 버튼 제거, 건�
 
 describe('v2.0.20 버전 · 서비스워커', () => {
   it('APP_VERSION v2.0.20 · package 2.0.20 · sw.js 캐시 study-allowance-shell-v2.0.20', () => {
-    expect(APP_VERSION).toBe('v2.0.20');
-    expect(JSON.parse(read('package.json')).version).toBe('2.0.20');
-    expect(JSON.parse(read('package-lock.json')).version).toBe('2.0.20');
+    expect(APP_VERSION).toBe('v2.0.21');
+    expect(JSON.parse(read('package.json')).version).toBe('2.0.21');
+    expect(JSON.parse(read('package-lock.json')).version).toBe('2.0.21');
     const sw = read('public/sw.js');
-    expect(sw).toContain("study-allowance-shell-v2.0.20");
+    expect(sw).toContain("study-allowance-shell-v2.0.21");
     expect(sw).not.toContain('study-allowance-shell-v2.0.19');
     // 기존 동작 유지 — Range 우회 · navigate 네트워크 우선 · notificationclick → 첫 화면
     expect(sw).toContain("req.headers.has('range')");

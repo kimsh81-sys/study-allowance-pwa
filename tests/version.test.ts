@@ -5,18 +5,18 @@ import { APP_VERSION } from '../src/lib/version';
 
 describe('v2.0.20 버전 표기 · 서비스워커 캐시 · 아이콘/파비콘', () => {
   it('앱 버전은 v2.0.20 이고 서비스워커 캐시도 study-allowance-shell-v2.0.20 로 범프됐다', () => {
-    expect(APP_VERSION).toBe('v2.0.20');
+    expect(APP_VERSION).toBe('v2.0.21');
     const sw = readFileSync('public/sw.js', 'utf8');
-    expect(sw).toContain("study-allowance-shell-v2.0.20");
+    expect(sw).toContain("study-allowance-shell-v2.0.21");
     expect(sw).not.toContain('study-allowance-shell-v2.0.9');
     expect(sw).toContain("new URL('favicon.ico', BASE_URL)");
   });
 
   it('package.json · package-lock.json 버전도 2.0.20 다', () => {
     const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string };
-    expect(pkg.version).toBe('2.0.20');
+    expect(pkg.version).toBe('2.0.21');
     const lock = JSON.parse(readFileSync('package-lock.json', 'utf8')) as { version: string };
-    expect(lock.version).toBe('2.0.20');
+    expect(lock.version).toBe('2.0.21');
   });
 
   it('실제 favicon.ico 와 새 아이콘 파일이 존재하고, index.html 이 /favicon.ico 를 가리킨다', () => {
