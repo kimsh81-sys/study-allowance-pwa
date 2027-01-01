@@ -195,8 +195,8 @@ describe('v2.0.18 GitHub Pages 하위 경로(BASE_URL) · 컴포넌트 연동', 
 
   it('서비스워커는 v2.0.20 캐시를 쓰고 mp4 Range 요청은 가로채지 않으며 기존 캐시 전략은 그대로다', () => {
     const sw = read('public/sw.js');
-    expect(APP_VERSION).toBe('v2.0.22');
-    expect(sw).toContain('study-allowance-shell-v2.0.22');
+    expect(APP_VERSION).toBe('v2.0.23');
+    expect(sw).toContain('study-allowance-shell-v2.0.23');
     expect(sw).toContain("req.headers.has('range')");
     expect(sw).toContain("req.mode === 'navigate'");
     expect(sw).toContain('caches.open(CACHE).then((c) => c.put(req, copy))');

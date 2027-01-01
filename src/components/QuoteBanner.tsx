@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   advanceQuote,
   ensureQuotesLoaded,
+  formatQuoteAttribution,
   isQuoteLiked,
   toggleQuoteLike,
   useQuotePrefs,
@@ -21,10 +22,11 @@ interface QuoteBannerProps {
 }
 
 /**
- * v2.0.22 — 핫한 한 줄 글귀 배너.
- * 공부 시작 전 / 끝난 뒤 / 홈 카드(자녀), 승인·정산 화면(부모)에 작게 1줄로 보여 준다.
+ * v2.0.23 — 진짜 명언·책 발췌 한 줄 글귀 배너.
+ * 공부 시작 전 / 끝난 뒤 / 홈 카드(자녀), 승인·정산 화면(부모)에 작게 보여 준다.
  * · 진입·전환마다 다음 글로 로테이션 (public/quotes.json 을 런타임에 읽는다)
- * · ❤️ 좋아요 토글(aria-label="좋아요", 빨간 채운 하트 ↔ 빈 하트) · 로컬 저장
+ * · 문장 아래 '— 저자, 〈책 제목〉' 출처 표기 (source 없으면 저자만)
+ * · ❤️ 좋아요 토글(aria-label="좋아요", 빨간 채운 하트 ↔ 빈 하트) · 로컬 저장(author·source 스냅샷 포함)
  * · › 다음 글귀 버튼은 작고 조용하게
  */
 export function QuoteBanner({ audience, ownerId, rotateKey, testId, className = '' }: QuoteBannerProps) {
@@ -50,6 +52,7 @@ export function QuoteBanner({ audience, ownerId, rotateKey, testId, className = 
   if (!quote) return null;
 
   const liked = isQuoteLiked(prefs, quote.id, ownerId);
+  const attribution = formatQuoteAttribution(quote.author, quote.source);
 
   const handleLike = () => {
     toggleQuoteLike(quote, ownerId);
@@ -65,11 +68,20 @@ export function QuoteBanner({ audience, ownerId, rotateKey, testId, className = 
       data-testid={testId ?? `quote-banner-${audience}`}
       data-quote-id={quote.id}
       data-quote-theme={quote.theme}
+      data-quote-author={quote.author}
+      data-quote-source={quote.source ?? ''}
       className={`flex items-center gap-1 rounded-2xl border border-line bg-white/90 px-3.5 py-2 ${className}`}
     >
-      <p className="min-w-0 flex-1 text-[13px] font-semibold leading-snug text-ink" data-testid="quote-text">
-        {quote.text}
-      </p>
+      <div className="min-w-0 flex-1">
+        <p className="text-[13px] font-semibold leading-snug text-ink" data-testid="quote-text">
+          {quote.text}
+        </p>
+        {attribution && (
+          <p className="mt-0.5 truncate text-[11px] font-medium leading-snug text-muted" data-testid="quote-author">
+            {attribution}
+          </p>
+        )}
+      </div>
       <button
         type="button"
         aria-label="좋아요"

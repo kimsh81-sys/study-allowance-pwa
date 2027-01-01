@@ -1,9 +1,10 @@
-// 공부하면 용돈줌 v2.0.22 — 핫한 좋은 글귀 (계속 디벨롭하는 자산)
+// 공부하면 용돈줌 v2.0.23 — 진짜 명언·책 발췌 글귀 (계속 디벨롭하는 자산)
 //
 // 글귀 원본은 public/quotes.json 하나로 분리한다 — 컴포넌트에 하드코딩하지 않으므로
 // 빌드 없이 파일만 바꿔 배포하면 앱은 다음 실행에서 새 글귀를 읽는다 (서비스 워커가 오프라인 캐시에도 포함).
-// 파일 상단 quotesVersion 으로 판(버전)을 올리고, 항목마다 id·audience·theme·text·addedAt·active 를 둔다.
-// 좋아요(❤️)는 localStorage 에 quoteId·text 스냅샷·likedAt 을 함께 보관해, 나중에 quotes.json 에서
+// v2.0.23 부터 AI 작문 문구를 전면 걷어내고 실제 인물의 검증된 명언·책 발췌만 싣는다.
+// 항목마다 id·audience·theme·text·author(필수)·source(책/연설 출처, 선택)·addedAt·active 를 둔다.
+// 좋아요(❤️)는 localStorage 에 quoteId·text 스냅샷·author·source·likedAt 을 함께 보관해, 나중에 quotes.json 에서
 // 글이 비활성화(active:false)되거나 빠져도 '좋아요한 글귀' 목록에서 사라지지 않는다.
 import { useSyncExternalStore } from 'react';
 
@@ -17,6 +18,10 @@ export interface QuoteItem {
   audience: QuoteAudience;
   theme: QuoteTheme;
   text: string;
+  /** 실제 인물 이름 (v2.0.23 필수) */
+  author: string;
+  /** 책 제목 또는 연설·인터뷰 출처 (선택) */
+  source?: string;
   addedAt: string;
   active: boolean;
 }
@@ -53,11 +58,22 @@ export const QUOTE_PREFS_STORAGE_KEY = 'study-allowance-quotes-v1';
 export interface LikedQuote {
   quoteId: string;
   text: string;
+  /** v2.0.23 — 출처 스냅샷 (예전 좋아요에는 없을 수 있어 선택 필드) */
+  author?: string;
+  source?: string;
   audience: QuoteAudience;
   theme: string;
   /** 역할별·자녀별(childId) 분리 키 */
   ownerId: string;
   likedAt: string;
+}
+
+/** 표기용 출처 한 줄 — '— 제임스 클리어, 〈아주 작은 습관의 힘〉' (source 없으면 저자만) */
+export function formatQuoteAttribution(author?: string | null, source?: string | null): string {
+  const a = typeof author === 'string' ? author.trim() : '';
+  const s = typeof source === 'string' ? source.trim() : '';
+  if (!a) return '';
+  return s ? `— ${a}, 〈${s}〉` : `— ${a}`;
 }
 
 export interface QuotePrefs {
@@ -100,10 +116,13 @@ export function parseQuotesFile(raw: unknown): QuotesFile | null {
     if (!id || seen.has(id) || !text) continue;
     if (!isAudience(audience)) continue;
     if (!isQuoteThemeFor(audience, e.theme)) continue;
+    const author = typeof e.author === 'string' ? e.author.trim() : '';
+    if (!author) continue; // v2.0.23 — 출처 없는 글귀는 버린다
+    const source = typeof e.source === 'string' && e.source.trim() ? e.source.trim() : undefined;
     const addedAt = typeof e.addedAt === 'string' ? e.addedAt : '';
     const active = e.active !== false;
     seen.add(id);
-    quotes.push({ id, audience, theme: e.theme as QuoteTheme, text, addedAt, active });
+    quotes.push({ id, audience, theme: e.theme as QuoteTheme, text, author, ...(source ? { source } : {}), addedAt, active });
   }
   return {
     quotesVersion: version.trim(),
@@ -207,9 +226,13 @@ function sanitizePrefs(raw: unknown): QuotePrefs {
       const dedupe = `${ownerId}|${quoteId}`;
       if (seen.has(dedupe)) continue;
       seen.add(dedupe);
+      const author = typeof e.author === 'string' && e.author.trim() ? e.author.trim() : undefined;
+      const source = typeof e.source === 'string' && e.source.trim() ? e.source.trim() : undefined;
       base.liked.push({
         quoteId,
         text,
+        ...(author ? { author } : {}),
+        ...(source ? { source } : {}),
         audience,
         theme: typeof e.theme === 'string' ? e.theme : '',
         ownerId,
@@ -297,6 +320,9 @@ export interface QuoteLikeTarget {
   text: string;
   audience: QuoteAudience;
   theme: string;
+  /** v2.0.23 — 출처 스냅샷 */
+  author?: string;
+  source?: string;
 }
 
 /** 좋아요 토글 — 누르면 quoteId + text 스냅샷 + likedAt 저장, 다시 누르면 해제 */
@@ -311,9 +337,13 @@ export function toggleQuoteLike(target: QuoteLikeTarget, ownerId: string, nowIso
     return false;
   }
   const likedAt = nowIso ?? new Date().toISOString();
+  const author = typeof target.author === 'string' && target.author.trim() ? target.author.trim() : undefined;
+  const source = typeof target.source === 'string' && target.source.trim() ? target.source.trim() : undefined;
   const entry: LikedQuote = {
     quoteId: target.id,
     text: target.text,
+    ...(author ? { author } : {}),
+    ...(source ? { source } : {}),
     audience: target.audience,
     theme: target.theme,
     ownerId,

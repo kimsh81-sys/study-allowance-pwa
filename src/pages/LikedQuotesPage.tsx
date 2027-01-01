@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import { getActiveChildMember, useAppState } from '../data/mockStore';
-import { QUOTE_THEME_LABELS, listLikedQuotes, unlikeQuote, useQuotePrefs, type QuoteTheme } from '../lib/quotes';
+import { QUOTE_THEME_LABELS, formatQuoteAttribution, listLikedQuotes, unlikeQuote, useQuotePrefs, type QuoteTheme } from '../lib/quotes';
 import type { Role } from '../types/v18';
 
 export const LIKED_QUOTES_EMPTY_MESSAGE = '아직 찜한 글귀가 없어요. 마음에 드는 한 줄에 ❤️를 눌러 보세요';
@@ -8,7 +8,8 @@ export const LIKED_QUOTES_EMPTY_MESSAGE = '아직 찜한 글귀가 없어요. �
 /**
  * 마이 → ❤️ 좋아요한 글귀 모아보기 (자녀 /child/quotes · 부모 /parent/quotes)
  * 글귀 옆 ❤️ 로 누른 한 줄들을 최근 순 카드로 보여 주고, 카드의 하트를 다시 누르면 해제된다.
- * 텍스트 스냅샷을 함께 저장하므로 quotes.json 에서 그 글이 빠지거나 비활성화돼도 목록에 그대로 남는다.
+ * 텍스트·저자·출처 스냅샷을 함께 저장하므로 quotes.json 에서 그 글이 빠지거나 비활성화돼도 목록에 그대로 남는다.
+ * v2.0.23 — 카드마다 '— 저자, 〈책 제목〉' 출처 표시 (예전 좋아요에 저자가 없으면 주제 라벨로 대체).
  */
 export function LikedQuotesPage({ role }: { role: Role }) {
   const state = useAppState();
@@ -41,7 +42,9 @@ export function LikedQuotesPage({ role }: { role: Role }) {
         </section>
       ) : (
         <ul className="space-y-3">
-          {liked.map((item) => (
+          {liked.map((item) => {
+            const attribution = formatQuoteAttribution(item.author, item.source);
+            return (
             <li
               key={item.quoteId}
               className="card flex items-start gap-3 px-4 py-4"
@@ -52,10 +55,16 @@ export function LikedQuotesPage({ role }: { role: Role }) {
                 <p className="text-[16px] font-bold leading-snug text-ink" data-testid="liked-quote-text">
                   {item.text}
                 </p>
-                {item.theme && QUOTE_THEME_LABELS[item.theme as QuoteTheme] && (
-                  <p className="mt-1.5 text-[12px] font-semibold text-muted">
-                    {QUOTE_THEME_LABELS[item.theme as QuoteTheme]}
+                {attribution ? (
+                  <p className="mt-1.5 text-[12px] font-semibold text-muted" data-testid="liked-quote-author">
+                    {attribution}
                   </p>
+                ) : (
+                  item.theme && QUOTE_THEME_LABELS[item.theme as QuoteTheme] && (
+                    <p className="mt-1.5 text-[12px] font-semibold text-muted">
+                      {QUOTE_THEME_LABELS[item.theme as QuoteTheme]}
+                    </p>
+                  )
                 )}
               </div>
               <button
@@ -77,7 +86,8 @@ export function LikedQuotesPage({ role }: { role: Role }) {
                 </svg>
               </button>
             </li>
-          ))}
+            );
+          })}
         </ul>
       )}
     </div>

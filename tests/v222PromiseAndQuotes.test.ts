@@ -550,17 +550,17 @@ describe('v2.0.22 기타 사진 — 캔버스 재인코딩(EXIF 제거) · 리�
 // ---------------------------------------------------------------------------
 // D. 핫한 글귀 — public/quotes.json 콘텐츠 계약
 // ---------------------------------------------------------------------------
-describe('v2.0.22 핫한 글귀 — public/quotes.json', () => {
+describe('v2.0.23 진짜 명언 글귀 — public/quotes.json', () => {
   const file = JSON.parse(read('public/quotes.json')) as {
     quotesVersion: string;
     updatedAt?: string;
-    quotes: Array<{ id: string; audience: string; theme: string; text: string; addedAt: string; active: boolean }>;
+    quotes: Array<{ id: string; audience: string; theme: string; text: string; author: string; source?: string; addedAt: string; active: boolean }>;
   };
   const child = file.quotes.filter((q) => q.audience === 'child');
   const parent = file.quotes.filter((q) => q.audience === 'parent');
 
-  it('quotesVersion 이 있고 모든 항목에 id·audience·theme·text·addedAt·active 메타 필드가 있다', () => {
-    expect(file.quotesVersion).toBe('2027-01-01-v1');
+  it('quotesVersion 이 있고 모든 항목에 id·audience·theme·text·author·source·addedAt·active 메타 필드가 있다', () => {
+    expect(file.quotesVersion).toBe('2027-01-01-v2-real-quotes');
     expect(existsSync('public/quotes.json')).toBe(true);
     for (const q of file.quotes) {
       expect(typeof q.id).toBe('string');
@@ -568,17 +568,21 @@ describe('v2.0.22 핫한 글귀 — public/quotes.json', () => {
       expect(['child', 'parent']).toContain(q.audience);
       expect(typeof q.theme).toBe('string');
       expect(typeof q.text).toBe('string');
+      expect(typeof q.author).toBe('string');
+      expect(q.author.trim().length).toBeGreaterThan(0);
+      expect(typeof q.source).toBe('string');
+      expect((q.source ?? '').trim().length).toBeGreaterThan(0);
       expect(typeof q.addedAt).toBe('string');
       expect(q.active).toBe(true);
       expect(q.addedAt).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     }
   });
 
-  it('아이용 20~30개 · 부모용 20~30개', () => {
-    expect(child.length).toBeGreaterThanOrEqual(20);
+  it('아이용 25~30개 · 부모용 20~25개', () => {
+    expect(child.length).toBeGreaterThanOrEqual(25);
     expect(child.length).toBeLessThanOrEqual(30);
     expect(parent.length).toBeGreaterThanOrEqual(20);
-    expect(parent.length).toBeLessThanOrEqual(30);
+    expect(parent.length).toBeLessThanOrEqual(25);
   });
 
   it('id·문장 중복이 없고, 테마는 아이용(study·ambition·future·confidence) / 부모용(trust·love·parenting)만 쓴다', () => {
@@ -593,48 +597,64 @@ describe('v2.0.22 핫한 글귀 — public/quotes.json', () => {
     expect(new Set(parent.map((q) => q.theme))).toEqual(new Set(PARENT_QUOTE_THEMES));
   });
 
-  it('각 글귀는 짧은 한 줄(15~38자)', () => {
+  it('각 글귀는 짧은 한 줄~짧은 문단(10~90자)', () => {
     for (const q of file.quotes) {
-      expect(q.text.length, q.text).toBeGreaterThanOrEqual(15);
-      expect(q.text.length, q.text).toBeLessThanOrEqual(38);
+      expect(q.text.length, q.text).toBeGreaterThanOrEqual(10);
+      expect(q.text.length, q.text).toBeLessThanOrEqual(90);
     }
   });
 
-  it('케케묵은 훈화·명언집 문구가 없다', () => {
+  it('AI 작문 티 나는 문구·앱 기능 언급·케케묵은 훈화가 0건이다', () => {
     const banned = [
+      '용돈',
+      '타이머',
+      '승인',
+      '플렉스',
+      '캐릭터',
+      '레벨업',
+      '레벨',
+      '자양분',
+      '버프',
+      '힙한',
+      '통장',
+      '집 공기',
+      '완벽 말고 완료',
       '노력은 배신하지 않는다',
       '천리길도 한 걸음부터',
       '믿고 기다려 주세요',
-      '천 리 길도',
-      '노력은 배신',
-      '꿈을 이루',
-      '반드시 이룬다',
       '명언',
     ];
     for (const q of file.quotes) {
       for (const phrase of banned) {
         expect(q.text, `${q.id}: ${q.text}`).not.toContain(phrase);
       }
+      // '공부' 자체는 주제어로 허용하되 앱 기능(앱 화면 속 타이머·용돈·승인 버튼) 언급은 없다
+      expect(q.text, `${q.id}: ${q.text}`).not.toMatch(/공부하면\s*용돈줌|앱|버튼/);
     }
   });
 
-  it('parseQuotesFile 이 실제 파일을 그대로 읽고, 잘못된 항목은 걸러 낸다', () => {
+  it('parseQuotesFile 이 실제 파일을 그대로 읽고(author·source 포함), author 없는 항목은 걸러 낸다', () => {
     const parsed = parseQuotesFile(file);
     expect(parsed).not.toBeNull();
-    expect(parsed!.quotesVersion).toBe('2027-01-01-v1');
+    expect(parsed!.quotesVersion).toBe('2027-01-01-v2-real-quotes');
     expect(parsed!.quotes).toHaveLength(file.quotes.length);
+    expect(parsed!.quotes[0].author).toBe('제임스 클리어');
+    expect(parsed!.quotes[0].source).toBe('아주 작은 습관의 힘');
     const mixed = parseQuotesFile({
       quotesVersion: 'x-v1',
       quotes: [
-        { id: 'ok', audience: 'child', theme: 'study', text: '좋은 한 줄', addedAt: '2027-01-01', active: true },
-        { id: 'bad-audience', audience: 'teacher', theme: 'study', text: 'nope', addedAt: '2027-01-01', active: true },
-        { id: 'bad-theme', audience: 'child', theme: 'love', text: 'nope', addedAt: '2027-01-01', active: true },
-        { id: 'ok', audience: 'child', theme: 'study', text: '중복 id', addedAt: '2027-01-01', active: true },
-        { id: 'inactive', audience: 'parent', theme: 'trust', text: '쉬는 글', addedAt: '2027-01-01', active: false },
+        { id: 'ok', audience: 'child', theme: 'study', text: '좋은 한 줄', author: '제임스 클리어', source: '아주 작은 습관의 힘', addedAt: '2027-01-01', active: true },
+        { id: 'ok-author-only', audience: 'child', theme: 'study', text: '저자만 있는 글', author: '공자', addedAt: '2027-01-01', active: true },
+        { id: 'no-author', audience: 'child', theme: 'study', text: '저자 없는 글', addedAt: '2027-01-01', active: true },
+        { id: 'bad-audience', audience: 'teacher', theme: 'study', text: 'nope', author: 'x', addedAt: '2027-01-01', active: true },
+        { id: 'bad-theme', audience: 'child', theme: 'love', text: 'nope', author: 'x', addedAt: '2027-01-01', active: true },
+        { id: 'ok', audience: 'child', theme: 'study', text: '중복 id', author: 'x', addedAt: '2027-01-01', active: true },
+        { id: 'inactive', audience: 'parent', theme: 'trust', text: '쉬는 글', author: 'x', addedAt: '2027-01-01', active: false },
       ],
     })!;
-    expect(mixed.quotes.map((q) => q.id)).toEqual(['ok', 'inactive']);
-    expect(mixed.quotes[1].active).toBe(false);
+    expect(mixed.quotes.map((q) => q.id)).toEqual(['ok', 'ok-author-only', 'inactive']);
+    expect(mixed.quotes[1].source).toBeUndefined();
+    expect(mixed.quotes[2].active).toBe(false);
     expect(parseQuotesFile({ quotes: [] })).toBeNull();
     expect(parseQuotesFile(null)).toBeNull();
   });
@@ -653,12 +673,12 @@ describe('v2.0.22 핫한 글귀 — public/quotes.json', () => {
 // E. quotes 라이브러리 — 로테이션 · 좋아요(스냅샷 보존) · 역할/자녀 분리
 // ---------------------------------------------------------------------------
 const SAMPLE_QUOTES: QuoteItem[] = [
-  { id: 'c1', audience: 'child', theme: 'study', text: '첫 번째 아이 글귀입니다', addedAt: '2027-01-01', active: true },
-  { id: 'c2', audience: 'child', theme: 'ambition', text: '두 번째 아이 글귀입니다', addedAt: '2027-01-01', active: true },
-  { id: 'c3', audience: 'child', theme: 'future', text: '세 번째 아이 글귀입니다', addedAt: '2027-01-01', active: true },
-  { id: 'c4', audience: 'child', theme: 'confidence', text: '꺼진 글귀는 건너뜁니다요', addedAt: '2027-01-01', active: false },
-  { id: 'p1', audience: 'parent', theme: 'trust', text: '첫 번째 부모 글귀입니다', addedAt: '2027-01-01', active: true },
-  { id: 'p2', audience: 'parent', theme: 'love', text: '두 번째 부모 글귀입니다', addedAt: '2027-01-01', active: true },
+  { id: 'c1', audience: 'child', theme: 'study', text: '첫 번째 아이 글귀입니다', author: '저자 가', source: '첫 번째 책', addedAt: '2027-01-01', active: true },
+  { id: 'c2', audience: 'child', theme: 'ambition', text: '두 번째 아이 글귀입니다', author: '저자 나', source: '두 번째 책', addedAt: '2027-01-01', active: true },
+  { id: 'c3', audience: 'child', theme: 'future', text: '세 번째 아이 글귀입니다', author: '저자 다', addedAt: '2027-01-01', active: true },
+  { id: 'c4', audience: 'child', theme: 'confidence', text: '꺼진 글귀는 건너뜁니다요', author: '저자 라', addedAt: '2027-01-01', active: false },
+  { id: 'p1', audience: 'parent', theme: 'trust', text: '첫 번째 부모 글귀입니다', author: '저자 마', source: '부모 책', addedAt: '2027-01-01', active: true },
+  { id: 'p2', audience: 'parent', theme: 'love', text: '두 번째 부모 글귀입니다', author: '저자 바', addedAt: '2027-01-01', active: true },
 ];
 
 describe('v2.0.22 글귀 로테이션(localStorage 커서)', () => {
@@ -693,7 +713,7 @@ describe('v2.0.22 글귀 로테이션(localStorage 커서)', () => {
     expect(calledUrl).toBe(lib.QUOTES_URL);
     expect(state.loaded).toBe(true);
     expect(state.failed).toBe(false);
-    expect(state.quotesVersion).toBe('2027-01-01-v1');
+    expect(state.quotesVersion).toBe('2027-01-01-v2-real-quotes');
     const first = lib.advanceQuote('child', state.quotes);
     expect(first).not.toBeNull();
     expect(realFile.quotes.some((q: QuoteItem) => q.id === first!.id)).toBe(true);
@@ -709,11 +729,13 @@ describe('v2.0.22 좋아요(❤️) — quoteId + text 스냅샷 + likedAt, 역�
     let prefs = lib.getQuotePrefs();
     expect(lib.isQuoteLiked(prefs, 'c1', 'mem_child')).toBe(true);
     const saved = JSON.parse(storage.data[QUOTE_PREFS_STORAGE_KEY]) as {
-      liked: Array<{ quoteId: string; text: string; likedAt: string; audience: string; ownerId: string }>;
+      liked: Array<{ quoteId: string; text: string; author?: string; source?: string; likedAt: string; audience: string; ownerId: string }>;
     };
     expect(saved.liked).toHaveLength(1);
     expect(saved.liked[0].quoteId).toBe('c1');
     expect(saved.liked[0].text).toBe(target.text);
+    expect(saved.liked[0].author).toBe('저자 가');
+    expect(saved.liked[0].source).toBe('첫 번째 책');
     expect(saved.liked[0].likedAt).toBe('2027-01-01T10:00:00.000Z');
     expect(saved.liked[0].ownerId).toBe('mem_child');
     expect(saved.liked[0].audience).toBe('child');
@@ -849,6 +871,8 @@ describe('v2.0.22 화면 계약', () => {
     expect(banner).toContain('advanceQuote');
     // 컴포넌트에 글귀 문장을 직접 적지 않는다 — 런타임에 quotes.json 을 읽는다
     expect(banner).toContain('ensureQuotesLoaded');
+    expect(banner).toContain('formatQuoteAttribution');
+    expect(banner).toContain('data-testid="quote-author"');
     expect(banner).not.toContain('완벽 말고 완료');
   });
 
@@ -866,14 +890,16 @@ describe('v2.0.22 화면 계약', () => {
     expect(page).toContain('aria-label="좋아요 해제"');
     expect(page).toContain('unlikeQuote');
     expect(page).toContain('listLikedQuotes');
+    expect(page).toContain('formatQuoteAttribution');
+    expect(page).toContain('data-testid="liked-quote-author"');
     // 마이 탭 활성 표시
     expect(read('src/lib/onboarding.ts')).toContain("path === '/child/quotes'");
     expect(read('src/lib/onboarding.ts')).toContain("path === '/parent/quotes'");
   });
 
-  it('서비스 워커 프리캐시에 quotes.json 이 포함되고 캐시는 v2.0.22', () => {
+  it('서비스 워커 프리캐시에 quotes.json 이 포함되고 캐시는 v2.0.23', () => {
     const sw = read('public/sw.js');
-    expect(sw).toContain("study-allowance-shell-v2.0.22");
+    expect(sw).toContain("study-allowance-shell-v2.0.23");
     expect(sw).toContain("new URL('quotes.json', BASE_URL)");
   });
 });
