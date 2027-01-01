@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   pauseTimer,
@@ -24,6 +24,7 @@ import {
   type SubjectKey,
 } from '../lib/insights';
 import { formatStudyRewardRule } from '../lib/studyFocus';
+import { resolveStudyHomeLayout } from '../lib/studyHome';
 import { requestDeviceSensorPermissions } from '../lib/useDevicePosture';
 import type { TimerMode } from '../types/v18';
 
@@ -36,13 +37,15 @@ function readSubject(): SubjectKey {
 }
 
 /**
- * /child/study — 공부용 (`공부하면 용돈줌`) v2.0.11
+ * /child/study — 공부용 (`공부하면 용돈줌`) v2.0.17
  *
- * 첫 화면(스크롤 0, 390×844) 위에서 아래로:
- *   ① 용돈 누계 카드 — 오늘 쌓인 용돈 큰 금액 + 규칙 기반 보상 한 줄 + 확인 대기
- *   ② 옵시디언 타이머 카드 — 헤더(`공부 타이머` + `대기 중`) 아래 과목 칩(수학/영어/국어/자율),
- *      00:00:00 정지 대기 + 큼직한 `공부 시작` 버튼 (v2.0.11: 따로 떠 있던 과목 칩을 카드 안으로 이동)
+ * 첫 화면(스크롤 0, 390×844 · 360×640) 배치:
+ *   · 방금 끝난 공부(lastEnded) 카드는 ended_at 이 2시간 이내일 때만 맨 위에 보여 준다.
+ *   · 초기 사용자(공부 기록 0건·최근 2시간 이내 완료 세션 없음)에게는 옵시디언 타이머 카드
+ *     (과목 칩 + 00:00:00 + `공부 시작`)가 맨 위에 온다 — 그 아래에 용돈 누계 카드.
+ *   · 최근 완료 세션이 있으면 방금 끝난 공부 → 용돈 누계 → 타이머 카드 순서.
  * 그 아래(스크롤 아래)로 이번 주 막대 · 촬영 안내 · 타이머 설정 · 내 용돈을 내린다.
+ * 공룡 마스코트는 공부하는 모습(mascot-study.png — 안경·펼친 책·노란 연필)이다.
  *
  * `공부 시작` 을 누르면 StudySessionView 로 전환되어 자동으로 전면 셀프캠이 켜지고(후면 전환 가능),
  * 카메라가 집중을 확인하는 동안만 타이머가 흐른다 (미공부·자리 비움·딴짓 → 자동 일시정지).
@@ -106,17 +109,19 @@ export function ChildStudyPage() {
     ? state.sessions.find((s) => s.id === state.lastEndedSessionId) ?? null
     : null;
 
-  return (
-    <div className="space-y-2.5">
-      {/* 세션 종료 직후 — 방금 끝난 공부 (v2.0.10: 공부용 첫 화면의 운동 유도 배너는 제거) */}
-      {lastEnded && (
-        <section className="space-y-3">
-          <h2 className="section-title">방금 끝난 공부</h2>
-          <SessionCard session={lastEnded} highlight allowDeleteProof />
-        </section>
-      )}
+  // v2.0.17 — `방금 끝난 공부` 카드는 ended_at 이 2시간 이내일 때만 맨 위에 보여 준다.
+  // 그 외(초기 사용자·2시간 지난 기록)에는 카드를 숨기고 어두운 타이머 카드를 맨 위로 올린다.
+  const homeLayout = resolveStudyHomeLayout({ lastEnded, sessions: state.sessions }, now.getTime());
 
-      {/* ① 용돈 누계 카드 — 컴팩트 (360×640 첫 화면에 공부 시작까지 한눈에) */}
+  const lastEndedSection = lastEnded && homeLayout.showLastEnded && (
+    <section className="space-y-3" data-testid="last-ended-section">
+      <h2 className="section-title">방금 끝난 공부</h2>
+      <SessionCard session={lastEnded} highlight allowDeleteProof />
+    </section>
+  );
+
+  /* ① 용돈 누계 카드 — 컴팩트 (첫 화면에 공부 시작까지 한눈에) */
+  const earnedSection = (
       <section
         className="card px-4 py-2.5"
         data-testid="study-earned-card"
@@ -150,7 +155,7 @@ export function ChildStudyPage() {
           <div className="relative shrink-0">
             <span aria-hidden="true" className="absolute inset-2 rounded-full bg-mint-soft/70 blur-xl" />
             <GongbuyongMascot
-              variant="avatar"
+              variant="study"
               className="relative -mr-1 h-[60px] w-[60px]"
               testId="study-dino"
               labelled
@@ -158,9 +163,12 @@ export function ChildStudyPage() {
           </div>
         </div>
       </section>
+  );
 
-      {/* ② 옵시디언 타이머 카드 — 상단 헤더 바로 아래 과목 칩 + 00:00:00 정지 대기 + 공부 시작
-          v2.0.11: 따로 떠 있던 과목 칩을 카드 안으로 넣어 첫 화면을 더 단단하게 묶는다 */}
+  /* ② 옵시디언 타이머 카드 — 과목 칩 + 00:00:00 정지 대기 + 공부 시작
+      v2.0.11: 따로 떠 있던 과목 칩을 카드 안으로 넣어 첫 화면을 더 단단하게 묶는다
+      v2.0.17: 초기 사용자·최근 2시간 이내 완료 세션이 없으면 이 카드가 화면 맨 위에 온다 */
+  const timerSection = (
       <section
         className="rounded-[22px] border border-[#1B2823] bg-[#0D1110] px-4 py-3 text-[#F2F5F3] shadow-card"
         data-testid="study-timer-card"
@@ -218,6 +226,15 @@ export function ChildStudyPage() {
           공부 시작
         </button>
       </section>
+  );
+
+  return (
+    <div className="space-y-2.5">
+      {homeLayout.order.map((block) => (
+        <Fragment key={block}>
+          {block === 'lastEnded' ? lastEndedSection : block === 'earned' ? earnedSection : timerSection}
+        </Fragment>
+      ))}
 
       {/* ↓ 스크롤 아래 — 이번 주 막대 (v2.0.12: 다크모드 고대비 차트 토큰 적용) */}
       <section className="card card-pad" data-testid="study-week-card">

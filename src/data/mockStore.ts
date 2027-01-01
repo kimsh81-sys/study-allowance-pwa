@@ -53,6 +53,12 @@ export const CAPS_UNLIMITED_MIGRATION_FLAG_KEY = 'study-allowance-v2-caps-unlimi
 export const LEGACY_DEFAULT_WEEKLY_CAP = 15000;
 export const LEGACY_DEFAULT_MONTHLY_CAP = 50000;
 
+// v2.0.17 — 저화질 스냅샷 기본값 OFF (2027-01-01 사용자 결정: 파일럿·외부 공개부터 옵트인).
+// 부모가 규칙 화면에서 직접 켜면 ruleHistory 에 optional_snapshot_enabled 변경 기록이 남는다.
+// 기존 기기에 시드 기본값(true)만 남아 있던 경우에 한해 1회 false 로 정리한다.
+export const SNAPSHOT_DEFAULT_OFF_MIGRATION_FLAG_KEY = 'study-allowance-v2-snapshot-default-off-migrated-v1';
+export const DEFAULT_OPTIONAL_SNAPSHOT_ENABLED = false;
+
 // v2.0.16 — 앱/탭이 닫혀·백그라운드에 있던 시간이 공부 시간으로 합산되던 버그 방지
 /** tickTimer·getSegmentElapsedMs 가 한 번에 더할 수 있는 최대 delta (10초) */
 export const MAX_TICK_DELTA_MS = 10_000;
@@ -85,6 +91,28 @@ export function migrateLegacyCaps<T extends CapRulesLike>(rules: T): T {
   const monthly = rules.monthly_cap === LEGACY_DEFAULT_MONTHLY_CAP ? 0 : rules.monthly_cap;
   if (weekly === rules.weekly_cap && monthly === rules.monthly_cap) return rules;
   return { ...rules, weekly_cap: weekly, monthly_cap: monthly };
+}
+
+export interface SnapshotRuleMigratable {
+  rules: { optional_snapshot_enabled: boolean };
+  ruleHistory: Array<{ field: string }>;
+}
+
+/**
+ * v2.0.17 — 옛 시드 기본값(스냅샷 ON)만 남아 있는 기기를 1회 OFF 로 정리한다.
+ * · 부모가 규칙 화면에서 직접 켰다면 updateRules 가 ruleHistory 에
+ *   field === 'optional_snapshot_enabled' 기록을 남기므로 건드리지 않는다(명시적 선택 보존).
+ * · 이미 OFF 거나 변경 기록이 있으면 같은 객체를 그대로 돌려준다(변경 없음).
+ */
+export function migrateSnapshotDefaultToOff<T extends SnapshotRuleMigratable>(parsed: T): T {
+  if (!parsed.rules.optional_snapshot_enabled) return parsed;
+  const explicitChoice = Array.isArray(parsed.ruleHistory)
+    && parsed.ruleHistory.some((rc) => rc && rc.field === 'optional_snapshot_enabled');
+  if (explicitChoice) return parsed;
+  return {
+    ...parsed,
+    rules: { ...parsed.rules, optional_snapshot_enabled: DEFAULT_OPTIONAL_SNAPSHOT_ENABLED },
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -281,7 +309,7 @@ function makeSeedProof(params: {
   };
 }
 
-function createInitialState(now: Date = new Date()): AppState {
+export function createInitialState(now: Date = new Date()): AppState {
   const familyId = 'fam_demo';
   const parentId = 'mem_parent';
   const childId = 'mem_child';
@@ -318,8 +346,8 @@ function createInitialState(now: Date = new Date()): AppState {
     monthly_cap: 0,
     payout_cycle: 'weekly',
     lecture_mode_enabled: true,
-    // 저화질 스냅샷(순공 60분당 랜덤 최대 3장, 7일 후 자동 삭제) — 기본 ON
-    optional_snapshot_enabled: true,
+    // 저화질 스냅샷(순공 60분당 랜덤 최대 3장, 7일 후 자동 삭제) — v2.0.17부터 기본 OFF(옵트인)
+    optional_snapshot_enabled: DEFAULT_OPTIONAL_SNAPSHOT_ENABLED,
     proof_required: true,
     proof_retention_days: 7,
     snapshot_retention_days: 7,
@@ -747,6 +775,15 @@ function loadInitialState(): AppState {
               localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
             }
             localStorage.setItem(CAPS_UNLIMITED_MIGRATION_FLAG_KEY, '1');
+          }
+          // v2.0.17 — 스냅샷 기본 OFF 1회성 마이그레이션(부모가 직접 켠 기록이 있으면 보존)
+          if (localStorage.getItem(SNAPSHOT_DEFAULT_OFF_MIGRATION_FLAG_KEY) !== '1') {
+            const migratedSnapshot = migrateSnapshotDefaultToOff(parsed);
+            if (migratedSnapshot !== parsed) {
+              parsed = migratedSnapshot;
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+            }
+            localStorage.setItem(SNAPSHOT_DEFAULT_OFF_MIGRATION_FLAG_KEY, '1');
           }
           // v2.0.16 — 저장된 timer 가 running 인 채 5초 이상 지났으면(앱/탭이 닫혀 있었음)
           // 닫혀 있던 시간은 0ms 로 처리하고 일시정지 상태로 복구한다.

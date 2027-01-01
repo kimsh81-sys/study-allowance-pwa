@@ -233,7 +233,7 @@ export function ParentReviewPage() {
           <div className="flex shrink-0 items-center gap-2 pt-0.5">
             <span className="text-[14px] font-semibold text-muted">{weekLabel}</span>
             <span className="flex items-center gap-1.5">
-              <DinoSilhouette className="h-6 w-6 text-[#0B6B50] dark:text-[#34D399]" />
+              <DinoSilhouette className="h-6 w-6 text-mint" />
               <span className="text-[14px] font-extrabold tracking-[-0.02em] text-ink">공부용</span>
             </span>
           </div>
@@ -267,7 +267,7 @@ export function ParentReviewPage() {
               {settlement.totalSeconds > 0 ? formatDuration(settlement.totalSeconds) : '0분'}
             </span>
           </span>
-          <span aria-hidden="true" className="text-slate-300 dark:text-[#8C9892]">
+          <span aria-hidden="true" className="text-slate-300 dark:text-slate-500">
             ·
           </span>
           <span>
@@ -275,7 +275,7 @@ export function ParentReviewPage() {
           </span>
           {settlement.pendingCount > 0 && (
             <>
-              <span aria-hidden="true" className="text-slate-300 dark:text-[#8C9892]">
+              <span aria-hidden="true" className="text-slate-300 dark:text-slate-500">
                 ·
               </span>
               <span className="inline-flex items-center gap-1.5 text-warn-dark" data-testid="settlement-pending">

@@ -321,7 +321,7 @@ export function WelcomeFlowPage() {
                   <span className="mt-3 text-[19px] font-extrabold tracking-[-0.02em] text-ink">{opt.title}</span>
                   <span className="mt-1 text-[14px] font-medium text-muted">{opt.desc}</span>
                   {selected && (
-                    <span className="absolute right-5 top-5 flex h-7 w-7 items-center justify-center rounded-full bg-mint text-white dark:text-[#0D1110]">
+                    <span className="absolute right-5 top-5 flex h-7 w-7 items-center justify-center rounded-full bg-mint text-on-bright">
                       <CheckIcon className="h-4 w-4" />
                     </span>
                   )}
@@ -413,7 +413,7 @@ export function WelcomeFlowPage() {
               aria-label={`${i + 1}번째 카드`}
               onClick={() => setCardIndex(i)}
               className={`h-2 rounded-full transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50 ${
-                i === cardIndex ? 'w-6 bg-mint' : 'w-2 bg-slate-200 dark:bg-[#475569]'
+                i === cardIndex ? 'w-6 bg-mint' : 'w-2 bg-slate-300'
               }`}
               data-testid={`onboarding-dot-${i}`}
             />

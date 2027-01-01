@@ -41,7 +41,7 @@ export function ParentMyPage() {
                   <span className="block text-[16px] font-bold text-ink">{item.label}</span>
                   <span className="mt-0.5 block text-[13px] font-medium text-muted">{item.desc}</span>
                 </span>
-                <span aria-hidden="true" className="text-[20px] text-slate-400">
+                <span aria-hidden="true" className="text-[20px] text-muted">
                   ›
                 </span>
               </Link>

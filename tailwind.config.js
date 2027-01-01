@@ -7,6 +7,8 @@ const c = (name) => `rgb(var(--c-${name}) / <alpha-value>)`;
 
 /** @type {import('tailwindcss').Config} */
 export default {
+  // 다크 테마는 prefers-color-scheme: dark 미디어 쿼리로 전환한다 (index.css 의 :root 토큰 + dark: 유틸)
+  darkMode: 'media',
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {

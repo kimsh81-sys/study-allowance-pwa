@@ -58,6 +58,12 @@
   --c-ghost-hover: 239 236 230;
   --c-soft: 239 236 230;
   --c-soft-hover: 233 229 222;
+  /* v2.0.17 — 입력칸 표면 · 밝은 강조 배경 위 글씨 · 사진 프레임 토큰 */
+  --c-input: 255 255 255; /* input.input 표면 (라이트 #FFFFFF / 다크 #111714) */
+  --c-on-bright: 255 255 255; /* bg-mint·bg-warn·bg-okay 같은 밝은 강조 배경 위 글씨 */
+  --photo-ring: rgba(17, 24, 21, 0.05);
+  --photo-label-bg: rgba(2, 6, 23, 0.7);
+  --photo-label-text: 255 255 255;
 
   /* v2.0.12 — 그래프·차트·게이지·도표 고대비 토큰 (라이트 기준값, 다크는 아래 @media에서 교체) */
   --chart-today: #0b6b50;
@@ -204,6 +210,20 @@
   .meter-fill-alt {
     background-color: var(--meter-fill-alt);
   }
+
+  /* v2.0.17 — 밝은 강조 배경 위 글씨는 다크에서 어두운 잉크로 뒤집는다 (기존 dark:text-[#0D1110] 대체) */
+  .text-on-bright {
+    color: rgb(var(--c-on-bright));
+  }
+  /* v2.0.13 추천 자세 사진 프레임 — 라이트/다크 모두 토큰으로 (하드코딩 dark: 배경·ring 제거) */
+  .posture-photo {
+    background-color: rgb(var(--c-slate-100));
+    box-shadow: inset 0 0 0 1px var(--photo-ring);
+  }
+  .posture-label {
+    background-color: var(--photo-label-bg);
+    color: rgb(var(--photo-label-text));
+  }
 }
 
 @layer utilities {
@@ -266,6 +286,9 @@
     --c-ghost-hover: 38 51 46; /* #26332E */
     --c-soft: 30 40 36; /* #1E2824 */
     --c-soft-hover: 38 51 46; /* #26332E */
+    --c-input: 17 23 20; /* #111714 */
+    --c-on-bright: 13 17 16; /* #0D1110 — 밝은 민트·앰버 배지 위 어두운 잉크 */
+    --photo-ring: rgba(255, 255, 255, 0.1);
 
     /* v2.0.12 — 그래프·차트·게이지·도표 고대비 (옵시디언 위에서 또렷하게)
        활성 막대 #34D399 · 지난 막대 슬레이트 #64748B · 0분 기준선 rgba(255,255,255,0.18) · 비활성 요일 #C5CEC9 */
@@ -367,7 +390,7 @@
     color: #0d1110;
   }
   .input {
-    background-color: #111714;
+    background-color: rgb(var(--c-input));
     border-color: #2a3531;
     color: #f2f5f3;
   }
@@ -421,11 +444,47 @@
    일반 브라우저(라이트·다크 모두)에서는 같은 색을 그라디언트로 칠한 것뿐이라 화면이 달라지지 않는다.
    ※ 진한 강조 버튼(btn-primary/btn-blue/btn-amber, bg-okay/info/warn)은 강제 다크에서도 고유 색이 살아남으므로 그대로 둔다. */
 button.card,
-button.bg-white {
+button.bg-white,
+.card,
+.bg-white:not(.switch-knob):not(.provider-mark) {
   background-image: linear-gradient(rgb(var(--c-card)), rgb(var(--c-card)));
 }
 button.bg-white[class~='hover:bg-slate-50']:hover {
   background-image: linear-gradient(rgb(var(--c-slate-50)), rgb(var(--c-slate-50)));
+}
+/* v2.0.17 — 버튼뿐 아니라 div·span·input 표면 전체로 확장.
+   v2.0.14~16에서 새로 들어온 div.bg-white(시간당 용돈 입력 상자)·틴트 안내 박스(bg-mint-pale·bg-slate-50)·
+   input.input·accent 체크박스가 삼성 인터넷 강제 다크에서 버튼 회색 밴드/탁한 색으로 뜨던 문제를 막는다.
+   일반 브라우저에서는 같은 색을 그라디언트로 칠한 것뿐이라 화면이 달라지지 않는다. */
+.bg-slate-50 {
+  background-image: linear-gradient(rgb(var(--c-slate-50)), rgb(var(--c-slate-50)));
+}
+.bg-slate-100 {
+  background-image: linear-gradient(rgb(var(--c-slate-100)), rgb(var(--c-slate-100)));
+}
+.bg-mint-pale {
+  background-image: linear-gradient(rgb(var(--c-mint-pale)), rgb(var(--c-mint-pale)));
+}
+.bg-mint-soft {
+  background-image: linear-gradient(rgb(var(--c-mint-soft)), rgb(var(--c-mint-soft)));
+}
+.bg-okay-soft {
+  background-image: linear-gradient(rgb(var(--c-okay-soft)), rgb(var(--c-okay-soft)));
+}
+.bg-info-soft {
+  background-image: linear-gradient(rgb(var(--c-info-soft)), rgb(var(--c-info-soft)));
+}
+.bg-warn-soft {
+  background-image: linear-gradient(rgb(var(--c-warn-soft)), rgb(var(--c-warn-soft)));
+}
+.bg-danger-soft {
+  background-image: linear-gradient(rgb(var(--c-danger-soft)), rgb(var(--c-danger-soft)));
+}
+.input,
+input.input,
+select.input,
+textarea.input {
+  background-image: linear-gradient(rgb(var(--c-input)), rgb(var(--c-input)));
 }
 .btn-ghost {
   background-image: linear-gradient(rgb(var(--c-ghost)), rgb(var(--c-ghost)));

@@ -394,7 +394,7 @@ export function StartPage({ onReplayOnboarding }: StartPageProps = {}) {
               <span className="block text-[19px] font-extrabold tracking-[-0.02em] text-ink">용돈을 줄 부모님</span>
               <span className="mt-1 block text-[14px] font-medium text-muted">{parentName} · 기준 · 확인 · 송금</span>
             </span>
-            <span aria-hidden="true" className="text-[22px] leading-none text-slate-400">
+            <span aria-hidden="true" className="text-[22px] leading-none text-muted">
               ›
             </span>
           </button>

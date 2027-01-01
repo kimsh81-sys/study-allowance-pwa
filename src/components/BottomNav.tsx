@@ -117,7 +117,7 @@ export function BottomNav({
               <span className="relative flex items-center justify-center">
                 <NavIcon name={item.key} />
                 {count > 0 && (
-                  <span className="num absolute -right-4 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-warn px-1 text-[10px] font-bold leading-none text-white dark:text-[#0D1110]">
+                  <span className="num absolute -right-4 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-warn px-1 text-[10px] font-bold leading-none text-on-bright">
                     {count > 9 ? '9+' : count}
                   </span>
                 )}

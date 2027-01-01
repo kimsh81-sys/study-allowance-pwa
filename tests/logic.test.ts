@@ -385,9 +385,9 @@ describe('자녀 화면 문맥 광고 (추적 없음 · 집중 보호)', () => {
 });
 
 describe('저화질 스냅샷 기본값', () => {
-  it('기본 ON(true)이고 보관 기간은 7일이다', () => {
+  it('v2.0.17 부터 기본 OFF(false)이고 보관 기간은 7일이다', () => {
     const rules = getAppState().rules;
-    expect(rules.optional_snapshot_enabled).toBe(true);
+    expect(rules.optional_snapshot_enabled).toBe(false);
     expect(rules.proof_retention_days).toBe(7);
   });
 });

@@ -192,8 +192,10 @@ describe('v2.0.13 추천 자세 — 약 50cm 실사 사진 4장 2×2(정면·측
     expect(code).toContain('data-testid="study-posture-diagram"');
     expect(code).toContain('study-posture-photo-${photo.key}');
     expect(code).toContain('study-posture-label-${photo.key}');
-    expect(code).toContain('bg-slate-950/70');
-    expect(code).toContain('text-white');
+    // v2.0.17 — 사진 프레임·라벨은 CSS 토큰 클래스(posture-photo / posture-label)로 칠한다
+    expect(code).toContain('posture-photo');
+    expect(code).toContain('posture-label');
+    expect(code).not.toContain('dark:');
     expect(code).not.toContain('<svg');
     // 사진은 정확히 4장
     expect(src.split("file: 'guide/").length - 1).toBe(4);

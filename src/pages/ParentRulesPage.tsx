@@ -455,7 +455,7 @@ export function ParentRulesPage() {
             <div>
               <div className="text-[15px] font-bold text-ink">저화질 스냅샷 (선택 동의)</div>
               <div className="mt-0.5 text-[13px] font-medium text-muted">
-                순공 60분당 최대 3장 · {PRIVACY_COPY.snapshotRetentionShort}
+                기본 OFF · 부모가 켤 때만 최대 3장 · 7일 이내 삭제
               </div>
             </div>
             <Toggle
@@ -634,7 +634,7 @@ export function ParentRulesPage() {
         <label className="flex min-h-[60px] cursor-pointer items-center gap-3 rounded-2xl bg-slate-50 px-4 py-3.5">
           <input
             type="checkbox"
-            className="h-5 w-5 accent-[#0D9488]"
+            className="h-5 w-5 accent-mint"
             checked={Boolean(guardian?.granted)}
             onChange={(e) => setConsent('guardian_under14', e.target.checked, parent?.display_name ?? '부모님')}
             data-testid="consent-guardian"
@@ -646,7 +646,7 @@ export function ParentRulesPage() {
         <label className="flex min-h-[60px] cursor-pointer items-center gap-3 rounded-2xl bg-slate-50 px-4 py-3.5">
           <input
             type="checkbox"
-            className="h-5 w-5 accent-[#0D9488]"
+            className="h-5 w-5 accent-mint"
             checked={Boolean(childNotice?.granted)}
             onChange={(e) => setConsent('child_notice_self', e.target.checked, child?.display_name ?? '자녀')}
             data-testid="consent-child-notice"

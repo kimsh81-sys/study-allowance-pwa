@@ -122,14 +122,15 @@ describe('v2.0.12 다크모드 그래프·차트·도표 고대비', () => {
     expect(ledger).not.toContain('overflow-hidden rounded-full bg-slate-100');
   });
 
-  it('v2.0.13 추천 자세는 실사 2장으로 바뀌었고, 도표 토큰(라이트/다크)은 CSS 에 그대로 남아 있다', () => {
-    // v2.0.13: SVG 도표 → 실사 사진 2장(StudyPostureDiagram). 사진 라벨은 어두운 반투명 뱃지 위 흰 글씨라
+  it('v2.0.13 추천 자세는 실사 4장으로 바뀌었고, v2.0.17 부터 프레임·라벨은 CSS 토큰 클래스를 쓴다', () => {
+    // v2.0.13: SVG 도표 → 실사 사진(StudyPostureDiagram). 사진 라벨은 어두운 반투명 뱃지 위 흰 글씨라
     // 라이트/다크 모두 대비를 지킨다. 과거 SVG 가 쓰던 --diagram-* 토큰 값은 CSS 에서 유지된다.
     const diagram = read('src/components/StudyPostureDiagram.tsx');
     expect(diagram).toContain('guide/study-pov-front-50cm.jpg');
     expect(diagram).toContain('guide/study-pov-side45-50cm.jpg');
-    expect(diagram).toContain('bg-slate-950/70');
-    expect(diagram).toContain('text-white');
+    expect(diagram).toContain('posture-photo');
+    expect(diagram).toContain('posture-label');
+    expect(diagram).not.toContain('dark:');
     expect(diagram).not.toContain('<svg');
     expect(dark).toMatch(/--diagram-bg:\s*#0d1110/);
     expect(dark).toMatch(/--diagram-ink:\s*#34d399/);
@@ -140,13 +141,22 @@ describe('v2.0.12 다크모드 그래프·차트·도표 고대비', () => {
     expect(root).toMatch(/--diagram-ink:\s*#0b6b50/);
   });
 
-  it('다크에서 밝은 배지·버튼 위 흰 글씨는 어두운 잉크로 뒤집어 대비를 지킨다', () => {
+  it('다크에서 밝은 배지·버튼 위 글씨는 text-on-bright 토큰(--c-on-bright)으로 어두운 잉크가 된다', () => {
+    // v2.0.17 — 흩어져 있던 dark:text-[#0D1110] 하드코딩을 --c-on-bright 토큰 클래스로 통일
+    expect(dark).toMatch(/--c-on-bright:\s*13 17 16/);
+    const root = css.slice(css.indexOf(':root {'), css.indexOf('@layer base'));
+    expect(root).toMatch(/--c-on-bright:\s*255 255 255/);
+    expect(css).toContain('.text-on-bright {');
     const squat = read('src/components/SquatPosturePanel.tsx');
-    expect(squat).toContain("'bg-warn text-white dark:text-[#0D1110]'");
-    expect(squat).toContain("'bg-mint text-white dark:text-[#0D1110]'");
-    expect(squat).toContain('bg-mint px-3 py-1.5 text-[15px] font-extrabold leading-none text-white shadow-mint dark:text-[#0D1110]');
-    expect(read('src/components/BottomNav.tsx')).toContain('bg-warn px-1 text-[10px] font-bold leading-none text-white dark:text-[#0D1110]');
-    expect(read('src/pages/WelcomeFlowPage.tsx')).toContain('bg-mint text-white dark:text-[#0D1110]');
+    expect(squat).toContain("'bg-warn text-on-bright'");
+    expect(squat).toContain("'bg-mint text-on-bright'");
+    expect(squat).toContain('bg-mint px-3 py-1.5 text-[15px] font-extrabold leading-none text-on-bright shadow-mint');
+    expect(read('src/components/BottomNav.tsx')).toContain('bg-warn px-1 text-[10px] font-bold leading-none text-on-bright');
+    expect(read('src/pages/WelcomeFlowPage.tsx')).toContain('bg-mint text-on-bright');
+    expect(squat).not.toContain('dark:text-[');
     expect(dark).toMatch(/\.btn-blue,\s*\.btn-amber,\s*\.btn-danger\s*\{\s*color:\s*#0d1110;/);
+    // 다크에서 #0D1110 잉크 위 밝은 배지 대비도 4.5:1 이상
+    expect(contrastOn(hexToRgb('#0D1110'), hexToRgb('#34D399'))).toBeGreaterThanOrEqual(4.5);
+    expect(contrastOn(hexToRgb('#0D1110'), hexToRgb('#D9A441'))).toBeGreaterThanOrEqual(4.5);
   });
 });

@@ -57,7 +57,7 @@ export function StudyPostureDiagram({ className }: { className?: string }) {
       {STUDY_POSTURE_PHOTOS.map((photo) => (
         <figure
           key={photo.key}
-          className="relative m-0 aspect-square overflow-hidden rounded-2xl bg-slate-100 ring-1 ring-black/5 dark:bg-[#121A17] dark:ring-white/10"
+          className="posture-photo relative m-0 aspect-square overflow-hidden rounded-2xl"
           data-testid={`study-posture-photo-${photo.key}`}
         >
           <img
@@ -70,7 +70,7 @@ export function StudyPostureDiagram({ className }: { className?: string }) {
           />
           <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center p-1.5">
             <span
-              className="rounded-full bg-slate-950/70 px-2.5 py-1 text-[11px] font-bold leading-none tracking-[-0.01em] text-white backdrop-blur-[2px]"
+              className="posture-label rounded-full px-2.5 py-1 text-[11px] font-bold leading-none tracking-[-0.01em] backdrop-blur-[2px]"
               data-testid={`study-posture-label-${photo.key}`}
             >
               {photo.label}

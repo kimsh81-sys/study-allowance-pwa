@@ -312,8 +312,8 @@ export function StudySessionView({ subject }: { subject: SubjectKey }) {
         {/* 타이머 + 지금 쌓인 용돈 */}
         <div className="mt-4 text-center">
           <GongbuyongMascot
-            variant="reading"
-            className="mx-auto mb-1 h-[48px] w-[48px] opacity-95 [filter:brightness(0.84)_saturate(0.9)_drop-shadow(0_0_14px_rgba(52,211,153,0.32))]"
+            variant="study"
+            className="mx-auto mb-1 h-[52px] w-[52px] opacity-95 [filter:brightness(0.9)_saturate(0.95)_drop-shadow(0_0_14px_rgba(52,211,153,0.32))]"
             testId="focus-dino"
             labelled
           />

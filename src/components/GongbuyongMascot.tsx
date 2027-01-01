@@ -21,6 +21,8 @@ const MASCOT_FILE: Record<GongbuyongMascotVariant, string> = {
   piggy: 'mascot-piggy.png',
   shield: 'mascot-shield.png',
   workout: 'mascot-workout.png',
+  // v2.0.17 — 공부하는 모습(둥근 안경 + 펼친 책 + 노란 연필) 아기 공룡
+  study: 'mascot-study.png',
 };
 
 /** 스크린리더용 마스코트 이름 — 운동 머리끈 공룡(v2.0.10)만 따로 부른다 */
@@ -33,6 +35,7 @@ const MASCOT_ALT: Record<GongbuyongMascotVariant, string> = {
   piggy: '공부용 아기 공룡 마스코트',
   shield: '공부용 아기 공룡 마스코트',
   workout: '운동 머리끈을 쓴 아기 공룡 마스코트',
+  study: '안경을 쓰고 책과 연필을 든 공부하는 아기 공룡 마스코트',
 };
 
 const mascotUrl = (file: string) => `${import.meta.env.BASE_URL}mascot/${file}`;
@@ -70,7 +73,7 @@ export function DinoSilhouette({ className }: { className?: string }) {
     <span
       aria-hidden="true"
       data-testid="dino-silhouette"
-      className={`inline-block shrink-0 bg-current ${className ?? 'h-7 w-7 text-[#0B6B50] dark:text-[#34D399]'}`}
+      className={`inline-block shrink-0 bg-current ${className ?? 'h-7 w-7 text-mint'}`}
       style={{
         WebkitMaskImage: `url(${url})`,
         maskImage: `url(${url})`,
