@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-// @ts-expect-error -- @types/node 미설치(번들 의존성 없음). 테스트 런타임(vitest/node)에는 Node 내장 모듈이 있다
 import { readFileSync } from 'node:fs';
 import { APP_VERSION } from '../src/lib/version';
 import {
@@ -499,11 +498,11 @@ describe('v2.0.21 가입 직후 가족 초대 → 가족 구성 → 홈 흐름',
 
 describe('v2.0.22 버전 · 서비스워커', () => {
   it('APP_VERSION v2.0.24 · package 2.0.23 · sw.js 캐시 study-allowance-shell-v2.0.24', () => {
-    expect(APP_VERSION).toBe('v2.0.24');
-    expect(JSON.parse(read('package.json')).version).toBe('2.0.24');
-    expect(JSON.parse(read('package-lock.json')).version).toBe('2.0.24');
+    expect(APP_VERSION).toBe('v2.0.25');
+    expect(JSON.parse(read('package.json')).version).toBe('2.0.25');
+    expect(JSON.parse(read('package-lock.json')).version).toBe('2.0.25');
     const sw = read('public/sw.js');
-    expect(sw).toContain("study-allowance-shell-v2.0.24");
+    expect(sw).toContain("study-allowance-shell-v2.0.25");
     expect(sw).not.toContain('study-allowance-shell-v2.0.20');
   });
 });

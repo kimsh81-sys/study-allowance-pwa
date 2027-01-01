@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-// @ts-expect-error -- @types/node 미설치(번들 의존성 없음). 테스트 런타임(vitest/node)에는 Node 내장 모듈이 있다
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import {
   CALIBRATION_AUDIO_TIMING,
@@ -568,11 +567,11 @@ describe('v2.0.24 화면 정리 · 버전 · 금지 문구', () => {
   });
 
   it('버전 v2.0.24 · package 2.0.24 · sw.js study-allowance-shell-v2.0.24', () => {
-    expect(APP_VERSION).toBe('v2.0.24');
-    expect(JSON.parse(read('package.json')).version).toBe('2.0.24');
-    expect(JSON.parse(read('package-lock.json')).version).toBe('2.0.24');
+    expect(APP_VERSION).toBe('v2.0.25');
+    expect(JSON.parse(read('package.json')).version).toBe('2.0.25');
+    expect(JSON.parse(read('package-lock.json')).version).toBe('2.0.25');
     const sw = read('public/sw.js');
-    expect(sw).toContain('study-allowance-shell-v2.0.24');
+    expect(sw).toContain('study-allowance-shell-v2.0.25');
     expect(sw).not.toContain('study-allowance-shell-v2.0.23');
     expect(sw).toContain("new URL('audio/calib-start.mp3', BASE_URL)");
     expect(sw).toContain("new URL('audio/calib-done.mp3', BASE_URL)");

@@ -44,7 +44,6 @@ import {
   calibrationCueText,
   calibrationEndMs,
   cameraDeviceLabel,
-  getCalibrationProfile,
   isCalibrationSampling,
   setCalibrationProfile,
   setSelectedCameraDevice,
@@ -193,7 +192,6 @@ export function StudyFocusCamera({
   const calibrationTickRef = useRef<number | null>(null);
   const calibrationAudioRef = useRef<HTMLAudioElement | null>(null);
   const calibrationAutoCloseRef = useRef<number | null>(null);
-  const calibrationAutoAttemptedRef = useRef<Set<CameraDeviceKind>>(new Set());
   const onSnapshotsChangeRef = useRef(onSnapshotsChange);
   onSnapshotsChangeRef.current = onSnapshotsChange;
   const snapshotReservoirRef = useRef<SnapshotReservoirState<string>>(
@@ -384,7 +382,6 @@ export function StudyFocusCamera({
     stopCalibrationAudio();
     calibrationTokenRef.current += 1;
     calibrationRunRef.current = null;
-    calibrationAutoAttemptedRef.current.add(kind);
     setDevicePickerOpen(false);
     setCalibration({ phase: 'waiting', kind, mode: null, cue: 'prompt' });
   }, [clearCalibrationTimers, stopCalibrationAudio]);
@@ -398,6 +395,7 @@ export function StudyFocusCamera({
     setCalibration((prev) => ({ ...prev, phase: 'idle' }));
   }, [clearCalibrationTimers, stopCalibrationAudio]);
 
+  // v2.0.25 — `자세 조정` 버튼으로 기기를 고쳤을 때만 여기서 기기 저장 + 2초 캘리브레이션을 시작한다
   const handleSelectDevice = useCallback((kind: CameraDeviceKind) => {
     setSelectedCameraDevice(kind);
     beginCalibration(kind);
@@ -503,22 +501,11 @@ export function StudyFocusCamera({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // v2.0.24 — 기기가 아직 선택 안 됐으면 선택 모달을 먼저 띄운다
-  useEffect(() => {
-    if (!cameraOn || aiState !== 'ready') return;
-    if (!selectedCameraDevice) setDevicePickerOpen(true);
-  }, [cameraOn, aiState, selectedCameraDevice]);
-
-  // v2.0.24 — 세션 시작 시 그 기기의 기준점이 없으면 카메라·모델 준비 후 자동으로 2초 캘리브레이션
-  useEffect(() => {
-    if (!cameraOn || aiState !== 'ready' || calibration.phase !== 'idle') return;
-    const kind = selectedCameraDevice;
-    if (!kind) return;
-    if (calibrationAutoAttemptedRef.current.has(kind)) return;
-    if (getCalibrationProfile(kind)) return;
-    beginCalibration(kind);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [cameraOn, aiState, selectedCameraDevice, calibration.phase, calibrationProfiles, beginCalibration]);
+  // v2.0.25 — 세션 시작 시 자동 캘리브레이션·자동 기기 선택 모달을 띄우지 않는다.
+  // · 기기 선택은 홈의 `뭘로 판정하나요?` 카드에서 1회만 하고, 세션에 들어오면
+  //   저장된 기준점(있으면) 또는 기기별 기본 판정값을 그대로 쓴다.
+  // · `자세 조정` 버튼을 직접 눌렀을 때만 기기 선택 + calib-start.mp3 2초 캘리브레이션을 실행한다
+  //   (handleSelectDevice → beginCalibration).
 
   // v2.0.24 — 대기 중이던 캘리브레이션은 카메라·모델이 준비되는 대로 시작한다
   useEffect(() => {

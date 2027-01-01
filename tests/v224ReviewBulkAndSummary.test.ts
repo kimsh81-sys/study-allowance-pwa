@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-// @ts-expect-error -- @types/node 미설치(번들 의존성 없음). 테스트 런타임(vitest/node)에는 Node 내장 모듈이 있다
 import { readFileSync } from 'node:fs';
 import { PARENT_BOTTOM_NAV } from '../src/lib/onboarding';
 import { getStudyPeriodSummary } from '../src/lib/insights';

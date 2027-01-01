@@ -9,6 +9,7 @@ import {
 import { AdSlot } from '../components/AdSlot';
 import { PrivacySheet } from '../components/PrivacySheet';
 import { PromiseListCard } from '../components/PromiseListCard';
+import { QuoteBanner } from '../components/QuoteBanner';
 import { RuleHistoryList } from '../components/RuleHistoryList';
 import { SquatRewardSettingCard } from '../components/SquatRewardSettingCard';
 import { formatKoreanDateTime, formatNumber, formatWon } from '../lib/format';
@@ -276,6 +277,9 @@ export function ParentRulesPage() {
         <p className="text-[13px] font-bold text-mint-dark">부모님 설정</p>
         <h1 className="hero-title mt-1.5 text-[28px]">규칙 · 동의</h1>
       </section>
+
+      {/* v2.0.25 — 주요 탭 공통 명언 배너 (정산서와 같은 부모용 풀) */}
+      <QuoteBanner audience="parent" ownerId={parent?.id ?? 'parent'} testId="quote-banner-parent-rules" />
 
       <form className="card card-pad space-y-5" onSubmit={handleSave}>
         <h2 className="section-title">용돈 규칙</h2>

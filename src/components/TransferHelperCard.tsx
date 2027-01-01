@@ -1,6 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
+import { copyTextToClipboard } from '../lib/clipboard';
 import { formatWon } from '../lib/format';
+import {
+  buildAccountCopyText,
+  buildAmountCopyText,
+  buildTransferDeepLink,
+  isMobileRemittanceClient,
+} from '../lib/remittance';
 import type { PayoutMethod } from '../types/v18';
+import { PcRemittanceModal } from './PcRemittanceModal';
 
 interface TransferHelperCardProps {
   amount: number;
@@ -13,31 +21,12 @@ interface TransferHelperCardProps {
   onMarkSent: (payload: { method: PayoutMethod; transferRef: string | null }) => void;
 }
 
-async function copyText(text: string): Promise<boolean> {
-  try {
-    if (navigator.clipboard?.writeText) {
-      await navigator.clipboard.writeText(text);
-      return true;
-    }
-  } catch {
-    // fallback below
-  }
-  try {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    const ok = document.execCommand('copy');
-    document.body.removeChild(ta);
-    return ok;
-  } catch {
-    return false;
-  }
-}
-
-/** 송금 헬퍼 카드 — 직접 송금 후 '송금 완료 체크' */
+/**
+ * 송금 헬퍼 카드 — 직접 송금 후 '송금 완료 체크'
+ * v2.0.25 — `토스로 보내기` 분기:
+ *   · 모바일: 기존처럼 토스/카카오페이 송금 딥링크(<a href>)를 바로 연다
+ *   · PC·노트북: PcRemittanceModal(실제 QR · 계좌·금액 복사 · 송금 링크 복사 · 송금 완료 처리)을 띄운다
+ */
 export function TransferHelperCard({
   amount,
   periodLabel,
@@ -52,6 +41,8 @@ export function TransferHelperCard({
   const [confirming, setConfirming] = useState(false);
   const [transferRef, setTransferRef] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [pcModalOpen, setPcModalOpen] = useState(false);
+  const [isMobileClient] = useState(() => isMobileRemittanceClient());
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -66,20 +57,21 @@ export function TransferHelperCard({
     timerRef.current = window.setTimeout(() => setCopied(null), 1600);
   };
 
+  const accountInfo = { bank, accountNumber, holder, tossDeepLinkBase, amount };
+
   const handleCopyAmount = async () => {
-    const ok = await copyText(String(amount));
+    const ok = await copyTextToClipboard(buildAmountCopyText(accountInfo));
     if (ok) flashCopied('amount');
     else setError('복사하지 못했어요.');
   };
 
   const handleCopyAccount = async () => {
-    const ok = await copyText(`${bank} ${accountNumber} ${holder}`);
+    const ok = await copyTextToClipboard(buildAccountCopyText(accountInfo));
     if (ok) flashCopied('account');
     else setError('복사하지 못했어요.');
   };
 
-  const accountDigits = accountNumber.replace(/[^0-9]/g, '');
-  const deepLink = `${tossDeepLinkBase}?amount=${amount}&bank=${encodeURIComponent(bank)}&account=${accountDigits}`;
+  const deepLink = buildTransferDeepLink(accountInfo);
 
   const handleConfirm = () => {
     try {
@@ -124,18 +116,23 @@ export function TransferHelperCard({
         <button type="button" className="btn-ghost !min-h-[52px]" onClick={handleCopyAmount}>
           {copied === 'amount' ? '복사됨 ✓' : '금액 복사'}
         </button>
-        <a
-          href={deepLink}
-          className="btn-blue !min-h-[52px]"
-          onClick={(e) => {
-            if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent)) {
-              e.preventDefault();
-              setError('토스 송금은 휴대폰에서 열려요.');
-            }
-          }}
-        >
-          토스로 보내기
-        </a>
+        {isMobileClient ? (
+          <a href={deepLink} className="btn-blue !min-h-[52px]" data-testid="toss-send-link">
+            토스로 보내기
+          </a>
+        ) : (
+          <button
+            type="button"
+            className="btn-blue !min-h-[52px]"
+            data-testid="toss-send-pc-button"
+            onClick={() => {
+              setError(null);
+              setPcModalOpen(true);
+            }}
+          >
+            토스로 보내기
+          </button>
+        )}
       </div>
 
       {error && <p className="mt-3 text-[14px] font-semibold text-danger">{error}</p>}
@@ -177,6 +174,22 @@ export function TransferHelperCard({
           </div>
         </div>
       )}
+
+      {/* v2.0.25 — PC·노트북: QR 로 휴대폰에서 송금 화면 열기 + 계좌·금액·링크 복사 */}
+      <PcRemittanceModal
+        open={pcModalOpen}
+        amount={amount}
+        bank={bank}
+        accountNumber={accountNumber}
+        holder={holder}
+        tossDeepLinkBase={tossDeepLinkBase}
+        onClose={() => setPcModalOpen(false)}
+        onComplete={() => {
+          setPcModalOpen(false);
+          setError(null);
+          setConfirming(true);
+        }}
+      />
     </div>
   );
 }

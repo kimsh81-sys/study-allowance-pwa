@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error -- @types/node 미설치(번들 의존성 없음). 테스트 런타임(vitest/node)에는 Node 내장 모듈이 있다
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import {
   DEFAULT_OPTIONAL_SNAPSHOT_ENABLED,
@@ -313,10 +312,10 @@ describe('v2.0.17 공부하는 모습 공룡 마스코트 (mascot-study.png)', (
   it('서비스워커 프리캐시에 mascot/mascot-study.png 가 포함된다', () => {
     const sw = read('public/sw.js');
     expect(sw).toContain("new URL('mascot/mascot-study.png', BASE_URL)");
-    expect(sw).toContain('study-allowance-shell-v2.0.24');
+    expect(sw).toContain('study-allowance-shell-v2.0.25');
   });
 
   it('앱 버전은 v2.0.20 이다', () => {
-    expect(APP_VERSION).toBe('v2.0.24');
+    expect(APP_VERSION).toBe('v2.0.25');
   });
 });

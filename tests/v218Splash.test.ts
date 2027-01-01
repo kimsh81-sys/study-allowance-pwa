@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error -- @types/node 미설치(번들 의존성 없음). 테스트 런타임(vitest/node)에는 Node 내장 모듈이 있다
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { APP_VERSION } from '../src/lib/version';
 import {
@@ -195,8 +194,8 @@ describe('v2.0.18 GitHub Pages 하위 경로(BASE_URL) · 컴포넌트 연동', 
 
   it('서비스워커는 v2.0.20 캐시를 쓰고 mp4 Range 요청은 가로채지 않으며 기존 캐시 전략은 그대로다', () => {
     const sw = read('public/sw.js');
-    expect(APP_VERSION).toBe('v2.0.24');
-    expect(sw).toContain('study-allowance-shell-v2.0.24');
+    expect(APP_VERSION).toBe('v2.0.25');
+    expect(sw).toContain('study-allowance-shell-v2.0.25');
     expect(sw).toContain("req.headers.has('range')");
     expect(sw).toContain("req.mode === 'navigate'");
     expect(sw).toContain('caches.open(CACHE).then((c) => c.put(req, copy))');

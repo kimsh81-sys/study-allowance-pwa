@@ -36,6 +36,13 @@ export interface ParentSquatSummary {
   capProgress: number;
 }
 
+/** v2.0.25 — 부모 미션용 헤더 문구 (`오늘의 미션 스쿼트` → `나의 건강을 위한 스쿼트! 포인트선물`, 자녀 미션용 문구는 기존 유지) */
+export const PARENT_MISSION_COPY = {
+  lead: '나의 건강을 위한 스쿼트!',
+  title: '포인트선물',
+  full: '나의 건강을 위한 스쿼트! 포인트선물',
+} as const;
+
 export const PARENT_SQUAT_POINTS_COPY = {
   badge: '응원 포인트',
   title: '부모 스쿼트 응원 포인트',

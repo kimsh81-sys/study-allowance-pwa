@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-// @ts-expect-error -- @types/node 미설치(번들 의존성 없음). 테스트 런타임(vitest/node)에는 Node 내장 모듈이 있다
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import {
   CHORE_PHOTO_GUIDE,
@@ -899,7 +898,7 @@ describe('v2.0.22 화면 계약', () => {
 
   it('서비스 워커 프리캐시에 quotes.json 이 포함되고 캐시는 v2.0.24', () => {
     const sw = read('public/sw.js');
-    expect(sw).toContain("study-allowance-shell-v2.0.24");
+    expect(sw).toContain("study-allowance-shell-v2.0.25");
     expect(sw).toContain("new URL('quotes.json', BASE_URL)");
   });
 });

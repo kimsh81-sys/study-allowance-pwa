@@ -1,6 +1,8 @@
 import { ChildPromisesCard } from '../components/ChildPromisesCard';
 import { GongbuyongMascot } from '../components/GongbuyongMascot';
+import { QuoteBanner } from '../components/QuoteBanner';
 import { SquatPosturePanel } from '../components/SquatPosturePanel';
+import { getActiveChildMember, useAppState } from '../data/mockStore';
 import { formatNumber } from '../lib/format';
 import {
   EXERCISE_COPY,
@@ -26,8 +28,11 @@ import { useSquatLocalState } from '../lib/useSquatLocalState';
  * · v2.0.5: 온디바이스 카메라 자세 판독(PoseLandmarker)으로 스쿼트 횟수를 자동으로 센다.
  *   사진 촬영·저장 없음.
  * · v2.0.15: 수동 기록 UI 제거 — 스쿼트 횟수는 카메라 자동 인식으로만 올라간다.
+ * · v2.0.25: 주요 탭 공통 명언 배너(QuoteBanner)를 헤더 아래에 노출한다.
  */
 export function ChildMissionPage() {
+  const appState = useAppState();
+  const child = getActiveChildMember(appState);
   const { state, applyToday } = useSquatLocalState();
   const summary = summarizeSquat(state.reps, state.rewardPer10, state.dailyCapReps);
 
@@ -44,6 +49,9 @@ export function ChildMissionPage() {
         </div>
         <GongbuyongMascot variant="workout" className="h-[88px] w-[88px] shrink-0" labelled />
       </section>
+
+      {/* v2.0.25 — 주요 탭 공통 명언 배너 (공부용과 같은 자녀용 풀) */}
+      <QuoteBanner audience="child" ownerId={child.id} testId="quote-banner-child-mission" />
 
       {/* 상단 카드 — 오늘 쌓은 운동 용돈 + 큰 금액 + 오늘 N개 뱃지만 (v2.0.11 다이어트) */}
       <section className="card card-pad" data-testid="squat-progress-card">

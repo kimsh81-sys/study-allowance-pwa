@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { getActiveChildMember, useAppState } from '../data/mockStore';
 import { BalanceThreeTier } from '../components/BalanceThreeTier';
+import { QuoteBanner } from '../components/QuoteBanner';
 import { calcCapUsage, computeBalance } from '../lib/points';
 import { capPercent, formatCapProgress } from '../lib/allowancePresets';
 import { formatDuration, formatKoreanDateTime, formatSignedWon, formatWon } from '../lib/format';
@@ -33,6 +34,7 @@ const ENTRY_LABELS: Record<LedgerEntryType, string> = {
 /** /parent/ledger — 용돈 내역 */
 export function ParentLedgerPage() {
   const state = useAppState();
+  const parentMember = state.members.find((m) => m.role === 'parent');
   const [filter, setFilter] = useState<BucketFilter>('all');
 
   const balance = computeBalance(state.ledger);
@@ -76,6 +78,9 @@ export function ParentLedgerPage() {
           </span>
         </div>
       </section>
+
+      {/* v2.0.25 — 주요 탭 공통 명언 배너 (정산서와 같은 부모용 풀) */}
+      <QuoteBanner audience="parent" ownerId={parentMember?.id ?? 'parent'} testId="quote-banner-parent-ledger" />
 
       {/* v2.0.24 — 활성 자녀 기준 오늘 · 이번 주 공부 요약 (KST 월~일) */}
       <section className="grid grid-cols-2 gap-3" data-testid="ledger-study-period-summary">

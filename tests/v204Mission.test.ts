@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
-// @ts-expect-error -- @types/node 미설치(번들 의존성 없음). 테스트 런타임(vitest/node)에는 Node 내장 모듈이 있다
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { EXERCISE_COPY } from '../src/lib/exercise';
-import { PARENT_SQUAT_POINTS_COPY } from '../src/lib/parentSquatPoints';
+import { PARENT_MISSION_COPY, PARENT_SQUAT_POINTS_COPY } from '../src/lib/parentSquatPoints';
 
 const read = (path: string): string => readFileSync(path, 'utf8');
 
@@ -128,7 +127,9 @@ describe('v2.0.5 부모 미션용 (/parent/mission) — 10개당 10P · 하루 �
     expect(parent).toContain("import { SquatPosturePanel } from '../components/SquatPosturePanel'");
     expect(parent).toContain('prefix="parent-squat"');
     expect(parent).toContain('GongbuyongMascot');
-    expect(parent).toContain('오늘의 미션');
+    expect(parent).toContain('PARENT_MISSION_COPY');
+    expect(parent).not.toContain('오늘의 미션');
+    expect(PARENT_MISSION_COPY.full).toBe('나의 건강을 위한 스쿼트! 포인트선물');
     expect(parent).toContain('스쿼트');
   });
 

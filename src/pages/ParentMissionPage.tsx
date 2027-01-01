@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import { GongbuyongMascot } from '../components/GongbuyongMascot';
+import { QuoteBanner } from '../components/QuoteBanner';
 import { SquatPosturePanel } from '../components/SquatPosturePanel';
+import { useAppState } from '../data/mockStore';
 import { toDateKey } from '../lib/format';
 import {
+  PARENT_MISSION_COPY,
   PARENT_SQUAT_DAILY_MAX_POINTS,
   PARENT_SQUAT_DAILY_MAX_REPS,
   PARENT_SQUAT_POINTS_COPY,
@@ -32,8 +35,12 @@ function localStore(): Storage | null {
  *   남은 개수 문구를 걷어내고, 적용 기준·누적 포인트는 `운동 시작` 카드 아래 안내 카드로 내렸다.
  *   `{reps} / 100개`(필요시 `· {todayPoints} / 100P`)는 운동 실행 화면 안에 보여 준다.
  * · v2.0.15: 수동 기록 UI 제거 — 스쿼트 횟수는 카메라 자동 인식으로만 올라간다.
+ * · v2.0.25: 헤더 문구를 `나의 건강을 위한 스쿼트! 포인트선물` 로 교체(자녀 문구는 유지),
+ *   주요 탭 공통 명언 배너(QuoteBanner)를 맨 위에 노출한다.
  */
 export function ParentMissionPage() {
+  const appState = useAppState();
+  const parentMember = appState.members.find((m) => m.role === 'parent');
   const [state, setState] = useState<ParentSquatState>(() =>
     loadParentSquatState(localStore(), toDateKey(new Date())),
   );
@@ -71,14 +78,28 @@ export function ParentMissionPage() {
 
   return (
     <div className="space-y-5">
-      {/* 서비스 헤더 + 응원하는 전신 공룡 — 자녀 미션용과 같은 구조 */}
-      <section className="flex items-start justify-between gap-3 px-1 pt-0.5">
+      {/* 서비스 헤더 + 응원하는 전신 공룡 — v2.0.25 부모 문구 `나의 건강을 위한 스쿼트! 포인트선물` */}
+      <section className="flex items-start justify-between gap-3 px-1 pt-0.5" data-testid="parent-mission-header">
         <div className="min-w-0">
-          <p className="text-[13px] font-bold text-mint-dark">오늘의 미션</p>
-          <h1 className="hero-title mt-1.5 text-[30px]">스쿼트</h1>
+          <p
+            className="text-[15px] font-extrabold leading-snug tracking-[-0.02em] text-mint-dark break-keep"
+            data-testid="parent-mission-lead"
+          >
+            {PARENT_MISSION_COPY.lead}
+          </p>
+          <h1 className="hero-title mt-1 text-[34px] break-keep" data-testid="parent-mission-title">
+            {PARENT_MISSION_COPY.title}
+          </h1>
         </div>
         <GongbuyongMascot variant="workout" className="h-[84px] w-[84px] shrink-0" labelled />
       </section>
+
+      {/* v2.0.25 — 주요 탭 공통 명언 배너 (정산서와 같은 부모용 풀) */}
+      <QuoteBanner
+        audience="parent"
+        ownerId={parentMember?.id ?? 'parent'}
+        testId="quote-banner-parent-mission"
+      />
 
       {/* 상단 카드 — 오늘 모은 응원 포인트 + 큰 P + 오늘 N개 뱃지만 (v2.0.11 다이어트) */}
       <section className="card card-pad" data-testid="parent-squat-progress-card">
