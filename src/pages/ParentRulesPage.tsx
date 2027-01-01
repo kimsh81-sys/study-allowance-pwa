@@ -8,6 +8,7 @@ import {
 } from '../data/mockStore';
 import { AdSlot } from '../components/AdSlot';
 import { PrivacySheet } from '../components/PrivacySheet';
+import { PromiseBuilderCard, PromiseListCard } from '../components/PromiseBuilderCard';
 import { RuleHistoryList } from '../components/RuleHistoryList';
 import { SquatRewardSettingCard } from '../components/SquatRewardSettingCard';
 import { formatKoreanDateTime, formatNumber, formatWon } from '../lib/format';
@@ -617,6 +618,10 @@ export function ParentRulesPage() {
           {dirty ? '변경 사항 저장' : '저장됨'}
         </button>
       </form>
+
+      {/* v2.0.22 — 자연어 약속 잡기 빌더 + 약속 현황 */}
+      <PromiseBuilderCard />
+      <PromiseListCard />
 
       {/* v2.0.9 — 학생 미션용 화면에 있던 스쿼트 보상 조건 설정을 부모 규칙으로 이전 */}
       <SquatRewardSettingCard />

@@ -13,6 +13,7 @@ import { ChildRecordsPage } from './pages/ChildRecordsPage';
 import { ChildWalletPage } from './pages/ChildWalletPage';
 import { ChildMyPage } from './pages/ChildMyPage';
 import { ChildMissionPage } from './pages/ChildMissionPage';
+import { LikedQuotesPage } from './pages/LikedQuotesPage';
 import { ParentReviewPage } from './pages/ParentReviewPage';
 import { ParentLedgerPage } from './pages/ParentLedgerPage';
 import { ParentRulesPage } from './pages/ParentRulesPage';
@@ -79,6 +80,7 @@ export default function App() {
           <Route path="records" element={<ChildRecordsPage />} />
           <Route path="wallet" element={<ChildWalletPage />} />
           <Route path="my" element={<ChildMyPage />} />
+          <Route path="quotes" element={<LikedQuotesPage role="child" />} />
         </Route>
 
         <Route
@@ -95,6 +97,7 @@ export default function App() {
           <Route path="rules" element={<ParentRulesPage />} />
           <Route path="mission" element={<ParentMissionPage />} />
           <Route path="my" element={<ParentMyPage />} />
+          <Route path="quotes" element={<LikedQuotesPage role="parent" />} />
         </Route>
 
         <Route path="*" element={<Navigate to="/start" replace />} />

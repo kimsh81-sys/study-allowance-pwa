@@ -297,7 +297,15 @@ describe('v2.0.5 UI 문구 — 기타·조이스틱·게임기 0건 · 스쿼트
     const hits: string[] = [];
     for (const f of files) {
       // v2.0.21 — 가족 초대 공유 버튼 이름 `문자/기타 공유`만 예외(악기 '기타' 아님)
-      const text = stripComments(read(f)).split('문자/기타 공유').join('');
+      // v2.0.22 — 자연어 약속 종류 이름 `기타(설거지·학원 출석 등)`·`기타 약속`도 예외(악기 '기타' 아님)
+      const text = stripComments(read(f))
+        .split('문자/기타 공유').join('')
+        .split('기타(설거지·학원 출석 등)').join('')
+        .split('기타 약속').join('')
+        .split('기타 이름').join('')
+        .split("word: '기타'").join('')
+        .split("label: '기타'").join('')
+        .split("|| '기타'").join('');
       for (const word of ['기타', '조이스틱', '게임기', '스쿼트 인증 사진']) {
         if (text.includes(word)) hits.push(`${f}: ${word}`);
       }

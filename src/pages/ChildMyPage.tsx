@@ -4,6 +4,7 @@ import { GongbuyongMascot } from '../components/GongbuyongMascot';
 import { APP_VERSION } from '../lib/version';
 
 const CHILD_MY_MENU = [
+  { to: '/child/quotes', label: '좋아요한 글귀', desc: '하트 누른 한 줄 모아보기', icon: '❤️' },
   { to: '/family', label: '가족 관리', desc: '가족 구성 · 초대 · 삭제', icon: '👨‍👩‍👧‍👦' },
   { to: '/child/records', label: '내 기록', desc: '공부 기록 · 화면 인증', icon: '📒' },
   { to: '/child/wallet', label: '내 용돈', desc: '확정 · 확인 대기 · 송금 내역', icon: '💰' },
@@ -33,6 +34,7 @@ export function ChildMyPage() {
             <li key={item.to}>
               <Link
                 to={item.to}
+                data-testid={item.to === '/child/quotes' ? 'my-quotes-link' : undefined}
                 className="flex min-h-[68px] items-center gap-3.5 px-5 py-4 transition hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-mint/50"
               >
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-mint-pale text-[19px]">

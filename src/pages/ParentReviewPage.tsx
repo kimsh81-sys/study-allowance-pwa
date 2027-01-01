@@ -10,6 +10,8 @@ import {
 import { isPendingMember } from '../lib/family';
 import { ConfidenceBadge } from '../components/ConfidenceBadge';
 import { GongbuyongMascot, DinoSilhouette } from '../components/GongbuyongMascot';
+import { ParentPromisesPanel } from '../components/ParentPromisesPanel';
+import { QuoteBanner } from '../components/QuoteBanner';
 import { TransferHelperCard } from '../components/TransferHelperCard';
 import { computeBalance, getTimerPreset } from '../lib/points';
 import { formatFocusMetrics } from '../lib/focusPose';
@@ -194,6 +196,7 @@ export function ParentReviewPage() {
 
   const now = new Date();
   const joinedChildren = state.members.filter((m) => m.role === 'child' && !isPendingMember(m));
+  const parentMember = state.members.find((m) => m.role === 'parent');
   const childId = joinedChildren.some((c) => c.id === pickedChildId)
     ? (pickedChildId as string)
     : joinedChildren[0]?.id ?? getActiveChildMember(state).id;
@@ -318,6 +321,17 @@ export function ParentReviewPage() {
           )}
         </p>
       </section>
+
+      {/* v2.0.22 — 부모용 핫 한 줄 글귀 (진입·자녀 전환 시 로테이션, ❤️ 좋아요) */}
+      <QuoteBanner
+        audience="parent"
+        ownerId={parentMember?.id ?? 'parent'}
+        rotateKey={child.id}
+        testId="quote-banner-parent"
+      />
+
+      {/* v2.0.22 — 자녀의 사전 약속 변경 제안·기타 사진 인증 (1탭 승인/거절) */}
+      <ParentPromisesPanel childId={child.id} />
 
       {/* 과목별 내역 카드 */}
       <section className="card rounded-[28px] px-6 py-5" data-testid="settlement-breakdown">

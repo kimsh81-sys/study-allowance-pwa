@@ -313,10 +313,10 @@ describe('v2.0.17 공부하는 모습 공룡 마스코트 (mascot-study.png)', (
   it('서비스워커 프리캐시에 mascot/mascot-study.png 가 포함된다', () => {
     const sw = read('public/sw.js');
     expect(sw).toContain("new URL('mascot/mascot-study.png', BASE_URL)");
-    expect(sw).toContain('study-allowance-shell-v2.0.21');
+    expect(sw).toContain('study-allowance-shell-v2.0.22');
   });
 
   it('앱 버전은 v2.0.20 이다', () => {
-    expect(APP_VERSION).toBe('v2.0.21');
+    expect(APP_VERSION).toBe('v2.0.22');
   });
 });

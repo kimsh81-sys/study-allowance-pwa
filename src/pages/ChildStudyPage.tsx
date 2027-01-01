@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   autoFinishExpiredSession,
   dismissAutoFinishedNotice,
+  getActiveChildMember,
   getFocusElapsedMs,
   isSessionLiveThisLoad,
   pauseTimer,
@@ -12,6 +13,7 @@ import {
 } from '../data/mockStore';
 import { BalanceThreeTier } from '../components/BalanceThreeTier';
 import { GongbuyongMascot } from '../components/GongbuyongMascot';
+import { QuoteBanner } from '../components/QuoteBanner';
 import { SessionCard } from '../components/SessionCard';
 import { StudySessionView } from '../components/StudySessionView';
 import { StudyGuideSheet } from '../components/StudyGuideSheet';
@@ -65,6 +67,7 @@ export function ChildStudyPage() {
   const state = useAppState();
   const timer = state.timer;
   const rules = state.rules;
+  const activeChild = getActiveChildMember(state);
 
   const [subject, setSubject] = useState<SubjectKey>(readSubject);
   const [selectedMode, setSelectedMode] = useState<TimerMode>('25_5');
@@ -340,6 +343,14 @@ export function ChildStudyPage() {
           </button>
         </div>
       )}
+
+      {/* v2.0.22 — 공부 시작 전·끝난 뒤 홈 카드에 핫 한 줄 글귀 (진입·세션 종료 시 로테이션, ❤️ 좋아요) */}
+      <QuoteBanner
+        audience="child"
+        ownerId={activeChild.id}
+        rotateKey={`${state.lastEndedSessionId ?? 'home'}:${state.sessions.length}`}
+        testId="quote-banner-child"
+      />
 
       {homeLayout.order.map((block) => (
         <Fragment key={block}>

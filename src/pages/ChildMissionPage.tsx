@@ -1,3 +1,4 @@
+import { ChildPromisesCard } from '../components/ChildPromisesCard';
 import { GongbuyongMascot } from '../components/GongbuyongMascot';
 import { SquatPosturePanel } from '../components/SquatPosturePanel';
 import { formatNumber } from '../lib/format';
@@ -97,6 +98,9 @@ export function ChildMissionPage() {
           </div>
         )}
       </section>
+
+      {/* v2.0.22 — 내 약속: 진행 중인 약속 한 줄 · 변경 제안 · 기타 결과물 사진 보내기 */}
+      <ChildPromisesCard />
 
       {/* 다음 미션 자리 — 심부름 (준비 중) */}
       <section className="card flex items-center justify-between gap-3 px-5 py-4" data-testid="mission-chore-slot">

@@ -79,7 +79,11 @@ export function ParentLayout() {
     return pendingNet > 0;
   }).length;
   const bucketCount = getPayoutBuckets(state).length;
-  const reviewBadge = pendingReviewCount + bucketCount;
+  // v2.0.22 — 도착한 약속 변경 제안·기타 사진 인증도 정산서 알림에 포함
+  const promisePendingCount =
+    state.promiseChangeRequests.filter((r) => r.status === 'pending').length +
+    state.choreProofs.filter((p) => p.status === 'pending' && p.photo_data_url).length;
+  const reviewBadge = pendingReviewCount + bucketCount + promisePendingCount;
 
   return (
     <div className="min-h-[100dvh] bg-canvas">

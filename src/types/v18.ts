@@ -298,3 +298,80 @@ export interface PayoutBucket {
 export interface ParentReauthState {
   unlocked_at: number | null;
 }
+
+// ---------------------------------------------------------------------------
+// v2.0.22 — 자연어 약속 잡기 · 사전 약속 변경 요청 · 기타 결과물 사진 인증
+// ---------------------------------------------------------------------------
+
+/** 약속 주기: 하루에 / 1주일에 / 한달에 */
+export type PromisePeriod = 'daily' | 'weekly' | 'monthly';
+
+/** 약속 종류: 공부를 / 운동을 / 기타(설거지·학원 출석 등) */
+export type PromiseKind = 'study' | 'exercise' | 'other';
+
+/** 목표 단위: 시간 / 회 */
+export type PromiseUnit = 'hour' | 'count';
+
+/** 부모가 자연어로 만든 약속 1개 (기존 시간당 단가·스쿼트 규칙과 별도로 공존) */
+export interface AllowancePromise {
+  id: string;
+  family_id: string;
+  /** 이 약속의 대상 자녀 (v2.0.21 childId 분리와 호환) */
+  child_id: string;
+  period: PromisePeriod;
+  kind: PromiseKind;
+  /** kind === 'other' 일 때의 이름 (예: 설거지, 과학학원 출석) */
+  other_label: string | null;
+  unit: PromiseUnit;
+  /** 목표 수치 (시간 또는 횟수) */
+  target: number;
+  /** 달성 시 용돈(원) */
+  amount: number;
+  /** 기타 약속의 결과물 사진 인증 — 부모가 명시적으로 켠 경우에만 true (기본 OFF) */
+  photo_proof_enabled: boolean;
+  active: boolean;
+  created_by_name: string;
+  created_at: string;
+  updated_at: string;
+}
+
+/** 자녀가 진행 중인 약속의 목표·금액을 미리 바꿔 달라고 제안하는 경량 협상 (사후 이의제기 아님) */
+export type PromiseChangeStatus = 'pending' | 'approved' | 'rejected';
+
+export interface PromiseChangeRequest {
+  id: string;
+  family_id: string;
+  promise_id: string;
+  child_id: string;
+  requested_by_name: string;
+  /** 제안 당시 약속 조건 — 부모 화면의 '10시간 → 7시간' 표시에 쓴다 */
+  prev_target: number;
+  prev_amount: number;
+  proposed_target: number;
+  proposed_amount: number;
+  status: PromiseChangeStatus;
+  created_at: string;
+  decided_at: string | null;
+  decided_by_name: string | null;
+}
+
+/** 기타(설거지·학원 출석 등) 약속의 결과물 사진 인증 — 옵트인 */
+export type ChoreProofStatus = 'pending' | 'approved' | 'rejected' | 'expired';
+
+export interface ChoreProof {
+  id: string;
+  family_id: string;
+  promise_id: string;
+  child_id: string;
+  /** 캔버스로 재인코딩한 JPEG dataURL — 승인·거절·7일 만료 즉시 null 로 지운다 */
+  photo_data_url: string | null;
+  status: ChoreProofStatus;
+  created_at: string;
+  /** 업로드 + 7일 — 미처리 사진 자동 삭제 기준 */
+  expires_at: string;
+  decided_at: string | null;
+  decided_by_name: string | null;
+  /** 사진 데이터가 지워졌는지 (기록 로그만 남았는지) */
+  photo_purged: boolean;
+  purged_at: string | null;
+}

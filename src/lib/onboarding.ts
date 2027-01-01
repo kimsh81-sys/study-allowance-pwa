@@ -324,13 +324,13 @@ export function isBottomNavActive(item: BottomNavItem, pathname: string, role: R
     if (item.key === 'rules') return path === '/parent/rules';
     if (item.key === 'mission') return path === '/parent/mission';
     if (item.key === 'ledger') return path === '/parent/ledger';
-    if (item.key === 'settings') return path === '/parent/my';
+    if (item.key === 'settings') return path === '/parent/my' || path === '/parent/quotes';
     return false;
   }
   // v2.0.7 — 홈 탭 제거: /child 는 /child/study 로 이어지므로 공부용 탭이 활성 상태다
   if (item.key === 'study') return path === '/child/study' || path === '/child';
   if (item.key === 'mission') return path === '/child/mission';
-  if (item.key === 'my') return path === '/child/my' || path === '/child/records' || path === '/child/wallet';
+  if (item.key === 'my') return path === '/child/my' || path === '/child/records' || path === '/child/wallet' || path === '/child/quotes';
   return false;
 }
 
@@ -340,7 +340,8 @@ export function getChildHeaderTitle(pathname: string): string {
   if (
     pathname.startsWith('/child/my') ||
     pathname.startsWith('/child/records') ||
-    pathname.startsWith('/child/wallet')
+    pathname.startsWith('/child/wallet') ||
+    pathname.startsWith('/child/quotes')
   ) {
     return '마이';
   }

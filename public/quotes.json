@@ -1,0 +1,438 @@
+{
+  "quotesVersion": "2027-01-01-v1",
+  "updatedAt": "2027-01-01",
+  "quotes": [
+    {
+      "id": "c-001",
+      "audience": "child",
+      "theme": "study",
+      "text": "완벽 말고 완료. 일단 켜면 반은 이긴 거.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-002",
+      "audience": "child",
+      "theme": "study",
+      "text": "오늘 1시간 집중 = 미래의 나한테 던지는 제일 큰 플렉스.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-003",
+      "audience": "child",
+      "theme": "study",
+      "text": "남들 릴스 볼 때 넌 실력이랑 통장이 같이 큼.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-004",
+      "audience": "child",
+      "theme": "study",
+      "text": "집중력 풀 충전 완료. 오늘도 너의 하이라이트.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-005",
+      "audience": "child",
+      "theme": "study",
+      "text": "책상 앞 30분이 오늘의 네가 남기는 가장 멋진 흔적.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-006",
+      "audience": "child",
+      "theme": "study",
+      "text": "지금 이 문제 하나가 내일의 나를 한 칸 앞으로 데려가.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-007",
+      "audience": "child",
+      "theme": "study",
+      "text": "눈 딴 데 말고 지금 이거. 오늘 버프는 집중력 +100.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-008",
+      "audience": "child",
+      "theme": "study",
+      "text": "머리속에 넣은 건 미래에 꺼내 쓸 가장 비싼 자산.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-009",
+      "audience": "child",
+      "theme": "study",
+      "text": "한 페이지 넘기는 손맛, 이게 요즘 제일 힙한 취미.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-010",
+      "audience": "child",
+      "theme": "study",
+      "text": "지금 이 집중은 나중에 '그때 미쳤지' 할 자양분.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-011",
+      "audience": "child",
+      "theme": "ambition",
+      "text": "네 인생 메인 캐릭터는 너야. 지금 레벨업 중.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-012",
+      "audience": "child",
+      "theme": "ambition",
+      "text": "꿈은 크게, 오늘 숙제는 지금 바로.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-013",
+      "audience": "child",
+      "theme": "ambition",
+      "text": "언젠가 넘사벽 될 사람, 오늘은 한 페이지로 시작.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-014",
+      "audience": "child",
+      "theme": "ambition",
+      "text": "원하는 미래는 말보다 오늘의 행동으로 이력서에 써.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-015",
+      "audience": "child",
+      "theme": "ambition",
+      "text": "너의 이름, 언젠가 세상이 부를 거야. 지금 연습 시작.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-016",
+      "audience": "child",
+      "theme": "ambition",
+      "text": "2027년의 너는 지금의 네가 만든다. 한 줄만 더.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-017",
+      "audience": "child",
+      "theme": "ambition",
+      "text": "남들이 대단하다 할 일을 오늘 조금 서둘러 시작.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-018",
+      "audience": "child",
+      "theme": "ambition",
+      "text": "큰 꿈은 매일의 작은 완료표가 쌓여 만든 결과.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-019",
+      "audience": "child",
+      "theme": "future",
+      "text": "지금 이 시간은 네 미래가 먼저 자기소개하는 중.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-020",
+      "audience": "child",
+      "theme": "future",
+      "text": "미래의 너에게 보내는 가장 믿음직한 선물은 오늘의 집중.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-021",
+      "audience": "child",
+      "theme": "future",
+      "text": "10년 뒤 너는 오늘의 선택을 자랑스럽게 기억할 거야.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-022",
+      "audience": "child",
+      "theme": "future",
+      "text": "오늘의 1시간이 내일의 선택지를 넓혀 준다.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-023",
+      "audience": "child",
+      "theme": "future",
+      "text": "네 미래 통장엔 지금 넣는 지식이 먼저 들어와.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-024",
+      "audience": "child",
+      "theme": "future",
+      "text": "세상은 지금의 작은 준비를 내일의 기회로 바꿔 줘.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-025",
+      "audience": "child",
+      "theme": "confidence",
+      "text": "너는 생각보다 훨씬 잘하고 있어. 지금도.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-026",
+      "audience": "child",
+      "theme": "confidence",
+      "text": "해낼 거라는 말, 제일 먼저 스스로에게 해 주기.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-027",
+      "audience": "child",
+      "theme": "confidence",
+      "text": "어제보다 한 문제 더 아는 너, 그게 이미 성장.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-028",
+      "audience": "child",
+      "theme": "confidence",
+      "text": "틀려도 괜찮아. 고치는 순간이 제일 멋져.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-029",
+      "audience": "child",
+      "theme": "confidence",
+      "text": "네 속도로 가도 돼. 멈추지만 않으면 이기는 거.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "c-030",
+      "audience": "child",
+      "theme": "confidence",
+      "text": "자신감은 준비에서 나와. 오늘 준비는 지금 시작.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-001",
+      "audience": "parent",
+      "theme": "trust",
+      "text": "잔소리 한 번 참은 게 오늘 제일 비싼 투자.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-002",
+      "audience": "parent",
+      "theme": "trust",
+      "text": "믿어 주는 한마디가 아이의 하루를 바꿔요.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-003",
+      "audience": "parent",
+      "theme": "trust",
+      "text": "대답보다 기다림. 오늘은 그게 제일 좋은 코칭.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-004",
+      "audience": "parent",
+      "theme": "trust",
+      "text": "아이의 속도를 의심 말고 옆에서 한 걸음 함께.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-005",
+      "audience": "parent",
+      "theme": "trust",
+      "text": "신뢰는 한 번의 큰 선물이 아니라 매일의 작은 승인.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-006",
+      "audience": "parent",
+      "theme": "trust",
+      "text": "내 편이라는 사실 하나면 아이는 다시 일어나요.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-007",
+      "audience": "parent",
+      "theme": "trust",
+      "text": "확인하는 손보다 지켜보는 시선이 더 오래 남아요.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-008",
+      "audience": "parent",
+      "theme": "trust",
+      "text": "잘한 건 바로 말해 주고, 아쉬운 건 한 박자 뒤에.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-009",
+      "audience": "parent",
+      "theme": "love",
+      "text": "완벽한 부모 말고, 오늘도 내 편 하나면 충분.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-010",
+      "audience": "parent",
+      "theme": "love",
+      "text": "사랑은 거창하지 않아요. 오늘 저녁 밥상에 있는 것.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-011",
+      "audience": "parent",
+      "theme": "love",
+      "text": "아이에게 제일 좋은 선물은 당신의 다정한 목소리.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-012",
+      "audience": "parent",
+      "theme": "love",
+      "text": "오늘의 포옹 한 번이 열 번의 설명보다 커요.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-013",
+      "audience": "parent",
+      "theme": "love",
+      "text": "엄마 아빠의 평온함이 아이에게는 제일 큰 안전.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-014",
+      "audience": "parent",
+      "theme": "love",
+      "text": "사랑은 채워 주는 게 아니라 있는 걸 보게 해요.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-015",
+      "audience": "parent",
+      "theme": "love",
+      "text": "지금의 이 다정함이 아이의 오래 가는 힘이 돼요.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-016",
+      "audience": "parent",
+      "theme": "parenting",
+      "text": "지금 이 작은 약속이 10년 뒤 아이의 '나 해낼 수 있어'가 됨.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-017",
+      "audience": "parent",
+      "theme": "parenting",
+      "text": "승인 버튼 하나가 오늘 저녁 집 공기를 바꿉니다.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-018",
+      "audience": "parent",
+      "theme": "parenting",
+      "text": "용돈은 돈이 아니라 약속을 지키는 연습장.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-019",
+      "audience": "parent",
+      "theme": "parenting",
+      "text": "아이의 성장엔 시간표보다 기다려 주는 용기가 필요해요.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-020",
+      "audience": "parent",
+      "theme": "parenting",
+      "text": "규칙은 아끼는 마음에서 나온다고 오늘 한 번 말해 주세요.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-021",
+      "audience": "parent",
+      "theme": "parenting",
+      "text": "부모의 한 줄 응원이 아이의 자신감을 한 칸 올려요.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-022",
+      "audience": "parent",
+      "theme": "parenting",
+      "text": "작은 성실을 알아봐 주는 사람이 아이의 미래를 키워요.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-023",
+      "audience": "parent",
+      "theme": "parenting",
+      "text": "오늘의 '수고했어' 한 마디, 내일의 시작을 가볍게 해요.",
+      "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-024",
+      "audience": "parent",
+      "theme": "parenting",
+      "text": "우리 집은 점수보다 서로를 믿는 데 점수를 줍니다.",
+      "addedAt": "2027-01-01",
+      "active": true
+    }
+  ]
+}

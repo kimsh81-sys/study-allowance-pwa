@@ -4,6 +4,8 @@
 
 import { useSyncExternalStore } from 'react';
 import type {
+  AllowancePromise,
+  ChoreProof,
   ConsentKind,
   ConsentRecord,
   FamilyInvite,
@@ -15,6 +17,7 @@ import type {
   PayoutBucket,
   PayoutMethod,
   PayoutRequest,
+  PromiseChangeRequest,
   ProofType,
   Role,
   RuleChange,
@@ -59,6 +62,13 @@ import {
   resolveActiveChildMember,
   resolveJoinedMembers,
 } from '../lib/family';
+import {
+  CHORE_PHOTO_RETENTION_MS,
+  normalizePromiseDraft,
+  validateChangeProposal,
+  type PromiseDraft,
+} from '../lib/promises';
+import { isSanitizedPhotoDataUrl } from '../lib/photoProof';
 
 const STORAGE_KEY = 'study-allowance-v1.8-mock-v2';
 export const DEMO_PARENT_PIN = '1234';
@@ -141,6 +151,30 @@ export function migrateFamilyFields<T extends { members: FamilyMember[]; activeC
   return { ...parsed, activeChildId: null };
 }
 
+/**
+ * v2.0.22 — 약속·변경 제안·기타 사진 인증 필드 마이그레이션.
+ * 예전 저장값에는 세 배열이 없으므로 빈 배열로 채운다(기존 기록·규칙은 그대로 보존).
+ */
+export function migratePromiseFields<
+  T extends {
+    promises?: AllowancePromise[];
+    promiseChangeRequests?: PromiseChangeRequest[];
+    choreProofs?: ChoreProof[];
+  },
+>(parsed: T): T {
+  const hasAll =
+    Array.isArray(parsed.promises)
+    && Array.isArray(parsed.promiseChangeRequests)
+    && Array.isArray(parsed.choreProofs);
+  if (hasAll) return parsed;
+  return {
+    ...parsed,
+    promises: Array.isArray(parsed.promises) ? parsed.promises : [],
+    promiseChangeRequests: Array.isArray(parsed.promiseChangeRequests) ? parsed.promiseChangeRequests : [],
+    choreProofs: Array.isArray(parsed.choreProofs) ? parsed.choreProofs : [],
+  };
+}
+
 // ---------------------------------------------------------------------------
 // 타입 보강 (store 전용)
 // ---------------------------------------------------------------------------
@@ -196,6 +230,12 @@ export interface AppState {
   bankAccount: { bank: string; accountNumber: string; holder: string; tossDeepLinkBase: string };
   /** v2.0.21 — 지금 공부 중인 자녀 id (자녀가 2명 이상일 때 자녀별 기록·용돈을 나눈다). null 이면 첫 합류 자녀 */
   activeChildId?: string | null;
+  /** v2.0.22 — 부모가 자연어로 만든 약속 (기존 시간당 단가·스쿼트 규칙과 공존) */
+  promises: AllowancePromise[];
+  /** v2.0.22 — 자녀의 사전 약속 변경 제안 (승인·거절 기록 로그 포함) */
+  promiseChangeRequests: PromiseChangeRequest[];
+  /** v2.0.22 — 기타 약속 결과물 사진 인증 (승인·거절·7일 만료 시 사진 데이터 삭제, 기록만 남김) */
+  choreProofs: ChoreProof[];
 }
 
 interface AppStateFamily {
@@ -789,6 +829,43 @@ export function createInitialState(now: Date = new Date()): AppState {
       holder: '지우(보호자 엄마)',
       tossDeepLinkBase: 'supertoss://send',
     },
+    // v2.0.22 — 자연어 약속 시드 2개 (가족 예시: 주간 공부 약속 · 매일 설거지 약속)
+    promises: [
+      {
+        id: 'prm_seed_study',
+        family_id: familyId,
+        child_id: childId,
+        period: 'weekly',
+        kind: 'study',
+        other_label: null,
+        unit: 'hour',
+        target: 10,
+        amount: 20000,
+        photo_proof_enabled: false,
+        active: true,
+        created_by_name: '엄마',
+        created_at: iso(daysAgo(now, 2, 9)),
+        updated_at: iso(daysAgo(now, 2, 9)),
+      },
+      {
+        id: 'prm_seed_chore',
+        family_id: familyId,
+        child_id: childId,
+        period: 'daily',
+        kind: 'other',
+        other_label: '설거지',
+        unit: 'count',
+        target: 1,
+        amount: 500,
+        photo_proof_enabled: true,
+        active: true,
+        created_by_name: '엄마',
+        created_at: iso(daysAgo(now, 1, 9)),
+        updated_at: iso(daysAgo(now, 1, 9)),
+      },
+    ],
+    promiseChangeRequests: [],
+    choreProofs: [],
   };
 }
 
@@ -818,6 +895,12 @@ function loadInitialState(): AppState {
           const withFamily = migrateFamilyFields(parsed);
           if (withFamily !== parsed) {
             parsed = withFamily;
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
+          }
+          // v2.0.22 — 약속·변경 제안·기타 사진 인증 필드가 없는 예전 저장값은 빈 배열로
+          const withPromises = migratePromiseFields(parsed);
+          if (withPromises !== parsed) {
+            parsed = withPromises;
             localStorage.setItem(STORAGE_KEY, JSON.stringify(parsed));
           }
           // v2.0.15 — 마이그레이션 플래그가 없는 기기에서 한 번만 옛날 기본 상한을 정리한다.
@@ -882,6 +965,9 @@ function reconcileExpiredBackgroundSession(): void {
 }
 
 reconcileExpiredBackgroundSession();
+
+// v2.0.22 — 앱 로드 시 미처리 기타 사진 인증이 7일을 넘겼으면 사진 데이터를 자동 삭제한다
+purgeExpiredChoreProofs(Date.now());
 
 export function resetDemoData(now: Date = new Date()): void {
   liveSessionThisLoad = false;
@@ -1985,6 +2071,252 @@ export function canCollectOptionalSnapshot(s: AppState = state): boolean {
 export function getLastEndedSession(s: AppState = state): StudySession | null {
   if (!s.lastEndedSessionId) return null;
   return s.sessions.find((x) => x.id === s.lastEndedSessionId) ?? null;
+}
+
+// ---------------------------------------------------------------------------
+// v2.0.22 — 자연어 약속 잡기 · 사전 약속 변경 요청 · 기타 결과물 사진 인증
+// ---------------------------------------------------------------------------
+function parentDisplayName(current: AppState = state): string {
+  return current.members.find((m) => m.role === 'parent')?.display_name ?? '부모님';
+}
+
+export interface CreatePromiseActionInput extends PromiseDraft {
+  /** 기타 약속일 때만 허용 — 부모가 명시적으로 켠 옵트인 (기본 OFF) */
+  photoProofEnabled?: boolean;
+  /** 대상 자녀 (없으면 지금 활성 자녀) */
+  childId?: string;
+  createdByName?: string;
+  now?: Date;
+}
+
+/** 부모: 자연어 약속 1개 등록 */
+export function createPromiseAction(input: CreatePromiseActionInput): AllowancePromise {
+  let normalized: ReturnType<typeof normalizePromiseDraft>;
+  try {
+    normalized = normalizePromiseDraft(input);
+  } catch (err) {
+    throw new RuleViolationError(err instanceof Error ? err.message : '약속을 저장하지 못했어요.');
+  }
+  const child = input.childId
+    ? state.members.find((m) => m.id === input.childId && m.role === 'child')
+    : getActiveChildMember(state);
+  if (!child) throw new RuleViolationError('자녀를 찾을 수 없어요.');
+  const now = input.now ?? new Date();
+  const promise: AllowancePromise = {
+    id: makeId('prm'),
+    family_id: state.family.id,
+    child_id: child.id,
+    ...normalized,
+    active: true,
+    created_by_name: input.createdByName ?? parentDisplayName(),
+    created_at: iso(now),
+    updated_at: iso(now),
+  };
+  update((d) => ({ ...d, promises: [promise, ...d.promises] }));
+  return promise;
+}
+
+/** 부모: 약속 삭제(비활성화) — 기록은 남기고 목록·제안 대상에서 뺀다 */
+export function removePromiseAction(promiseId: string, now: Date = new Date()): void {
+  const target = state.promises.find((p) => p.id === promiseId);
+  if (!target) throw new RuleViolationError('약속을 찾을 수 없어요.');
+  update((d) => ({
+    ...d,
+    promises: d.promises.map((p) =>
+      p.id === promiseId ? { ...p, active: false, updated_at: iso(now) } : p,
+    ),
+    // 삭제한 약속에 걸려 있던 미처리 변경 제안도 함께 닫는다
+    promiseChangeRequests: d.promiseChangeRequests.map((r) =>
+      r.promise_id === promiseId && r.status === 'pending'
+        ? { ...r, status: 'rejected' as const, decided_at: iso(now), decided_by_name: parentDisplayName(d) }
+        : r,
+    ),
+  }));
+}
+
+/** 자녀: 진행 중인 약속의 목표·금액 변경을 미리 제안한다 (사후 이의제기가 아닌 사전 협상) */
+export function requestPromiseChangeAction(
+  promiseId: string,
+  input: { target: number; amount: number; now?: Date },
+): PromiseChangeRequest {
+  const now = input.now ?? new Date();
+  const promise = state.promises.find((p) => p.id === promiseId && p.active);
+  if (!promise) throw new RuleViolationError('약속을 찾을 수 없어요.');
+  const child = getActiveChildMember(state);
+  if (promise.child_id !== child.id) throw new RuleViolationError('이 약속의 자녀가 아니에요.');
+  try {
+    validateChangeProposal(
+      { target: promise.target, amount: promise.amount },
+      { target: input.target, amount: input.amount },
+    );
+  } catch (err) {
+    throw new RuleViolationError(err instanceof Error ? err.message : '변경 제안을 보내지 못했어요.');
+  }
+  if (state.promiseChangeRequests.some((r) => r.promise_id === promiseId && r.status === 'pending')) {
+    throw new RuleViolationError('이미 변경 제안 중이에요.');
+  }
+  const request: PromiseChangeRequest = {
+    id: makeId('pcr'),
+    family_id: state.family.id,
+    promise_id: promiseId,
+    child_id: promise.child_id,
+    requested_by_name: child.display_name,
+    prev_target: promise.target,
+    prev_amount: promise.amount,
+    proposed_target: Math.floor(input.target),
+    proposed_amount: Math.floor(input.amount),
+    status: 'pending',
+    created_at: iso(now),
+    decided_at: null,
+    decided_by_name: null,
+  };
+  update((d) => ({ ...d, promiseChangeRequests: [request, ...d.promiseChangeRequests] }));
+  return request;
+}
+
+/** 부모: 변경 제안 승인 — 약속 조건(목표·금액)을 즉시 바꾼다 */
+export function approvePromiseChangeAction(requestId: string, now: Date = new Date()): PromiseChangeRequest {
+  const request = state.promiseChangeRequests.find((r) => r.id === requestId);
+  if (!request) throw new RuleViolationError('변경 제안을 찾을 수 없어요.');
+  if (request.status !== 'pending') throw new RuleViolationError('이미 처리된 변경 제안이에요.');
+  const promise = state.promises.find((p) => p.id === request.promise_id);
+  if (!promise) throw new RuleViolationError('약속을 찾을 수 없어요.');
+  const decided: PromiseChangeRequest = {
+    ...request,
+    status: 'approved',
+    decided_at: iso(now),
+    decided_by_name: parentDisplayName(),
+  };
+  update((d) => ({
+    ...d,
+    promises: d.promises.map((p) =>
+      p.id === promise.id
+        ? {
+            ...p,
+            target: request.proposed_target,
+            amount: request.proposed_amount,
+            updated_at: iso(now),
+          }
+        : p,
+    ),
+    promiseChangeRequests: d.promiseChangeRequests.map((r) => (r.id === requestId ? decided : r)),
+  }));
+  return decided;
+}
+
+/** 부모: 변경 제안 거절 — 약속 조건은 그대로 */
+export function rejectPromiseChangeAction(requestId: string, now: Date = new Date()): PromiseChangeRequest {
+  const request = state.promiseChangeRequests.find((r) => r.id === requestId);
+  if (!request) throw new RuleViolationError('변경 제안을 찾을 수 없어요.');
+  if (request.status !== 'pending') throw new RuleViolationError('이미 처리된 변경 제안이에요.');
+  const decided: PromiseChangeRequest = {
+    ...request,
+    status: 'rejected',
+    decided_at: iso(now),
+    decided_by_name: parentDisplayName(),
+  };
+  update((d) => ({
+    ...d,
+    promiseChangeRequests: d.promiseChangeRequests.map((r) => (r.id === requestId ? decided : r)),
+  }));
+  return decided;
+}
+
+/** 자녀: 기타 약속 결과물 사진 업로드 — 캔버스 재인코딩본(JPEG dataURL)만 받는다 */
+export function submitChorePhotoAction(
+  promiseId: string,
+  input: { photoDataUrl: string; now?: Date },
+): ChoreProof {
+  const now = input.now ?? new Date();
+  const promise = state.promises.find((p) => p.id === promiseId && p.active);
+  if (!promise) throw new RuleViolationError('약속을 찾을 수 없어요.');
+  if (promise.kind !== 'other') throw new RuleViolationError('사진 인증은 기타 약속에서만 쓸 수 있어요.');
+  if (!promise.photo_proof_enabled) throw new RuleViolationError('이 약속은 사진 인증이 꺼져 있어요.');
+  if (!isSanitizedPhotoDataUrl(input.photoDataUrl)) {
+    throw new RuleViolationError('사진을 다시 준비해 주세요.');
+  }
+  const child = getActiveChildMember(state);
+  if (promise.child_id !== child.id) throw new RuleViolationError('이 약속의 자녀가 아니에요.');
+  if (state.choreProofs.some((p) => p.promise_id === promiseId && p.status === 'pending')) {
+    throw new RuleViolationError('이미 부모님 확인 중이에요.');
+  }
+  const proof: ChoreProof = {
+    id: makeId('chp'),
+    family_id: state.family.id,
+    promise_id: promiseId,
+    child_id: promise.child_id,
+    photo_data_url: input.photoDataUrl,
+    status: 'pending',
+    created_at: iso(now),
+    expires_at: iso(new Date(now.getTime() + CHORE_PHOTO_RETENTION_MS)),
+    decided_at: null,
+    decided_by_name: null,
+    photo_purged: false,
+    purged_at: null,
+  };
+  update((d) => ({ ...d, choreProofs: [proof, ...d.choreProofs] }));
+  return proof;
+}
+
+/** 부모: 사진 인증 승인/거절 — 즉시 사진 데이터(dataURL)를 지우고 기록 로그만 남긴다 */
+function decideChoreProof(proofId: string, status: 'approved' | 'rejected', now: Date): ChoreProof {
+  const proof = state.choreProofs.find((p) => p.id === proofId);
+  if (!proof) throw new RuleViolationError('사진 인증을 찾을 수 없어요.');
+  if (proof.status !== 'pending') throw new RuleViolationError('이미 처리된 사진 인증이에요.');
+  const decided: ChoreProof = {
+    ...proof,
+    status,
+    decided_at: iso(now),
+    decided_by_name: parentDisplayName(),
+    photo_data_url: null,
+    photo_purged: true,
+    purged_at: iso(now),
+  };
+  update((d) => ({
+    ...d,
+    choreProofs: d.choreProofs.map((p) => (p.id === proofId ? decided : p)),
+  }));
+  return decided;
+}
+
+export function approveChoreProofAction(proofId: string, now: Date = new Date()): ChoreProof {
+  return decideChoreProof(proofId, 'approved', now);
+}
+
+export function rejectChoreProofAction(proofId: string, now: Date = new Date()): ChoreProof {
+  return decideChoreProof(proofId, 'rejected', now);
+}
+
+/**
+ * 미처리 사진 인증이 expires_at(업로드 + 7일)을 지났으면 사진 데이터를 지운다.
+ * 앱 로드 시·부모/자녀 화면 진입 시 호출한다. 처리된 인증에 사진이 남아 있으면 방어적으로 함께 지운다.
+ * @returns 사진을 지운 항목 수
+ */
+export function purgeExpiredChoreProofs(now: number | Date = Date.now()): number {
+  const nowMs = now instanceof Date ? now.getTime() : now;
+  let count = 0;
+  const next = state.choreProofs.map((p) => {
+    if (p.status === 'pending') {
+      if (p.photo_data_url !== null && new Date(p.expires_at).getTime() <= nowMs) {
+        count += 1;
+        return {
+          ...p,
+          status: 'expired' as const,
+          photo_data_url: null,
+          photo_purged: true,
+          purged_at: iso(new Date(nowMs)),
+        };
+      }
+      return p;
+    }
+    if (p.photo_data_url !== null) {
+      count += 1;
+      return { ...p, photo_data_url: null, photo_purged: true, purged_at: p.purged_at ?? iso(new Date(nowMs)) };
+    }
+    return p;
+  });
+  if (count > 0) update((d) => ({ ...d, choreProofs: next }));
+  return count;
 }
 
 export { RuleViolationError };
