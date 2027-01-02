@@ -559,7 +559,7 @@ describe('v2.0.24 진짜 명언 글귀 — public/quotes.json', () => {
   const parent = file.quotes.filter((q) => q.audience === 'parent');
 
   it('quotesVersion 이 있고 모든 항목에 id·audience·theme·text·author·source·addedAt·active 메타 필드가 있다', () => {
-    expect(file.quotesVersion).toBe('2027-01-01-v2-real-quotes');
+    expect(file.quotesVersion).toBe('2027-01-02-v3-real-quotes');
     expect(existsSync('public/quotes.json')).toBe(true);
     for (const q of file.quotes) {
       expect(typeof q.id).toBe('string');
@@ -635,7 +635,7 @@ describe('v2.0.24 진짜 명언 글귀 — public/quotes.json', () => {
   it('parseQuotesFile 이 실제 파일을 그대로 읽고(author·source 포함), author 없는 항목은 걸러 낸다', () => {
     const parsed = parseQuotesFile(file);
     expect(parsed).not.toBeNull();
-    expect(parsed!.quotesVersion).toBe('2027-01-01-v2-real-quotes');
+    expect(parsed!.quotesVersion).toBe('2027-01-02-v3-real-quotes');
     expect(parsed!.quotes).toHaveLength(file.quotes.length);
     expect(parsed!.quotes[0].author).toBe('제임스 클리어');
     expect(parsed!.quotes[0].source).toBe('아주 작은 습관의 힘');
@@ -712,7 +712,7 @@ describe('v2.0.22 글귀 로테이션(localStorage 커서)', () => {
     expect(calledUrl).toBe(lib.QUOTES_URL);
     expect(state.loaded).toBe(true);
     expect(state.failed).toBe(false);
-    expect(state.quotesVersion).toBe('2027-01-01-v2-real-quotes');
+    expect(state.quotesVersion).toBe('2027-01-02-v3-real-quotes');
     const first = lib.advanceQuote('child', state.quotes);
     expect(first).not.toBeNull();
     expect(realFile.quotes.some((q: QuoteItem) => q.id === first!.id)).toBe(true);

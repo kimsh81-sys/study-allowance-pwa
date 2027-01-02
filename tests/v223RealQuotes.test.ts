@@ -81,12 +81,24 @@ const PARENT = FILE.quotes.filter((q) => q.audience === 'parent');
 // A. public/quotes.json — v2.0.24 진짜 명언·책 발췌 계약
 // ---------------------------------------------------------------------------
 describe('v2.0.24 진짜 명언 — public/quotes.json', () => {
-  it('quotesVersion = 2027-01-01-v2-real-quotes · 아이용 27개 · 부모용 22개', () => {
-    expect(FILE.quotesVersion).toBe('2027-01-01-v2-real-quotes');
-    expect(FILE.updatedAt).toBe('2027-01-01');
+  it('quotesVersion = 2027-01-02-v3-real-quotes · 아이용 27개 · 부모용 23개', () => {
+    expect(FILE.quotesVersion).toBe('2027-01-02-v3-real-quotes');
+    expect(FILE.updatedAt).toBe('2027-01-02');
     expect(CHILD).toHaveLength(27);
-    expect(PARENT).toHaveLength(22);
-    expect(FILE.quotes).toHaveLength(49);
+    expect(PARENT).toHaveLength(23);
+    expect(FILE.quotes).toHaveLength(50);
+  });
+
+  it('부모용 p-023 — 칼릴 지브란 〈예언자〉 아이들에 대하여 (2027-01-02 추가)', () => {
+    const q = FILE.quotes.find((x) => x.id === 'p-023')!;
+    expect(q).toBeTruthy();
+    expect(q.audience).toBe('parent');
+    expect(q.theme).toBe('parenting');
+    expect(q.text).toBe('당신이 아이들을 닮으려 애쓸 수는 있지만, 아이들을 당신처럼 만들려 하지는 마라. 삶은 뒤로 가지 않으며 어제에 머물지도 않으므로.');
+    expect(q.author).toBe('칼릴 지브란');
+    expect(q.source).toBe('예언자');
+    expect(q.addedAt).toBe('2027-01-02');
+    expect(q.active).toBe(true);
   });
 
   it('모든 항목에 author 와 source 가 채워져 있고 id 가 유일하다', () => {
@@ -207,8 +219,8 @@ describe('v2.0.24 진짜 명언 — public/quotes.json', () => {
   it('parseQuotesFile 이 author 와 source 를 그대로 보존한다', () => {
     const parsed = parseQuotesFile(FILE)!;
     expect(parsed).not.toBeNull();
-    expect(parsed.quotesVersion).toBe('2027-01-01-v2-real-quotes');
-    expect(parsed.quotes).toHaveLength(49);
+    expect(parsed.quotesVersion).toBe('2027-01-02-v3-real-quotes');
+    expect(parsed.quotes).toHaveLength(50);
     const first = parsed.quotes[0];
     expect(first.author).toBe('제임스 클리어');
     expect(first.source).toBe('아주 작은 습관의 힘');
