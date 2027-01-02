@@ -1,6 +1,6 @@
 {
-  "quotesVersion": "2027-01-01-v2-real-quotes",
-  "updatedAt": "2027-01-01",
+  "quotesVersion": "2027-01-02-v3-real-quotes",
+  "updatedAt": "2027-01-02",
   "quotes": [
     {
       "id": "c-001",
@@ -490,6 +490,16 @@
       "author": "미셸 오바마",
       "source": "비커밍",
       "addedAt": "2027-01-01",
+      "active": true
+    },
+    {
+      "id": "p-023",
+      "audience": "parent",
+      "theme": "parenting",
+      "text": "당신이 아이들을 닮으려 애쓸 수는 있지만, 아이들을 당신처럼 만들려 하지는 마라. 삶은 뒤로 가지 않으며 어제에 머물지도 않으므로.",
+      "author": "칼릴 지브란",
+      "source": "예언자",
+      "addedAt": "2027-01-02",
       "active": true
     }
   ]
